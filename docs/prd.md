@@ -4,7 +4,7 @@
 | ------ | ---------- |
 | Autor  | Marcos     |
 | Status | Aprovado   |
-| Versão | 0.3        |
+| Versão | 0.4        |
 | Data   | 2026-10-24 |
 
 ## Visão
@@ -83,6 +83,8 @@ Fora do MVP, para fases seguintes:
 
 1. Teste manual da qualidade das questões.
 2. Contas e disciplinas com envio de PDF.
-3. Sessão de questões com explicação e citação.
-4. Histórico, refazer as que errei, reportar questão.
+3. Sessão de questões com explicação, citação e reportar questão.
+4. Histórico e refazer as que errei.
 5. Deploy em produção: critério de lançamento.
+
+As stories de cada fase e o que vem depois do MVP estão em `docs/roadmap.md`.
