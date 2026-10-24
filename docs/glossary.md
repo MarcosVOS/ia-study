@@ -28,9 +28,10 @@ Fonte: `docs/prd.md`. O glossário cresce junto com as user stories, o modelo de
 | ----- | ------ | --------- | -------- |
 | **Sessão** | `quiz` | Conjunto de 5, 10 ou 20 questões (padrão 10) que o aluno responde sobre o material de uma disciplina. No código é sempre `quiz`; "sessão" sozinha não aparece no código. | sessão de login, simulado, prova, teste, rodada |
 | **Tipo de sessão** | `quiz.kind` | `new`: questões inéditas sobre todos ou alguns PDFs da disciplina. `retry`: as questões a refazer da disciplina. | modo |
-| **Em andamento** | `in_progress` | Estado da sessão que ainda tem questões sem resposta. Pode ser retomada de onde parou. | aberta, pausada, incompleta |
-| **Concluída** | `completed` | Estado da sessão em que todas as questões não reportadas têm resposta. | finalizada, encerrada, fechada |
-| **Questão** | `question` | Pergunta de múltipla escolha gerada a partir de um PDF, com alternativas, um gabarito, uma explicação e uma citação. Uma questão sem resposta pertence à sessão que a apresentou e só aparece nela. | pergunta, exercício, item |
+| **Em andamento** | `in_progress` | Estado da sessão que ainda tem questões sem resposta. Pode ser retomada de onde parou. Cada disciplina tem no máximo uma. | aberta, pausada, incompleta |
+| **Concluída** | `completed` | Estado da sessão em que todas as questões não reportadas têm resposta, ou que o aluno encerrou. | finalizada, fechada, encerrada (como estado) |
+| **Encerrar** | — | Ação do aluno que leva uma sessão em andamento a concluída antes do fim. As questões sem resposta voltam a ser inéditas; uma sessão sem nenhuma resposta é apagada. | cancelar, abandonar, desistir |
+| **Questão** | `question` | Pergunta de múltipla escolha gerada a partir de um PDF, com alternativas, um gabarito, uma explicação e uma citação. Uma questão sem resposta pertence à sessão que a apresentou e só aparece nela, até a sessão ser encerrada. | pergunta, exercício, item |
 | **Alternativa** | `option` | Uma das opções de resposta de uma questão. | opção, escolha, resposta (para a opção) |
 | **Gabarito** | — | A alternativa correta de uma questão. A correção compara a resposta com o gabarito e não depende da IA. | resposta certa, chave |
 | **Resposta** | `answer` | A alternativa que o aluno escolheu numa questão. É gravada no momento em que é dada. Resulta em acerto ou erro. | tentativa |

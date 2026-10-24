@@ -9,8 +9,8 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
   Pronto quando: diz o problema, para quem, o que o usuário faz hoje em vez disso, métrica de sucesso e **não-objetivos** (o que fica de fora).
 - [x] **Glossário (linguagem ubíqua)** — `docs/glossary.md`
   Pronto quando: cada termo do domínio tem uma definição e **um só nome**; sinônimos proibidos listados. Começa aqui e cresce com os demais.
-- [ ] **Casos de uso / user stories** — `docs/user-stories.md`
-  Pronto quando: cada story tem ator, objetivo e critérios de aceite, incluindo estados não felizes (vazio, erro, sem permissão, abandono).
+- [x] **Casos de uso e user stories** — `docs/user-stories.md`
+  Pronto quando: cada funcionalidade tem um caso de uso enxuto (passos na ordem, cada passo apontando para uma story, sem repetir regras) e cada story tem ator, objetivo e critérios de aceite, incluindo estados não felizes (vazio, erro, sem permissão, abandono).
 - [ ] **Roadmap** — `docs/roadmap.md`
   Pronto quando: as stories estão agrupadas em fases (MVP → próximas), com o que cada fase desbloqueia.
 - [ ] **Wireframes / fluxo de telas** — `docs/wireframes.md` (links para Excalidraw/Figma)
