@@ -39,7 +39,7 @@ Fonte: `docs/prd.md`. O glossário cresce junto com as user stories, o modelo de
 | **Citação** | `citation` | Referência ao PDF e à página de onde vem a explicação, para o aluno conferir com o que o professor ensinou. | fonte, referência |
 | **Questão inédita** | — | Questão que o aluno ainda não respondeu. Toda sessão do tipo `new` traz só questões inéditas. | questão nova |
 | **Questão vista** | — | Questão que o aluno já respondeu. Só volta por meio de uma sessão do tipo `retry`. Apenas apresentada, sem resposta, ainda não conta como vista. | questão usada, questão respondida |
-| **Material esgotado** | — | O material escolhido não rende mais questões inéditas. O que o aluno vê nesse caso está em aberto (questão 3 do PRD). | — |
+| **Material esgotado** | — | O material escolhido não rende mais questões inéditas. Uma sessão nova vem com as que restam; sem nenhuma, não é criada, e o aluno é levado a refazer as que errei, escolher outros PDFs ou enviar mais material. | — |
 
 ## Histórico e revisão
 

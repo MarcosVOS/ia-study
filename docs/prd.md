@@ -4,8 +4,8 @@
 | ------ | ---------- |
 | Autor  | Marcos     |
 | Status | Aprovado   |
-| Versão | 0.1        |
-| Data   | 2026-10-23 |
+| Versão | 0.2        |
+| Data   | 2026-10-24 |
 
 ## Visão
 
@@ -37,12 +37,12 @@ Uma plataforma web onde o aluno envia o próprio material da disciplina e pratic
 ## Escopo (MVP)
 
 - **Contas.** Cadastro, login, logout, recuperação de senha e exclusão de conta. Excluir a conta apaga todos os dados do aluno.
-- **Disciplinas.** O aluno cria uma disciplina (ex.: _Gestão e Qualidade de Software_) e envia PDFs para ela.
+- **Disciplinas.** O aluno cria uma disciplina (ex.: _Gestão e Qualidade de Software_) e envia PDFs para ela. Apagar uma disciplina apaga tudo dela: PDFs, questões, sessões e respostas. Antes de apagar, uma confirmação diz quantos PDFs e sessões vão sumir.
 - **Busca nas listas.** Busca por nome na lista de disciplinas e na lista de PDFs de uma disciplina. A busca ignora maiúsculas e acentos e encontra parte do nome: "qualidade" ou "gestao" encontram _Gestão e Qualidade de Software_. Com mais de uma palavra, todas precisam aparecer no nome, em qualquer ordem.
-- **Material.** Apenas PDFs com texto selecionável. Um PDF escaneado (só imagem) é recusado com uma mensagem clara.
-- **Sessão de questões.** Sobre todos ou alguns PDFs de uma disciplina. O aluno escolhe 5, 10 ou 20 questões; o padrão é 10. Toda sessão traz questões que o aluno ainda não viu.
+- **Material.** Apenas PDFs com texto selecionável. Um PDF escaneado (só imagem) é recusado com uma mensagem clara. Apagar um PDF apaga as questões geradas a partir dele e as respostas a elas, que saem do histórico. Numa sessão em andamento, as questões desse PDF saem da sessão; se não sobra questão sem resposta, a sessão passa a concluída, e se não sobra questão nenhuma, a sessão é apagada.
+- **Sessão de questões.** Sobre todos ou alguns PDFs de uma disciplina. O aluno escolhe 5, 10 ou 20 questões; o padrão é 10. Toda sessão traz questões que o aluno ainda não viu. Se o material escolhido rende menos questões inéditas que as pedidas, a sessão vem com as que restam e avisa quantas são. Se não rende nenhuma, a sessão não é criada, e o aluno vê três saídas: refazer as que errei, escolher outros PDFs ou enviar mais material.
 - **Questões.** Apenas múltipla escolha. A correção é exata e não depende da IA.
-- **Explicação.** Numa resposta errada, uma explicação baseada no material, citando a página ou o slide de onde vem.
+- **Explicação.** Numa resposta errada, uma explicação baseada no material, citando a página de onde vem.
 - **Histórico.** Cada resposta é gravada no momento em que é dada. Uma sessão abandonada no meio fica _em andamento_ e pode ser retomada de onde parou; as respostas já dadas contam no histórico.
 - **Refazer as que errei.** O aluno pode refazer só as questões que errou, considerando todas as sessões de uma disciplina. Questões já vistas só voltam por esse caminho.
 - **Segurança básica.** Senhas guardadas com hash. Cada aluno acessa apenas os próprios dados: disciplinas, PDFs, sessões e histórico.
@@ -71,7 +71,7 @@ Fora do MVP, para fases seguintes:
 ## Sucesso
 
 - **Piloto:** o autor deste projeto, que é o primeiro usuário, estudar _Gestão e Qualidade de Software_ respondendo sessões em vez de reler, e pelo menos parte dos erros corrigidos pelo "refazer as que errei" forem de assuntos que o autor achava que tinha entendido.
-- **Produto:** entre os alunos que fizeram pelo menos 3 sessões, a proporção que volta a fazer uma sessão na semana seguinte. A meta numérica está em aberto (questão 4).
+- **Produto:** entre os alunos que fizeram pelo menos 3 sessões, a proporção que volta a fazer uma sessão na semana seguinte. A meta é 30%: uma aposta sem dado de base, revisada junto com a métrica.
 - **Sinal precoce:** a proporção de questões reportadas nas primeiras sessões. Acima de cerca de 20%, o problema está na geração das questões, não no resto do produto.
 - **Revisão:** o piloto, depois das primeiras 10 sessões; a métrica de produto, quatro semanas após o lançamento. Ambos pelo autor.
 
@@ -86,12 +86,3 @@ Fora do MVP, para fases seguintes:
 3. Sessão de questões com explicação e citação.
 4. Histórico, refazer as que errei, reportar questão.
 5. Deploy em produção: critério de lançamento.
-
-## Questões em aberto
-
-Decisões de produto ainda sem resposta. O responsável por todas é o autor; o prazo é antes de escrever as user stories da funcionalidade afetada.
-
-1. **Apagar um PDF.** O que acontece com as questões geradas a partir dele e com as respostas já dadas a elas no histórico?
-2. **Apagar uma disciplina.** Some tudo junto (PDFs, sessões, histórico), ou o histórico fica guardado?
-3. **Material esgotado.** Toda sessão traz questões inéditas. O que o aluno vê quando o material escolhido já não rende questões novas?
-4. **Meta de retorno.** Qual proporção de alunos com pelo menos 3 sessões precisa voltar na semana seguinte para o produto ser considerado um sucesso?
