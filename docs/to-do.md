@@ -18,7 +18,7 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
 - [ ] **Requisitos funcionais** — `docs/requirements.md#funcionais`
   Pronto quando: cada RF aponta para a(s) story(ies) que o originam. RF sem story é escopo inventado.
 - [ ] **Requisitos não funcionais** — `docs/requirements.md#nao-funcionais`
-  Pronto quando: cada RNF tem número (latência, disponibilidade, volume, custo). Segurança/LGPD fica para depois do MVP. "Rápido" não conta.
+  Pronto quando: cada RNF tem número (latência, disponibilidade, volume, custo). LGPD completa fica para depois do MVP; o básico de segurança (ver `docs/prd.md`) entra no MVP. "Rápido" não conta.
 
 ## 2. Domínio (as coisas, as regras e as decisões que criam tabelas)
 
