@@ -13,7 +13,7 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
   Pronto quando: cada funcionalidade tem um caso de uso enxuto (passos na ordem, cada passo apontando para uma story, sem repetir regras) e cada story tem ator, objetivo e critérios de aceite, incluindo estados não felizes (vazio, erro, sem permissão, abandono).
 - [x] **Roadmap** — `docs/roadmap.md`
   Pronto quando: as stories estão agrupadas em fases (MVP → próximas), com o que cada fase desbloqueia.
-- [ ] **Wireframes / fluxo de telas** — `docs/wireframes.md` (links para Excalidraw/Figma)
+- [x] **Wireframes / fluxo de telas** — `docs/wireframes.md` (links para Excalidraw/Figma)
   Pronto quando: cada story do MVP tem as telas que percorre, a ação que leva de uma tela à outra e os estados de cada tela (carregando, vazio, erro, sucesso). Baixa fidelidade: caixas e setas, sem cor nem estilo.
 - [ ] **Requisitos funcionais** — `docs/requirements.md#funcionais`
   Pronto quando: cada RF aponta para a(s) story(ies) que o originam. RF sem story é escopo inventado.

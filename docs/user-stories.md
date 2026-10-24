@@ -185,12 +185,14 @@ Como aluno, quero escolher os PDFs e a quantidade de questões, para praticar o 
 - Dado uma disciplina com PDFs, quando abro "Nova sessão", então todos os PDFs vêm selecionados e a quantidade vem em 10; posso escolher alguns PDFs e 5, 10 ou 20.
 - Dado que confirmo, então vejo "preparando a sessão" enquanto as questões são geradas e, ao terminar, a primeira questão. Todas as questões são inéditas.
 - Dado que saio da tela durante a preparação, então a preparação continua, e a sessão aparece em andamento na disciplina quando fica pronta.
+- Dado uma sessão sendo preparada, quando abro a disciplina, então vejo que a sessão está sendo preparada, e "Nova sessão" e "Refazer as que errei" se comportam como com uma sessão em andamento.
+- Dado que a preparação termina sem sessão (falha na geração ou nenhuma questão inédita) depois que saí da tela, quando abro a disciplina, então vejo o resultado com as mesmas saídas da tela de preparação, até fechar o aviso.
 - Dado que o material rende menos questões inéditas que as pedidas, então a sessão vem com as que restam e avisa quantas são.
 - Dado que o material não rende nenhuma questão inédita, então a sessão não é criada e vejo três saídas: refazer as que errei, escolher outros PDFs ou enviar mais material.
 - Dado que a geração falha, então a sessão não é criada, vejo que houve um erro e posso tentar de novo.
 - Dado que nenhum PDF está selecionado, então não consigo confirmar.
 - Dado uma disciplina sem PDFs, quando abro "Nova sessão", então vejo que preciso enviar um PDF antes.
-- Dado que já existe uma sessão em andamento na disciplina (de qualquer tipo), quando abro "Nova sessão", então escolho entre retomá-la (US-16) ou encerrá-la (US-17) antes de criar outra.
+- Dado que já existe uma sessão em andamento na disciplina (de qualquer tipo), quando abro "Nova sessão", então escolho entre retomá-la (US-16) ou encerrá-la (US-17) antes de criar outra. Enquanto uma sessão está sendo preparada, não posso criar outra.
 
 ### US-14 Responder questão
 
