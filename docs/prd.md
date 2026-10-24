@@ -4,7 +4,7 @@
 | ------ | ---------- |
 | Autor  | Marcos     |
 | Status | Aprovado   |
-| Versão | 0.2        |
+| Versão | 0.3        |
 | Data   | 2026-10-24 |
 
 ## Visão
@@ -37,13 +37,13 @@ Uma plataforma web onde o aluno envia o próprio material da disciplina e pratic
 ## Escopo (MVP)
 
 - **Contas.** Cadastro, login, logout, recuperação de senha e exclusão de conta. Excluir a conta apaga todos os dados do aluno.
-- **Disciplinas.** O aluno cria uma disciplina (ex.: _Gestão e Qualidade de Software_) e envia PDFs para ela. Apagar uma disciplina apaga tudo dela: PDFs, questões, sessões e respostas. Antes de apagar, uma confirmação diz quantos PDFs e sessões vão sumir.
+- **Disciplinas.** O aluno cria uma disciplina (ex.: _Gestão e Qualidade de Software_) e envia PDFs para ela. O nome da disciplina pode ser corrigido depois. Apagar uma disciplina apaga tudo dela: PDFs, questões, sessões e respostas. Antes de apagar, uma confirmação diz quantos PDFs e sessões vão sumir.
 - **Busca nas listas.** Busca por nome na lista de disciplinas e na lista de PDFs de uma disciplina. A busca ignora maiúsculas e acentos e encontra parte do nome: "qualidade" ou "gestao" encontram _Gestão e Qualidade de Software_. Com mais de uma palavra, todas precisam aparecer no nome, em qualquer ordem.
 - **Material.** Apenas PDFs com texto selecionável. Um PDF escaneado (só imagem) é recusado com uma mensagem clara. Apagar um PDF apaga as questões geradas a partir dele e as respostas a elas, que saem do histórico. Numa sessão em andamento, as questões desse PDF saem da sessão; se não sobra questão sem resposta, a sessão passa a concluída, e se não sobra questão nenhuma, a sessão é apagada.
-- **Sessão de questões.** Sobre todos ou alguns PDFs de uma disciplina. O aluno escolhe 5, 10 ou 20 questões; o padrão é 10. Toda sessão traz questões que o aluno ainda não viu. Se o material escolhido rende menos questões inéditas que as pedidas, a sessão vem com as que restam e avisa quantas são. Se não rende nenhuma, a sessão não é criada, e o aluno vê três saídas: refazer as que errei, escolher outros PDFs ou enviar mais material.
+- **Sessão de questões.** Sobre todos ou alguns PDFs de uma disciplina. O aluno escolhe 5, 10 ou 20 questões; o padrão é 10. As questões são geradas quando a sessão é criada; enquanto isso, o aluno vê que a sessão está sendo preparada. Toda sessão traz questões que o aluno ainda não viu. Se o material escolhido rende menos questões inéditas que as pedidas, a sessão vem com as que restam e avisa quantas são. Se não rende nenhuma, a sessão não é criada, e o aluno vê três saídas: refazer as que errei, escolher outros PDFs ou enviar mais material.
 - **Questões.** Apenas múltipla escolha. A correção é exata e não depende da IA.
 - **Explicação.** Numa resposta errada, uma explicação baseada no material, citando a página de onde vem.
-- **Histórico.** Cada resposta é gravada no momento em que é dada. Uma sessão abandonada no meio fica _em andamento_ e pode ser retomada de onde parou; as respostas já dadas contam no histórico.
+- **Histórico.** Cada resposta é gravada no momento em que é dada. Uma sessão abandonada no meio fica _em andamento_ e pode ser retomada de onde parou; as respostas já dadas contam no histórico. Cada disciplina tem no máximo uma sessão em andamento: para criar outra, o aluno retoma ou encerra a atual. Encerrar conclui a sessão e devolve as questões sem resposta às inéditas.
 - **Refazer as que errei.** O aluno pode refazer só as questões que errou, considerando todas as sessões de uma disciplina. Questões já vistas só voltam por esse caminho.
 - **Segurança básica.** Senhas guardadas com hash. Cada aluno acessa apenas os próprios dados: disciplinas, PDFs, sessões e histórico.
 - **Reportar questão.** Um botão "questão com problema" com um motivo: _gabarito errado_, _fora do material_ ou _confusa_. Uma questão reportada nunca mais aparece, a resposta do aluno a ela não conta no histórico, e o motivo fica registrado.
