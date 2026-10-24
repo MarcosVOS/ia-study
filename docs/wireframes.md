@@ -68,6 +68,7 @@ flowchart TD
     M04 -->|retomar| T09
     M04 -.->|encerrar| M05([M-05 Encerrar sessão])
     T06 -->|retomar| T09
+    T06 -->|sessão sendo preparada: acompanhar| T08
     T06 -.->|refazer as que errei| M07([M-07 Refazer as que errei])
     M07 -->|confirmado| T09
 
@@ -323,9 +324,9 @@ O centro do estudo de uma disciplina: a sessão em andamento, as ações de prat
 
 | Estado | O que aparece |
 | ------ | ------------- |
-| Carregando | Linhas de espera no bloco da sessão e na lista de PDFs. Um PDF sendo enviado aparece na lista com o progresso, e "Enviar PDF" continua disponível. |
-| Vazio | Sem PDFs: "Envie o primeiro PDF" e o botão "Enviar PDF"; "Nova sessão" leva a T-07, que avisa que precisa de um PDF. Sem sessão em andamento: o bloco da sessão não aparece. Sem questões a refazer: "Refazer as que errei" desabilitado, com "nenhuma questão a refazer". Busca sem resultado: "Nada encontrado para 'termo'". |
-| Erro | Falha ao carregar: "não foi possível carregar" e "Tentar de novo". PDF recusado: a linha do envio some e uma mensagem diz o motivo (escaneado, não é PDF, corrompido, protegido por senha, acima do limite, nome repetido). Envio interrompido: a linha some, "o envio falhou, tente de novo". |
+| Carregando | Linhas de espera no bloco da sessão e na lista de PDFs. Um PDF sendo enviado aparece na lista com o progresso, e "Enviar PDF" continua disponível. Sessão sendo preparada: o bloco da sessão mostra "preparando a sessão" com o atalho para T-08, e "Nova sessão" e "Refazer as que errei" abrem M-04. |
+| Vazio | Sem PDFs: "Envie o primeiro PDF" e o botão "Enviar PDF"; "Nova sessão" leva a T-07, que avisa que precisa de um PDF. Sem sessão em andamento nem sendo preparada: o bloco da sessão não aparece. Sem questões a refazer: "Refazer as que errei" desabilitado, com "nenhuma questão a refazer". Busca sem resultado: "Nada encontrado para 'termo'". |
+| Erro | Falha ao carregar: "não foi possível carregar" e "Tentar de novo". Preparação terminada sem sessão depois que o aluno saiu de T-08: o bloco da sessão mostra o resultado com as mesmas saídas de T-08 ("Tentar de novo" na falha; as três saídas no material esgotado) e um botão "Fechar" que some com o aviso. PDF recusado: a linha do envio some e uma mensagem diz o motivo (escaneado, não é PDF, corrompido, protegido por senha, acima do limite, nome repetido). Envio interrompido: a linha some, "o envio falhou, tente de novo". |
 | Sucesso | A sessão em andamento (com quantas questões faltam), as ações e os PDFs com nome e número de páginas. Um PDF enviado aparece na lista, já disponível para uma sessão. |
 
 Ações:
@@ -384,7 +385,7 @@ Ações:
 
 ### M-04 Sessão em andamento
 
-Aparece em "Nova sessão" e em "Refazer as que errei" quando a disciplina já tem uma sessão em andamento, de qualquer tipo.
+Aparece em "Nova sessão" e em "Refazer as que errei" quando a disciplina já tem uma sessão em andamento, de qualquer tipo, ou uma sessão sendo preparada. Durante a preparação, o modal diz "a sessão está sendo preparada" e só oferece "Cancelar" e "Acompanhar" (T-08).
 
 ```
 +--------------------------------------+
@@ -447,7 +448,7 @@ Aparece em "Nova sessão" e em "Refazer as que errei" quando a disciplina já te
 
 | Estado | O que aparece |
 | ------ | ------------- |
-| Carregando | "Preparando a sessão" enquanto as questões são geradas. Sair da tela não interrompe a preparação. |
+| Carregando | "Preparando a sessão" enquanto as questões são geradas. Sair da tela não interrompe a preparação; o resultado aparece depois em T-06. |
 | Vazio | Nenhuma questão inédita (material esgotado): a sessão não é criada, e aparecem três saídas: "Refazer as que errei" (M-07), "Escolher outros PDFs" (T-07) e "Enviar mais material" (T-06). |
 | Erro | Falha na geração: a sessão não é criada, "não foi possível preparar a sessão" e "Tentar de novo". |
 | Sucesso | Vai para T-09, na primeira questão. Com menos questões inéditas que as pedidas, T-09 abre com o aviso "a sessão tem 4 questões: o material não rendeu mais questões inéditas". |
@@ -672,10 +673,3 @@ O caminho de cada story do MVP pelas telas. As setas são as ações; os estados
 | US-18 Reportar questão | T-09, M-06 | T-09 → "Questão com problema" → M-06 → "Reportar" → T-09 na próxima, ou T-10. |
 | US-19 Ver histórico | T-06, T-11, T-12 | T-06 → "Histórico" → T-11 → abrir sessão → T-12. |
 | US-20 Refazer as que errei | T-06 ou T-10, M-07, T-09 | T-06 ou T-10 → "Refazer as que errei" → M-07 → "Começar" → T-09, e segue como US-14 a US-18. Sessão em andamento → M-04. |
-
-## Pontos em aberto
-
-Lacunas das stories que apareceram ao desenhar as telas. Precisam de uma decisão e, depois, de um ajuste em `docs/user-stories.md`.
-
-1. **Preparação em andamento fora de T-08.** A US-13 diz que a preparação continua se o aluno sai da tela, mas não diz o que T-06 mostra enquanto isso. Proposta: o bloco da sessão mostra "preparando a sessão", com atalho para T-08, e "Nova sessão" e "Refazer as que errei" abrem M-04, como numa sessão em andamento.
-2. **Falha ou material esgotado depois que o aluno saiu de T-08.** Sem T-08 aberta, o aluno não vê o erro nem as três saídas. Proposta: o bloco da sessão em T-06 mostra o resultado da preparação ("não foi possível preparar a sessão" com "Tentar de novo", ou as três saídas) até o aluno fechar o aviso.
