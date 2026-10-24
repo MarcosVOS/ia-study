@@ -24,8 +24,8 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
 
 - [x] **Modelo de domínio** — `docs/domain-model.md`
   Pronto quando: entidades, relacionamentos e invariantes usam exatamente os termos do glossário.
-- [ ] **ADRs transversais** — `docs/adr/0001-*.md`
-  Pronto quando: estão decididas as escolhas que criam tabelas sem aparecer em nenhum RF. O banco (PostgreSQL), porque as demais dependem dele. Autenticação (sessão no servidor → `sessions`; JWT → talvez `refresh_tokens`; login social → contas vinculadas), e também arquivos e notificações, se existirem no MVP. Fila e worker: precisa no MVP? Se sim, onde roda (dentro do Postgres → tabela `jobs`; serviço à parte → container a mais).
+- [ ] **ADRs transversais** — `docs/adr/` (índice em `docs/adr/README.md`)
+  Pronto quando: estão decididas as escolhas que criam tabelas sem aparecer em nenhum RF. O banco já está decidido (ADR-0001), porque as demais dependem dele. Faltam: autenticação (sessão no servidor → `sessions`; JWT → talvez `refresh_tokens`; login social → contas vinculadas), e também arquivos e notificações, se existirem no MVP. Fila e worker: precisa no MVP? Se sim, onde roda (dentro do Postgres → tabela `jobs`; serviço à parte → container a mais).
 - [ ] **Diagramas de sequência** — junto à story/feature que descrevem
   Pronto quando: existe um para cada fluxo crítico do MVP (cadastro, login, logout, recuperar senha, a operação principal) e cada passo diz o que lê e o que grava. Fluxos com fila mostram o passo assíncrono (API publica → worker consome → grava). Não um por endpoint.
 - [ ] **Modelo de dados / ERD** — `docs/data-model.md`
@@ -33,7 +33,7 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
 - [ ] **Dicionário de dados** — `docs/data-model.md#dicionario`
   Pronto quando: cada coluna tem tipo, nulabilidade, regra e origem. Fica junto do ERD para não divergir.
 - [ ] **Inventário de endpoints (mapa tela → API)** — `docs/api-map.md`
-  Tabela: tela | gatilho | método | rota | envia | recebe | story. Para cada tela dos wireframes: o que ela mostra vira `GET`, o que o usuário muda vira `POST`/`PATCH`/`DELETE`.
+  Tabela: tela | gatilho | método | rota | envia | recebe | story. Para cada tela dos wireframes, os métodos seguem o ADR-0002.
   Pronto quando: cada bloco de dados e cada ação dos wireframes tem uma linha; cada linha aponta para uma story; cada estado da tela (vazio, erro, sem permissão) tem uma resposta da API que o sinaliza; as rotas usam os nomes do glossário; telas que mostram o mesmo recurso compartilham o mesmo endpoint.
 
 ## 3. Arquitetura (o como)
@@ -45,9 +45,9 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
   3. o que vai para a fila e por quê: lista de jobs, cada um com motivo (demora, precisa de retry, não pode travar a resposta). Nenhum job com motivo = sem fila nem worker no MVP;
   4. integrações externas: o que entra e o que sai do sistema (APIs de terceiros, e-mail, storage). O fluxo interno do dado já está nos diagramas de sequência.
 - [ ] **ADRs restantes** — `docs/adr/NNNN-*.md`
-  Pronto quando: existe um ADR por decisão difícil de reverter que ainda falta (linguagem, contrato da API gerado do código ou escrito antes, exibido no Scalar). Antes de iniciar: só as que bloqueiam o setup. Hospedagem vira ADR quando existir ambiente além do DEV.
+  Pronto quando: existe um ADR por decisão difícil de reverter que ainda falta (linguagem, contrato OpenAPI gerado do código ou escrito antes; ver ADR-0002). Antes de iniciar: só as que bloqueiam o setup. Hospedagem vira ADR quando existir ambiente além do DEV.
 - [ ] **Como rodar localmente** — seção no `readme.md`
-  Pronto quando: alguém que acabou de clonar consegue subir o ambiente DEV só seguindo o texto (dependências, variáveis do `.env`, comando de start).
+  Pronto quando: alguém que acabou de clonar consegue subir o ambiente DEV só seguindo o texto (dependências, variáveis de ambiente do ADR-0005, comando de start).
 
 ## Sob demanda (não bloqueia o início)
 
@@ -58,6 +58,5 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
 
 - RF e user stories se sobrepõem. Se as stories tiverem critérios de aceite bons, os RF podem ser só um índice delas.
 - ERD e dicionário de dados ficam no mesmo arquivo de propósito: separados, divergem.
-- Diagramas em Mermaid, versionados junto do código.
-- O `api-map.md` é o planejamento e o OpenAPI (exibido no Scalar) é o contrato. Se o contrato for gerado do código, o mapa vira checklist da implementação; se for escrito antes, vira o esqueleto do `openapi.yaml`.
-- Uma tabela ainda vai aparecer durante a implementação, e isso é normal. Para ficar barato: migrations desde o primeiro dia e ERD atualizado no mesmo commit da migration.
+- O `api-map.md` é o planejamento e o OpenAPI é o contrato (ADR-0002). Se o contrato for gerado do código, o mapa vira checklist da implementação; se for escrito antes, vira o esqueleto do `openapi.yaml`.
+- Uma tabela ainda vai aparecer durante a implementação, e isso é normal; o ADR-0003 é o que deixa isso barato.
