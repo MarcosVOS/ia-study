@@ -1,0 +1,64 @@
+# Glossário
+
+Linguagem ubíqua do IA Study. Cada conceito tem **um só nome** em português (interface e documentos) e um só identificador em inglês (código, tabelas, rotas). Os termos da coluna "Não usar" são proibidos para o conceito da linha.
+
+Fonte: `docs/prd.md`. O glossário cresce junto com as user stories, o modelo de domínio e o modelo de dados; um termo novo entra aqui antes de entrar no código.
+
+## Pessoas e acesso
+
+| Termo | Código | Definição | Não usar |
+| ----- | ------ | --------- | -------- |
+| **Aluno** | `user` | Pessoa cadastrada que estuda na plataforma. Acessa apenas os próprios dados. | usuário, estudante, cliente |
+| **Conta** | `user` | O cadastro do aluno: e-mail e senha. Não é uma entidade à parte; aparece nas ações _criar conta_ e _excluir conta_. Excluir a conta apaga todos os dados do aluno. | perfil, cadastro (como entidade) |
+| **Sessão de login** | `session` | Período autenticado do aluno, entre o login e o logout. Só existe no código e nos documentos técnicos. | sessão (sozinha) |
+
+## Disciplina e material
+
+| Termo | Código | Definição | Não usar |
+| ----- | ------ | --------- | -------- |
+| **Disciplina** | `subject` | Agrupador criado pelo aluno para uma matéria (ex.: _Gestão e Qualidade de Software_). Contém PDFs e sessões. | matéria, curso, cadeira |
+| **PDF** | `document` | Um arquivo enviado pelo aluno para uma disciplina. Precisa ter texto selecionável. | arquivo, documento, material (para um arquivo só) |
+| **PDF escaneado** | — | PDF só com imagem, sem texto selecionável. É recusado no envio com uma mensagem clara. | PDF inválido |
+| **Material** | — | O conjunto de PDFs de uma disciplina, ou os PDFs escolhidos para uma sessão. Não é entidade nem tabela. | conteúdo, apostila |
+| **Página** | `page` | Uma página de um PDF, numerada a partir de 1. Um slide exportado em PDF é uma página. | slide, folha |
+
+## Prática
+
+| Termo | Código | Definição | Não usar |
+| ----- | ------ | --------- | -------- |
+| **Sessão** | `quiz` | Conjunto de 5, 10 ou 20 questões (padrão 10) que o aluno responde sobre o material de uma disciplina. No código é sempre `quiz`; "sessão" sozinha não aparece no código. | sessão de login, simulado, prova, teste, rodada |
+| **Tipo de sessão** | `quiz.kind` | `new`: questões inéditas sobre todos ou alguns PDFs da disciplina. `retry`: as questões a refazer da disciplina. | modo |
+| **Em andamento** | `in_progress` | Estado da sessão que ainda tem questões sem resposta. Pode ser retomada de onde parou. | aberta, pausada, incompleta |
+| **Concluída** | `completed` | Estado da sessão em que todas as questões não reportadas têm resposta. | finalizada, encerrada, fechada |
+| **Questão** | `question` | Pergunta de múltipla escolha gerada a partir de um PDF, com alternativas, um gabarito, uma explicação e uma citação. Uma questão sem resposta pertence à sessão que a apresentou e só aparece nela. | pergunta, exercício, item |
+| **Alternativa** | `option` | Uma das opções de resposta de uma questão. | opção, escolha, resposta (para a opção) |
+| **Gabarito** | — | A alternativa correta de uma questão. A correção compara a resposta com o gabarito e não depende da IA. | resposta certa, chave |
+| **Resposta** | `answer` | A alternativa que o aluno escolheu numa questão. É gravada no momento em que é dada. Resulta em acerto ou erro. | tentativa |
+| **Acerto** / **Erro** | `answer.is_correct` | Resultado de uma resposta: igual ao gabarito (acerto) ou diferente (erro). | certo/errado como substantivo, falha |
+| **Explicação** | `explanation` | Texto mostrado depois de um erro, baseado no material, que justifica o gabarito. Sempre traz uma citação. | justificativa, feedback, comentário |
+| **Citação** | `citation` | Referência ao PDF e à página de onde vem a explicação, para o aluno conferir com o que o professor ensinou. | fonte, referência |
+| **Questão inédita** | — | Questão que o aluno ainda não respondeu. Toda sessão do tipo `new` traz só questões inéditas. | questão nova |
+| **Questão vista** | — | Questão que o aluno já respondeu. Só volta por meio de uma sessão do tipo `retry`. Apenas apresentada, sem resposta, ainda não conta como vista. | questão usada, questão respondida |
+| **Material esgotado** | — | O material escolhido não rende mais questões inéditas. O que o aluno vê nesse caso está em aberto (questão 3 do PRD). | — |
+
+## Histórico e revisão
+
+| Termo | Código | Definição | Não usar |
+| ----- | ------ | --------- | -------- |
+| **Histórico** | — | O conjunto das respostas do aluno, em todas as sessões. Não é tabela à parte: são as respostas. Respostas a questões reportadas não contam. | log, registro, desempenho |
+| **Refazer as que errei** | `quiz.kind = retry` | Ação que cria uma sessão do tipo `retry` com as questões a refazer de uma disciplina. | revisar, revisão (reservado à revisão adaptativa, fora do MVP) |
+| **Questão a refazer** | — | Questão cuja última resposta do aluno foi um erro, considerando todas as sessões da disciplina. Deixa de ser questão a refazer quando o aluno acerta. | questão errada, pendente |
+
+## Qualidade das questões
+
+| Termo | Código | Definição | Não usar |
+| ----- | ------ | --------- | -------- |
+| **Reporte** | `report` | Registro do aluno de que uma questão tem problema, com um motivo. Uma questão reportada nunca mais aparece, e a resposta a ela não conta no histórico. | denúncia, reclamação, flag |
+| **Motivo do reporte** | `report.reason` | `wrong_answer_key` (_gabarito errado_), `out_of_material` (_fora do material_) ou `confusing` (_confusa_). | categoria, tipo |
+
+## Conceitos de produto
+
+Termos usados no PRD para descrever o problema. Não viram entidade nem código.
+
+- **Lacuna**: parte do material que o aluno acha que entendeu e não entendeu. Uma questão errada revela uma lacuna.
+- **Ilusão de competência**: a sensação de conhecer o conteúdo só porque ele parece familiar depois de reler.
