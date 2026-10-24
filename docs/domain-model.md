@@ -155,7 +155,7 @@ Uma sessão concluída nunca volta a em andamento.
 
 ### Questão
 
-5. Uma questão tem exatamente 4 alternativas, e exatamente uma é o gabarito.
+5. Uma questão tem exatamente 4 alternativas, e exatamente uma é o gabarito (glossário).
 6. A citação de uma questão aponta para uma página do PDF de onde a questão foi gerada.
 7. Uma questão não muda depois de gerada: enunciado, alternativas, gabarito, explicação e citação ficam como nasceram.
 
@@ -204,15 +204,6 @@ Excluir alguma coisa apaga tudo o que pertence a ela, seguindo os losangos cheio
 | Aluno (US-05) | Sessões de login, links de recuperação, disciplinas e tudo delas. | — |
 | Disciplina (US-09) | PDFs, páginas, questões, alternativas, reportes, preparação, sessões, questões da sessão e respostas. | — |
 | PDF (US-12) | Páginas, questões geradas dele, as alternativas, os reportes e as questões da sessão que as apresentam, com as respostas. | Cada sessão que tinha essas questões segue as transições "PDF apagado" do diagrama de estados da sessão. Uma preparação sendo preparada com esse PDF perde o PDF da escolha; sem nenhum PDF, falha. |
-| Sessão (encerrar sem resposta, US-17) | Questões da sessão. | As questões voltam a ser inéditas. |
+| Sessão (encerrar sem resposta, US-17; ou PDF apagado, US-12) | Questões da sessão. | As questões voltam a ser inéditas. |
 
 Redefinir a senha (US-04) apaga todas as sessões de login do aluno e marca o link como usado.
-
-## Pontos em aberto
-
-Regras que apareceram ao modelar e que as stories não definem. Cada uma foi assumida acima e precisa de confirmação.
-
-1. **Quatro alternativas por questão** (invariante 5). As stories e o PRD só dizem "múltipla escolha"; os wireframes mostram A a D.
-2. **Nome do PDF comparado como o da disciplina** (invariante 4), ignorando maiúsculas e acentos. A US-10 só diz "mesmo nome".
-3. **Sessão concluída que perde todas as questões respondidas é apagada** (diagrama de estados da sessão). A US-12 só trata da sessão em andamento; sem essa regra, o histórico mostraria uma sessão "0 de 0".
-4. **PDF apagado durante a preparação** (tabela de exclusões). A preparação segue sem ele e, se não sobra PDF escolhido, falha com o aviso de sempre.

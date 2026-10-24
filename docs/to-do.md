@@ -22,7 +22,7 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
 
 ## 2. Domínio (as coisas, as regras e as decisões que criam tabelas)
 
-- [ ] **Modelo de domínio** — `docs/domain-model.md`
+- [x] **Modelo de domínio** — `docs/domain-model.md`
   Pronto quando: entidades, relacionamentos e invariantes usam exatamente os termos do glossário.
 - [ ] **ADRs transversais** — `docs/adr/0001-*.md`
   Pronto quando: estão decididas as escolhas que criam tabelas sem aparecer em nenhum RF. O banco (PostgreSQL), porque as demais dependem dele. Autenticação (sessão no servidor → `sessions`; JWT → talvez `refresh_tokens`; login social → contas vinculadas), e também arquivos e notificações, se existirem no MVP. Fila e worker: precisa no MVP? Se sim, onde roda (dentro do Postgres → tabela `jobs`; serviço à parte → container a mais).
