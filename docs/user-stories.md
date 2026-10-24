@@ -138,7 +138,7 @@ Como aluno, quero enviar os PDFs da disciplina, para praticar com questões tira
 - Dado um PDF com texto selecionável dentro do limite de tamanho (definido nos requisitos não funcionais), quando envio, então ele aparece na lista da disciplina e já pode ser usado numa sessão.
 - Dado um PDF escaneado, quando envio, então ele é recusado com a mensagem de que só PDFs com texto selecionável são aceitos.
 - Dado um arquivo que não é PDF, ou um PDF corrompido, protegido por senha ou acima do limite, quando envio, então ele é recusado com o motivo.
-- Dado um PDF com o mesmo nome de outro da disciplina, quando envio, então ele é recusado e vejo que já existe um PDF com esse nome.
+- Dado um PDF com o mesmo nome de outro da disciplina (ignorando maiúsculas e acentos), quando envio, então ele é recusado e vejo que já existe um PDF com esse nome.
 - Dado que o envio falha no meio (conexão caiu), então nada fica na lista e posso enviar de novo.
 
 ### US-11 Listar e buscar PDFs
@@ -159,6 +159,8 @@ Como aluno, quero apagar um PDF, para tirar da disciplina um material errado ou 
 
 - Dado que confirmo, então somem o PDF, as questões geradas a partir dele, as respostas a elas e os reportes delas; essas respostas saem do histórico.
 - Dado uma sessão em andamento com questões desse PDF, então essas questões saem da sessão. Se não sobra questão sem resposta, a sessão passa a concluída; se não sobra questão nenhuma, a sessão é apagada.
+- Dado uma sessão concluída cujas questões respondidas eram todas desse PDF, então a sessão é apagada e sai do histórico.
+- Dado uma sessão sendo preparada com esse PDF entre os escolhidos, então a preparação segue sem ele; se não sobra PDF escolhido, a preparação falha como na US-13.
 
 ## Sessão de questões
 

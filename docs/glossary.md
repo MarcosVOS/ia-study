@@ -11,6 +11,7 @@ Fonte: `docs/prd.md`. O glossário cresce junto com as user stories, o modelo de
 | **Aluno** | `user` | Pessoa cadastrada que estuda na plataforma. Acessa apenas os próprios dados. | usuário, estudante, cliente |
 | **Conta** | `user` | O cadastro do aluno: e-mail e senha. Não é uma entidade à parte; aparece nas ações _criar conta_ e _excluir conta_. Excluir a conta apaga todos os dados do aluno. | perfil, cadastro (como entidade) |
 | **Sessão de login** | `session` | Período autenticado do aluno, entre o login e o logout. Só existe no código e nos documentos técnicos. | sessão (sozinha) |
+| **Link de recuperação de senha** | `password_reset` | Link enviado por e-mail para o aluno redefinir a senha. Vale por tempo limitado e uma vez só. | token, código de recuperação |
 
 ## Disciplina e material
 
@@ -29,9 +30,11 @@ Fonte: `docs/prd.md`. O glossário cresce junto com as user stories, o modelo de
 | **Sessão** | `quiz` | Conjunto de 5, 10 ou 20 questões (padrão 10) que o aluno responde sobre o material de uma disciplina. No código é sempre `quiz`; "sessão" sozinha não aparece no código. | sessão de login, simulado, prova, teste, rodada |
 | **Tipo de sessão** | `quiz.kind` | `new`: questões inéditas sobre todos ou alguns PDFs da disciplina. `retry`: as questões a refazer da disciplina. | modo |
 | **Em andamento** | `in_progress` | Estado da sessão que ainda tem questões sem resposta. Pode ser retomada de onde parou. Cada disciplina tem no máximo uma. | aberta, pausada, incompleta |
+| **Preparação** | `quiz_preparation` | A geração das questões de uma sessão do tipo `new`, do pedido até a sessão existir. Estados: _sendo preparada_ (`running`), _falhou_ (`failed`) e _material esgotado_ (`exhausted`). Não é uma sessão e não aparece no histórico. | geração (como entidade), job |
 | **Concluída** | `completed` | Estado da sessão em que todas as questões não reportadas têm resposta, ou que o aluno encerrou. | finalizada, fechada, encerrada (como estado) |
 | **Encerrar** | — | Ação do aluno que leva uma sessão em andamento a concluída antes do fim. As questões sem resposta voltam a ser inéditas; uma sessão sem nenhuma resposta é apagada. | cancelar, abandonar, desistir |
-| **Questão** | `question` | Pergunta de múltipla escolha gerada a partir de um PDF, com alternativas, um gabarito, uma explicação e uma citação. Uma questão sem resposta pertence à sessão que a apresentou e só aparece nela, até a sessão ser encerrada. | pergunta, exercício, item |
+| **Questão** | `question` | Pergunta de múltipla escolha gerada a partir de um PDF, com 4 alternativas, um gabarito, uma explicação e uma citação. Uma questão sem resposta pertence à sessão que a apresentou e só aparece nela, até a sessão ser encerrada. | pergunta, exercício, item |
+| **Questão da sessão** | `quiz_question` | Uma questão numa sessão, com a sua posição. A mesma questão pode estar em várias sessões: a do tipo `new` que a apresentou e as do tipo `retry` que a refazem. | item da sessão |
 | **Alternativa** | `option` | Uma das opções de resposta de uma questão. | opção, escolha, resposta (para a opção) |
 | **Gabarito** | — | A alternativa correta de uma questão. A correção compara a resposta com o gabarito e não depende da IA. | resposta certa, chave |
 | **Resposta** | `answer` | A alternativa que o aluno escolheu numa questão. É gravada no momento em que é dada. Resulta em acerto ou erro. | tentativa |
