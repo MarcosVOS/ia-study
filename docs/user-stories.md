@@ -42,6 +42,7 @@ Como aluno, quero entrar com e-mail e senha, para acessar meus dados.
 
 - Dado e-mail e senha corretos, quando faço login, então entro na lista de disciplinas.
 - Dado um e-mail não cadastrado ou uma senha errada, quando faço login, então vejo "e-mail ou senha inválidos", sem dizer qual dos dois.
+- Dado que errei o login muitas vezes seguidas com o mesmo e-mail (limite nos requisitos não funcionais), quando tento de novo, então vejo "muitas tentativas, tente de novo em 15 minutos", exista a conta ou não.
 
 ### US-03 Fazer logout
 

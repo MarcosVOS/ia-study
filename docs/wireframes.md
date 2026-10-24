@@ -153,7 +153,7 @@ Os quatro estados de cada tela:
 | ------ | ------------- |
 | Carregando | Botão desabilitado enquanto confere e-mail e senha. |
 | Vazio | — |
-| Erro | "E-mail ou senha inválidos", sem dizer qual dos dois. |
+| Erro | "E-mail ou senha inválidos", sem dizer qual dos dois. Limite de tentativas atingido: "muitas tentativas, tente de novo em 15 minutos". |
 | Sucesso | Vai para T-05, ou para a tela que o aluno tentou abrir antes do login. |
 
 T-02 é também o destino do logout (US-03), da exclusão de conta (US-05) e de qualquer tela aberta sem login.
