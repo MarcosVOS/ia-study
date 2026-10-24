@@ -5,7 +5,7 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
 
 ## 1. Problema e escopo (o quê e por quê)
 
-- [ ] **PRD / documento de visão** — `docs/prd.md`
+- [x] **PRD / documento de visão** — `docs/prd.md`
   Pronto quando: diz o problema, para quem, o que o usuário faz hoje em vez disso, métrica de sucesso e **não-objetivos** (o que fica de fora).
 - [ ] **Glossário (linguagem ubíqua)** — `docs/glossary.md`
   Pronto quando: cada termo do domínio tem uma definição e **um só nome**; sinônimos proibidos listados. Começa aqui e cresce com os demais.
