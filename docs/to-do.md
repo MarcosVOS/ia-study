@@ -7,7 +7,7 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
 
 - [x] **PRD / documento de visão** — `docs/prd.md`
   Pronto quando: diz o problema, para quem, o que o usuário faz hoje em vez disso, métrica de sucesso e **não-objetivos** (o que fica de fora).
-- [ ] **Glossário (linguagem ubíqua)** — `docs/glossary.md`
+- [x] **Glossário (linguagem ubíqua)** — `docs/glossary.md`
   Pronto quando: cada termo do domínio tem uma definição e **um só nome**; sinônimos proibidos listados. Começa aqui e cresce com os demais.
 - [ ] **Casos de uso / user stories** — `docs/user-stories.md`
   Pronto quando: cada story tem ator, objetivo e critérios de aceite, incluindo estados não felizes (vazio, erro, sem permissão, abandono).
