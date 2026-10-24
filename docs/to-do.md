@@ -15,7 +15,7 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
   Pronto quando: as stories estão agrupadas em fases (MVP → próximas), com o que cada fase desbloqueia.
 - [x] **Wireframes / fluxo de telas** — `docs/wireframes.md` (links para Excalidraw/Figma)
   Pronto quando: cada story do MVP tem as telas que percorre, a ação que leva de uma tela à outra e os estados de cada tela (carregando, vazio, erro, sucesso). Baixa fidelidade: caixas e setas, sem cor nem estilo.
-- [ ] **Requisitos funcionais** — `docs/requirements.md#funcionais`
+- [x] **Requisitos funcionais** — `docs/requirements.md#funcionais`
   Pronto quando: cada RF aponta para a(s) story(ies) que o originam. RF sem story é escopo inventado.
 - [ ] **Requisitos não funcionais** — `docs/requirements.md#nao-funcionais`
   Pronto quando: cada RNF tem número (latência, disponibilidade, volume, custo). LGPD completa fica para depois do MVP; o básico de segurança (ver `docs/prd.md`) entra no MVP. "Rápido" não conta.
