@@ -1,6 +1,6 @@
 # Requisitos
 
-Fontes: `docs/user-stories.md`, `docs/wireframes.md` e `docs/glossary.md`. Os termos seguem o glossário.
+Fontes: `docs/prd.md`, `docs/user-stories.md`, `docs/wireframes.md` e `docs/glossary.md`. Os termos seguem o glossário.
 
 ## Funcionais
 
@@ -111,3 +111,69 @@ Toda story do MVP tem pelo menos um RF.
 | US-18 Reportar questão | RF-30, RF-33, RF-36, RF-39, RF-40 |
 | US-19 Ver histórico | RF-19, RF-34, RF-35, RF-36, RF-39 |
 | US-20 Refazer as que errei | RF-25, RF-37, RF-38, RF-39 |
+
+## Não funcionais
+
+Cada requisito não funcional (RNF) tem um número e diz de onde vem: uma story, o PRD ou uma decisão tomada ao escrever este documento ("decisão"). Os números de desempenho e disponibilidade são medidos em produção, depois do deploy (fase 5 do roadmap); durante a construção, servem de alvo para os testes de carga no ambiente DEV.
+
+"p95" quer dizer que 95% das medições ficam abaixo do valor. O tempo é medido no servidor, do recebimento do pedido ao envio da resposta, salvo quando a linha diz outra coisa.
+
+### Desempenho
+
+| RNF | Requisito | Número | Origem |
+| --- | --------- | ------ | ------ |
+| RNF-01 | Abrir uma tela: as leituras que preenchem T-05, T-06, T-07, T-11, T-12 e T-13. | p95 ≤ 500 ms | decisão |
+| RNF-02 | Gravar uma resposta e devolver a correção, com explicação e citação no erro. | p95 ≤ 300 ms | US-14, US-15 |
+| RNF-03 | Preparar uma sessão do tipo `new`, da confirmação à primeira questão. | p95 ≤ 30 s (5 questões), 60 s (10), 120 s (20) | US-13, decisão |
+| RNF-04 | Criar uma sessão do tipo `retry`, que não tem preparação. | p95 ≤ 1 s | US-20 |
+| RNF-05 | Validar e registrar um PDF depois que o envio termina, sem contar o tempo de transferência. | p95 ≤ 10 s para um PDF no limite do RNF-07 | US-10 |
+| RNF-06 | Os alvos RNF-01 a RNF-05 valem com a carga do RNF-09. | 50 alunos simultâneos | decisão |
+
+### Volume
+
+| RNF | Requisito | Número | Origem |
+| --- | --------- | ------ | ------ |
+| RNF-07 | Limite de um PDF no envio. Acima de qualquer um dos dois, o PDF é recusado com o motivo (RF-14). | ≤ 20 MB e ≤ 300 páginas | US-10, decisão |
+| RNF-08 | Contas que o MVP comporta sem mudar a arquitetura. | 1.000 alunos | decisão |
+| RNF-09 | Alunos usando o produto ao mesmo tempo, com qualquer número deles preparando sessões. | 50 simultâneos | decisão |
+| RNF-10 | Armazenamento de PDFs dimensionado para o RNF-08, estimando 10 PDFs de 5 MB por aluno. | 50 GB | decisão (estimativa) |
+
+### Disponibilidade e recuperação
+
+| RNF | Requisito | Número | Origem |
+| --- | --------- | ------ | ------ |
+| RNF-11 | Disponibilidade mensal em produção. | ≥ 99,5% (até ~3,6 h fora do ar por mês) | decisão |
+| RNF-12 | Taxa de falha da geração: preparações que terminam em erro (RF-24), sem contar material esgotado. | ≤ 5% por semana | decisão |
+| RNF-13 | Backup do banco e dos PDFs. Uma resposta confirmada só se perde num desastre, e no máximo o último dia. | Diário, guardado por 7 dias; perda máxima (RPO) 24 h; restauração (RTO) ≤ 4 h | decisão |
+
+### Custo
+
+| RNF | Requisito | Número | Origem |
+| --- | --------- | ------ | ------ |
+| RNF-14 | Custo de IA para preparar uma sessão do tipo `new`, proporcional à quantidade de questões. | ≤ R$ 0,25 (5 questões), R$ 0,50 (10), R$ 1,00 (20) | decisão |
+| RNF-15 | Custo total de IA por mês durante o piloto. O teto depois do lançamento é decidido na revisão da métrica de produto, quatro semanas após o lançamento. | ≤ R$ 50/mês | PRD (Sucesso), decisão |
+
+Uma sessão do tipo `retry` não gera questões e não tem custo de IA.
+
+### Segurança básica
+
+LGPD completa fica fora do MVP (não-objetivo do PRD). Entra só o básico de segurança do PRD.
+
+| RNF | Requisito | Número | Origem |
+| --- | --------- | ------ | ------ |
+| RNF-16 | Senha guardada só como hash, com algoritmo adaptativo e salt por senha; o algoritmo é escolhido no ADR de autenticação. | 0 senhas em texto puro, inclusive em logs | PRD |
+| RNF-17 | Tráfego em produção só por HTTPS. | 100% das requisições | decisão |
+| RNF-18 | Isolamento entre alunos (RF-39) coberto por teste automatizado: cada rota que recebe o id de uma disciplina, PDF, sessão ou questão tem um teste com o id de outro aluno, que espera "não encontrado". | 100% dessas rotas | PRD, Convenções |
+| RNF-19 | Limite de tentativas de login por e-mail. Acima dele, o login responde "muitas tentativas, tente de novo em 15 minutos", exista a conta ou não. | 5 falhas em 15 min → bloqueio de 15 min | decisão |
+| RNF-20 | Limite de pedidos de recuperação de senha por e-mail. Acima dele, a resposta continua a mesma (US-04), mas nenhum e-mail é enviado. | 3 pedidos por hora | US-04, decisão |
+| RNF-21 | Validade do link de recuperação de senha, de uso único. | 1 h | US-04 |
+| RNF-22 | Sessão de login sem uso expira e leva ao login. | 30 dias sem uso | decisão |
+| RNF-23 | Exclusão de conta, disciplina ou PDF: os dados somem do banco e do armazenamento na hora; nos backups, somem quando o backup expira. | Na hora; backups em até 7 dias (RNF-13) | US-05, US-09, US-12 |
+| RNF-24 | Segredos (chaves de API, senha do banco) fora do repositório, lidos do ambiente. | 0 segredos versionados | decisão |
+
+### Compatibilidade
+
+| RNF | Requisito | Número | Origem |
+| --- | --------- | ------ | ------ |
+| RNF-25 | Navegadores suportados. | Últimas 2 versões de Chrome, Edge, Firefox e Safari | PRD (plataforma web), decisão |
+| RNF-26 | Largura de tela: todas as telas dos wireframes são usáveis sem rolagem horizontal. | A partir de 360 px | decisão |
