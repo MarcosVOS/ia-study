@@ -296,7 +296,7 @@ test_repo_env_example_matches() {
 	local defined read
 	defined="$(grep -oE '^[A-Z][A-Z0-9_]*=' .env.example | tr -d = | sort -u)"
 	read="$( {
-		grep -ohE 'get\("[A-Z][A-Z0-9_]*"\)' api/internal/config/*.go | grep -v _test | sed -E 's/get\("(.*)"\)/\1/'
+		grep -ohE '(get|optional)\("[A-Z][A-Z0-9_]*"\)' api/internal/config/config.go | sed -E 's/.*\("(.*)"\)/\1/'
 		grep -oE '\$\{[A-Z][A-Z0-9_]*\}' compose.yaml | tr -d '${}'
 		grep -oE 'env\.[A-Z][A-Z0-9_]*' web/vite.config.ts | sed 's/env\.//'
 	} | sort -u)"
@@ -349,6 +349,87 @@ kill_ports() {
 
 test_todo_item_checked() {
 	grep -qE '^- \[x\] \*\*Como rodar localmente\*\*' docs/to-do.md || fail "docs/to-do.md item not checked"
+}
+
+# ---- observability (feature observability) ----------------------------------
+
+obs_up() {
+	local i
+	for ((i = 0; i < 12; i++)); do
+		docker compose --profile observability up -d --wait >/tmp/ia-study-compose.log 2>&1 && return 0
+		sleep 5
+	done
+	tail -5 /tmp/ia-study-compose.log >&2
+	fail "docker compose --profile observability up -d --wait"
+}
+
+GRAFANA=http://localhost:3000/api/datasources/proxy/uid
+
+test_obs_profile_healthy() {
+	load_env
+	obs_up
+	local s h
+	for s in lgtm postgres seaweedfs mailpit; do
+		h="$(docker compose --profile observability ps --format '{{.Health}}' "$s")"
+		[ "$h" = healthy ] || fail "$s is '$h', want healthy"
+	done
+}
+
+test_obs_profile_off_by_default() {
+	load_env
+	docker compose --profile observability down >/dev/null 2>&1
+	stack_up
+	[ -z "$(docker compose --profile observability ps -q lgtm)" ] || fail "lgtm is running without the profile"
+}
+
+test_obs_profile_pinned_loopback() {
+	load_env
+	local svc
+	svc="$(docker compose --profile observability config --format json | jq '.services.lgtm')"
+	[ "$(echo "$svc" | jq -r .image)" = grafana/otel-lgtm:0.38.0 ] || fail "lgtm image: $(echo "$svc" | jq -r .image)"
+	[ "$(echo "$svc" | jq '[.ports[]] | length')" -gt 0 ] || fail "lgtm publishes no port"
+	[ "$(echo "$svc" | jq -r '[.ports[] | .host_ip // "MISSING"] | unique | join(",")')" = 127.0.0.1 ] ||
+		fail "lgtm ports not all on 127.0.0.1: $(echo "$svc" | jq -c .ports)"
+}
+
+# poll URL JQ_FILTER SECONDS: waits until the JSON at URL satisfies the filter.
+poll_json() {
+	local i
+	for ((i = 0; i < $3; i++)); do
+		curl -sfG --max-time 5 "$1" "${@:4}" 2>/dev/null | jq -e "$2" >/dev/null 2>&1 && return 0
+		sleep 1
+	done
+	return 1
+}
+
+test_obs_request_in_grafana() {
+	load_env
+	obs_up
+	export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+	start_go api
+	wait_code "$(health_url api)/readyz" 200 20
+	local path="/api/obs-check-$$"
+	[ "$(http_code "http://${API_HTTP_ADDR}$path")" = 404 ] || fail "request to the api"
+	# Stopping the api flushes its telemetry (AC 10).
+	kill -TERM "${PIDS[0]}"; wait "${PIDS[0]}" 2>/dev/null || true; PIDS=()
+	local rid
+	rid="$(grep '"msg":"http request"' /tmp/ia-study-api.log | tail -1 | jq -r .request_id)"
+	[[ "$rid" =~ ^[0-9a-f]{32}$ ]] || fail "no request_id in the api log"
+	poll_json "$GRAFANA/tempo/api/v2/traces/$rid" '.trace.resourceSpans | length > 0' 60 ||
+		fail "trace $rid not found in Tempo"
+	poll_json "$GRAFANA/loki/loki/api/v1/query_range" '.data.result | length > 0' 60 \
+		--data-urlencode "query={service_name=\"api\"} | request_id=\"$rid\"" --data-urlencode since=15m ||
+		fail "no log line with request_id $rid in Loki"
+	poll_json "$GRAFANA/prometheus/api/v1/query" '.data.result | length > 0' 60 \
+		--data-urlencode 'query=http_server_request_duration_seconds_count{service_name="api",http_response_status_code="404"}' ||
+		fail "no http_server_request_duration_seconds series in Prometheus"
+}
+
+test_readme_observability_section() {
+	local want
+	for want in '--profile observability' 'OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318' 'http://localhost:3000'; do
+		grep -qF -- "$want" readme.md || fail "readme.md does not mention '$want'"
+	done
 }
 
 # ---- runner -----------------------------------------------------------------
