@@ -26,7 +26,7 @@ Cada requisito funcional (RF) diz uma capacidade do sistema e aponta para as sto
 | RF | O sistema deve | Stories |
 | -- | -------------- | ------- |
 | RF-09 | Criar uma disciplina com nome único entre as disciplinas do aluno. | US-06 |
-| RF-10 | Listar as disciplinas do aluno com o número de PDFs de cada uma e a indicação de sessão em andamento. | US-07 |
+| RF-10 | Listar as disciplinas do aluno com o número de PDFs prontos de cada uma e a indicação de sessão em andamento. | US-07 |
 | RF-11 | Renomear uma disciplina com as mesmas regras de nome da criação. | US-08 |
 | RF-12 | Apagar uma disciplina e tudo dela, informando antes quantos PDFs e sessões vão sumir. | US-09 |
 
@@ -161,14 +161,14 @@ LGPD completa fica fora do MVP (não-objetivo do PRD). Entra só o básico de se
 
 | RNF | Requisito | Número | Origem |
 | --- | --------- | ------ | ------ |
-| RNF-16 | Senha guardada só como hash, com algoritmo adaptativo e salt por senha; o algoritmo é escolhido no ADR de autenticação. | 0 senhas em texto puro, inclusive em logs | PRD |
+| RNF-16 | Senha guardada só como hash, com algoritmo adaptativo e salt por senha; Argon2id, escolhido no ADR-0006. | 0 senhas em texto puro, inclusive em logs | PRD |
 | RNF-17 | Tráfego em produção só por HTTPS. | 100% das requisições | decisão |
 | RNF-18 | Isolamento entre alunos (RF-39) coberto por teste automatizado: cada rota que recebe o id de uma disciplina, PDF, sessão ou questão tem um teste com o id de outro aluno, que espera "não encontrado". | 100% dessas rotas | PRD, Convenções |
 | RNF-19 | Limite de tentativas de login por e-mail. Acima dele, o login responde "muitas tentativas, tente de novo em 15 minutos", exista a conta ou não. | 5 falhas em 15 min → bloqueio de 15 min | decisão |
 | RNF-20 | Limite de pedidos de recuperação de senha por e-mail. Acima dele, a resposta continua a mesma (US-04), mas nenhum e-mail é enviado. | 3 pedidos por hora | US-04, decisão |
 | RNF-21 | Validade do link de recuperação de senha, de uso único. | 1 h | US-04 |
 | RNF-22 | Sessão de login sem uso expira e leva ao login. | 30 dias sem uso | decisão |
-| RNF-23 | Exclusão de conta, disciplina ou PDF: os dados somem do banco e do armazenamento na hora; nos backups, somem quando o backup expira. | Na hora; backups em até 7 dias (RNF-13) | US-05, US-09, US-12 |
+| RNF-23 | Exclusão de conta, disciplina ou PDF: os dados somem do banco na hora, e os PDFs somem do armazenamento logo depois, por um job com novas tentativas (ADR-0007); nos backups, somem quando o backup expira. | Banco na hora; armazenamento logo depois; backups em até 7 dias (RNF-13) | US-05, US-09, US-12 |
 | RNF-24 | Segredos (chaves de API, senha do banco) fora do repositório, lidos do ambiente. | 0 segredos versionados | decisão |
 
 ### Compatibilidade

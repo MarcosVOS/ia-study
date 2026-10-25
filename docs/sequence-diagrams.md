@@ -101,7 +101,7 @@ sequenceDiagram
     participant API
     participant DB as PostgreSQL
 
-    F->>API: POST logout
+    F->>API: DELETE logout
     API->>DB: apaga sessions pelo hash do id do cookie
     API-->>F: 204, apaga o cookie, vai para T-02
     Note over F,API: sem sessão de login válida, responde 204 do mesmo jeito: o resultado é o mesmo

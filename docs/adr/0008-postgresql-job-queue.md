@@ -5,6 +5,8 @@
 | Status | Aceito     |
 | Data   | 2026-10-24 |
 
+> A tabela `jobs` desta decisão foi substituída pelas tabelas do River (ADR-0009). As filas, as regras e os workers continuam valendo.
+
 ## Contexto
 
 Três trabalhos não cabem na resposta de uma requisição:

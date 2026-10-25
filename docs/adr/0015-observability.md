@@ -23,7 +23,7 @@ Uma preparação atravessa três processos: a requisição na API, o job na fila
 ### Logs
 
 - Em JSON, na saída padrão, com o `log/slog` da biblioteca padrão do Go, na API e nos workers, sempre com o `request_id`.
-- **Nunca vão para o log nem para os spans:** senhas, ids de sessão de login, tokens de recuperação de senha, texto dos PDFs e o conteúdo das chamadas à IA. O e-mail aparece mascarado (RNF-16).
+- **Nunca vão para o log nem para os spans:** senhas, ids de sessão de login, tokens de recuperação de senha, texto dos PDFs e o conteúdo das chamadas à IA. O e-mail aparece mascarado.
 
 ### Métricas
 
@@ -32,7 +32,7 @@ Uma preparação atravessa três processos: a requisição na API, o job na fila
 | Duração das requisições HTTP, por rota e status | RNF-01, RNF-02, RNF-04 |
 | Duração da preparação, por quantidade de questões | RNF-03 |
 | Duração do processamento de PDF, do fim do envio até pronto ou recusado | RNF-05 |
-| Preparações por resultado (`completed`, `failed`, `exhausted`) | RNF-12 |
+| Preparações por resultado (sessão criada, `failed`, `exhausted`) | RNF-12 |
 | Tempo na fila, por fila | Gatilho de escala do ADR-0008 |
 | Tokens e custo de IA por preparação | RNF-14, RNF-15 |
 | Reportes por motivo | Sinal precoce do PRD, junto dos outros painéis |
@@ -60,7 +60,7 @@ Definidos a partir dos RNFs, para quando existir produção:
 | ------ | -------------- |
 | Telas lentas | p95 das leituras acima de 500 ms por 10 min (RNF-01) |
 | Preparação lenta | p95 da preparação de 10 questões acima de 60 s numa hora (RNF-03) |
-| Geração falhando | Falhas acima de 5% das preparações num dia (RNF-12) |
+| Geração falhando | Falhas acima de 5% das preparações nos últimos 7 dias (RNF-12) |
 | Fila parada | Tempo na fila acima de 10 s no p95 por 10 min, em qualquer fila (ADR-0008) |
 | Custo de IA | Custo do mês acima de 80% do teto (RNF-15) |
 | Processo fora do ar | `/readyz` falhando por 2 min |

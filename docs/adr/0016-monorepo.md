@@ -20,7 +20,7 @@ Um só repositório, com esta estrutura na raiz:
 | `openapi.yaml` | O contrato (ADR-0010), fonte do código gerado em `api/` e em `web/`. |
 | `docs/` | A documentação do produto e os ADRs. |
 
-O arquivo que sobe o ambiente DEV (PostgreSQL, MinIO, servidor SMTP local, API e workers) também fica na raiz.
+O arquivo que sobe as dependências do ambiente DEV (PostgreSQL, MinIO e servidor SMTP local; a API e os workers só num profile opcional, ADR-0020) também fica na raiz.
 
 Uma tag de versão vale para o produto inteiro: back-end, front-end e contrato saem juntos.
 

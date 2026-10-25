@@ -32,7 +32,7 @@ Os desenhos estão em texto, versionados junto do código. Um desenho no Excalid
 | M-04 | Sessão em andamento | T-06 | US-13, US-20 |
 | M-05 | Encerrar sessão | T-06, T-09 | US-17 |
 | M-06 | Reportar questão | T-09 | US-18 |
-| M-07 | Refazer as que errei | T-06 | US-20 |
+| M-07 | Refazer as que errei | T-06, T-08, T-10 | US-20 |
 | M-08 | Excluir conta | T-13 | US-05 |
 
 Toda tela depois do login tem o mesmo cabeçalho: o nome do produto, que leva a T-05, e um menu com "Conta" (T-13) e "Sair" (logout, US-03).
@@ -275,7 +275,7 @@ Aberta pelo link do e-mail.
 | Carregando | Lista com linhas de espera. |
 | Vazio | Sem disciplinas: "Crie sua primeira disciplina" e o botão "+ Nova disciplina". Busca sem resultado: "Nada encontrado para 'termo'". |
 | Erro | Falha ao carregar: "não foi possível carregar" e "Tentar de novo". |
-| Sucesso | As disciplinas, cada uma com o número de PDFs e a marca "sessão em andamento" quando houver. Abrir uma leva a T-06. |
+| Sucesso | As disciplinas, cada uma com o número de PDFs prontos e a marca "sessão em andamento" quando houver. Abrir uma leva a T-06. |
 
 ### M-01 Nome da disciplina
 
