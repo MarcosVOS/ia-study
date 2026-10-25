@@ -57,7 +57,24 @@ services:
       timeout: 2s
       retries: 30
 
+  # Optional: docker compose --profile observability up -d --wait (ADR-0015).
+  lgtm:
+    image: grafana/otel-lgtm:0.38.0
+    profiles: [observability]
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    volumes:
+      - lgtm-data:/data
+    healthcheck:
+      test: ["CMD", "/otel-lgtm/docker/healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
 volumes:
   postgres-data:
   seaweedfs-data:
   mailpit-data:
+  lgtm-data:

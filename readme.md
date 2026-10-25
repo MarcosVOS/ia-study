@@ -60,6 +60,16 @@ npm run dev
 
 Para parar as dependências, `docker compose down`; os dados ficam nos volumes. Para apagá-los também, `docker compose down -v`.
 
+### Observabilidade (opcional)
+
+A API e o worker sempre escrevem logs em JSON na saída padrão. Para ver traces, métricas e logs juntos no Grafana (ADR-0015), suba o profile `observability`:
+
+```
+docker compose --profile observability up -d --wait
+```
+
+No `.env`, preencha `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` e reinicie a API e o worker. O Grafana fica em http://localhost:3000; cada requisição tem um `request_id`, que liga o log ao trace. Com a variável vazia, nada é enviado.
+
 ### Atalhos com make
 
 O `Makefile` da raiz roda os mesmos comandos, carregando o `.env` sozinho. `make` lista os alvos:
