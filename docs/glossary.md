@@ -19,7 +19,8 @@ Fonte: `docs/prd.md`. O glossário cresce junto com as user stories, o modelo de
 | ----- | ------ | --------- | -------- |
 | **Disciplina** | `subject` | Agrupador criado pelo aluno para uma matéria (ex.: _Gestão e Qualidade de Software_). Contém PDFs e sessões. | matéria, curso, cadeira |
 | **PDF** | `document` | Um arquivo enviado pelo aluno para uma disciplina. Precisa ter texto selecionável. | arquivo, documento, material (para um arquivo só) |
-| **PDF escaneado** | — | PDF só com imagem, sem texto selecionável. É recusado no envio com uma mensagem clara. | PDF inválido |
+| **Processando** / **Pronto** / **Recusado** | `document.status` = `processing` / `ready` / `rejected` | Estados de um PDF depois do envio. _Processando_: o texto está sendo extraído. _Pronto_: pode entrar numa sessão. _Recusado_: não pode ser usado; fica na lista com o motivo até o aluno fechar o aviso. | válido/inválido, pendente |
+| **PDF escaneado** | — | PDF só com imagem, sem texto selecionável. É recusado no processamento com uma mensagem clara. | PDF inválido |
 | **Material** | — | O conjunto de PDFs de uma disciplina, ou os PDFs escolhidos para uma sessão. Não é entidade nem tabela. | conteúdo, apostila |
 | **Página** | `page` | Uma página de um PDF, numerada a partir de 1. Um slide exportado em PDF é uma página. | slide, folha |
 

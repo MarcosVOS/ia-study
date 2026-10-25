@@ -99,7 +99,7 @@ Como aluno, quero ver e buscar minhas disciplinas, para chegar rápido à que vo
 
 **Critérios de aceite:**
 
-- Dado que tenho disciplinas, quando abro a lista, então vejo todas, cada uma com quantos PDFs tem e se há uma sessão em andamento.
+- Dado que tenho disciplinas, quando abro a lista, então vejo todas, cada uma com quantos PDFs prontos tem e se há uma sessão em andamento.
 - Dado que não tenho nenhuma disciplina, quando abro a lista, então vejo um convite para criar a primeira.
 - Dado um termo de busca, quando busco, então a lista mostra só as disciplinas que atendem à regra de busca.
 
@@ -135,9 +135,11 @@ Como aluno, quero enviar os PDFs da disciplina, para praticar com questões tira
 
 **Critérios de aceite:**
 
-- Dado um PDF com texto selecionável dentro do limite de tamanho (definido nos requisitos não funcionais), quando envio, então ele aparece na lista da disciplina e já pode ser usado numa sessão.
-- Dado um PDF escaneado, quando envio, então ele é recusado com a mensagem de que só PDFs com texto selecionável são aceitos.
-- Dado um arquivo que não é PDF, ou um PDF corrompido, protegido por senha ou acima do limite, quando envio, então ele é recusado com o motivo.
+- Dado um PDF dentro do limite de tamanho (definido nos requisitos não funcionais), quando envio, então ele aparece na lista da disciplina como "processando" e, em alguns segundos, fica pronto, com o número de páginas, e já pode ser usado numa sessão.
+- Dado um arquivo que não é PDF, ou um PDF acima do limite de tamanho, quando envio, então ele é recusado na hora com o motivo.
+- Dado um PDF escaneado, quando ele é processado, então fica na lista como recusado, com a mensagem de que só PDFs com texto selecionável são aceitos.
+- Dado um PDF corrompido, protegido por senha, acima do limite de páginas, ou que não pôde ser processado, quando ele é processado, então fica na lista como recusado, com o motivo.
+- Dado um PDF recusado na lista, quando fecho o aviso, então ele some da lista. Um PDF recusado não conta como nome repetido, e posso enviar outro com o mesmo nome.
 - Dado um PDF com o mesmo nome de outro da disciplina (ignorando maiúsculas e acentos), quando envio, então ele é recusado e vejo que já existe um PDF com esse nome.
 - Dado que o envio falha no meio (conexão caiu), então nada fica na lista e posso enviar de novo.
 
@@ -194,7 +196,8 @@ Como aluno, quero escolher os PDFs e a quantidade de questões, para praticar o 
 - Dado que o material não rende nenhuma questão inédita, então a sessão não é criada e vejo três saídas: refazer as que errei, escolher outros PDFs ou enviar mais material.
 - Dado que a geração falha, então a sessão não é criada, vejo que houve um erro e posso tentar de novo.
 - Dado que nenhum PDF está selecionado, então não consigo confirmar.
-- Dado uma disciplina sem PDFs, quando abro "Nova sessão", então vejo que preciso enviar um PDF antes.
+- Só PDFs prontos podem ser escolhidos; os que estão processando não aparecem.
+- Dado uma disciplina sem PDF pronto, quando abro "Nova sessão", então vejo que preciso enviar um PDF antes, ou esperar o processamento terminar, se houver PDF processando.
 - Dado que já existe uma sessão em andamento na disciplina (de qualquer tipo), quando abro "Nova sessão", então escolho entre retomá-la (US-16) ou encerrá-la (US-17) antes de criar outra. Enquanto uma sessão está sendo preparada, não posso criar outra.
 
 ### US-14 Responder questão

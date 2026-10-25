@@ -9,6 +9,9 @@ Um ADR por decisão difícil de reverter. Um ADR aceito não é editado para mud
 | [0003](0003-versioned-migrations.md) | Migrations versionadas desde o primeiro dia | Aceito |
 | [0004](0004-mermaid-diagrams.md) | Diagramas em Mermaid, versionados junto do código | Aceito |
 | [0005](0005-environment-configuration.md) | Configuração por variáveis de ambiente e só o ambiente DEV até o deploy | Aceito |
+| [0006](0006-server-side-sessions.md) | Autenticação por sessão no servidor | Aceito |
+| [0007](0007-pdf-object-storage.md) | PDFs num armazenamento compatível com S3 e texto das páginas no PostgreSQL | Aceito |
+| [0008](0008-postgresql-job-queue.md) | Fila de jobs no PostgreSQL com dois workers | Aceito |
 
 ## Modelo
 

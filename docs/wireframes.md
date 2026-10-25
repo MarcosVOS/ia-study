@@ -318,16 +318,18 @@ O centro do estudo de uma disciplina: a sessão em andamento, as ações de prat
 | [Buscar_____________________________]                        |
 | aula-01-introducao.pdf          24 páginas      [Apagar]     |
 | aula-02-qualidade.pdf           31 páginas      [Apagar]     |
-| enviando aula-03-metricas.pdf   ███████░░░ 70%               |
+| aula-03-metricas.pdf            processando...               |
+| aula-04-testes.pdf     recusado: PDF escaneado    [Fechar]   |
+| enviando aula-05-riscos.pdf     ███████░░░ 70%               |
 +--------------------------------------------------------------+
 ```
 
 | Estado | O que aparece |
 | ------ | ------------- |
-| Carregando | Linhas de espera no bloco da sessão e na lista de PDFs. Um PDF sendo enviado aparece na lista com o progresso, e "Enviar PDF" continua disponível. Sessão sendo preparada: o bloco da sessão mostra "preparando a sessão" com o atalho para T-08, e "Nova sessão" e "Refazer as que errei" abrem M-04. |
+| Carregando | Linhas de espera no bloco da sessão e na lista de PDFs. Um PDF sendo enviado aparece na lista com o progresso; depois do envio, fica "processando" até ficar pronto ou ser recusado. "Enviar PDF" continua disponível. Sessão sendo preparada: o bloco da sessão mostra "preparando a sessão" com o atalho para T-08, e "Nova sessão" e "Refazer as que errei" abrem M-04. |
 | Vazio | Sem PDFs: "Envie o primeiro PDF" e o botão "Enviar PDF"; "Nova sessão" leva a T-07, que avisa que precisa de um PDF. Sem sessão em andamento nem sendo preparada: o bloco da sessão não aparece. Sem questões a refazer: "Refazer as que errei" desabilitado, com "nenhuma questão a refazer". Busca sem resultado: "Nada encontrado para 'termo'". |
-| Erro | Falha ao carregar: "não foi possível carregar" e "Tentar de novo". Preparação terminada sem sessão depois que o aluno saiu de T-08: o bloco da sessão mostra o resultado com as mesmas saídas de T-08 ("Tentar de novo" na falha; as três saídas no material esgotado) e um botão "Fechar" que some com o aviso. PDF recusado: a linha do envio some e uma mensagem diz o motivo (escaneado, não é PDF, corrompido, protegido por senha, acima do limite, nome repetido). Envio interrompido: a linha some, "o envio falhou, tente de novo". |
-| Sucesso | A sessão em andamento (com quantas questões faltam), as ações e os PDFs com nome e número de páginas. Um PDF enviado aparece na lista, já disponível para uma sessão. |
+| Erro | Falha ao carregar: "não foi possível carregar" e "Tentar de novo". Preparação terminada sem sessão depois que o aluno saiu de T-08: o bloco da sessão mostra o resultado com as mesmas saídas de T-08 ("Tentar de novo" na falha; as três saídas no material esgotado) e um botão "Fechar" que some com o aviso. PDF recusado no envio (não é PDF, acima do limite de tamanho, nome repetido): a linha do envio some e uma mensagem diz o motivo. PDF recusado no processamento (escaneado, corrompido, protegido por senha, acima do limite de páginas, não pôde ser processado): a linha fica com "recusado" e o motivo, e "Fechar" a tira da lista. Envio interrompido: a linha some, "o envio falhou, tente de novo". |
+| Sucesso | A sessão em andamento (com quantas questões faltam), as ações e os PDFs com nome e número de páginas. Um PDF pronto mostra o número de páginas e já está disponível para uma sessão. |
 
 Ações:
 
@@ -428,9 +430,9 @@ Aparece em "Nova sessão" e em "Refazer as que errei" quando a disciplina já te
 | Estado | O que aparece |
 | ------ | ------------- |
 | Carregando | Lista de PDFs com linhas de espera. |
-| Vazio | Disciplina sem PDFs: "Envie um PDF antes de criar uma sessão" e o atalho para T-06. |
+| Vazio | Disciplina sem PDF pronto: "Envie um PDF antes de criar uma sessão" e o atalho para T-06; se houver PDF processando, "espere o processamento terminar". |
 | Erro | Nenhum PDF marcado: "Criar sessão" desabilitado. Falha ao carregar: "não foi possível carregar" e "Tentar de novo". |
-| Sucesso | Todos os PDFs marcados e quantidade 10. "Criar sessão" leva a T-08. |
+| Sucesso | Todos os PDFs prontos marcados e quantidade 10; PDFs processando ou recusados não aparecem. "Criar sessão" leva a T-08. |
 
 ### T-08 Preparando a sessão
 
@@ -662,7 +664,7 @@ O caminho de cada story do MVP pelas telas. As setas são as ações; os estados
 | US-07 Listar e buscar disciplinas | T-05 | T-05 → digitar no campo de busca. |
 | US-08 Renomear disciplina | T-06, M-01 | T-06 → "Renomear" → M-01 → "Salvar" → T-06. |
 | US-09 Apagar disciplina | T-06, M-02, T-05 | T-06 → "Apagar" → M-02 → "Apagar" → T-05. |
-| US-10 Enviar PDF | T-06 | T-06 → "Enviar PDF" → seletor de arquivos → progresso na lista → PDF na lista. |
+| US-10 Enviar PDF | T-06 | T-06 → "Enviar PDF" → seletor de arquivos → progresso na lista → "processando" → PDF pronto (ou recusado, com "Fechar"). |
 | US-11 Listar e buscar PDFs | T-05, T-06 | T-05 → abrir disciplina → T-06 → digitar no campo de busca. |
 | US-12 Apagar PDF | T-06, M-03 | T-06 → "Apagar" no PDF → M-03 → "Apagar" → T-06. |
 | US-13 Criar sessão | T-06, M-04, T-07, T-08, T-09 | T-06 → "Nova sessão" → T-07 → "Criar sessão" → T-08 → T-09. Sessão em andamento → M-04. Nenhuma inédita → três saídas em T-08. |

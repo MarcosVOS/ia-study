@@ -34,8 +34,8 @@ Cada requisito funcional (RF) diz uma capacidade do sistema e aponta para as sto
 
 | RF | O sistema deve | Stories |
 | -- | -------------- | ------- |
-| RF-13 | Receber um PDF com texto selecionável numa disciplina e deixá-lo disponível para sessões assim que o envio termina. | US-10 |
-| RF-14 | Recusar, com o motivo, PDF escaneado, arquivo que não é PDF, PDF corrompido, protegido por senha, acima do limite de tamanho ou com nome repetido na disciplina. | US-10 |
+| RF-13 | Receber um PDF numa disciplina, processá-lo em segundo plano (extrair o texto de cada página) e deixá-lo disponível para sessões quando fica pronto. | US-10, US-13 |
+| RF-14 | Recusar, com o motivo: no envio, arquivo que não é PDF, acima do limite de tamanho ou com nome repetido na disciplina; no processamento, PDF escaneado, corrompido, protegido por senha, acima do limite de páginas ou que não pôde ser processado, mantendo-o na lista como recusado até o aluno fechar o aviso. | US-10 |
 | RF-15 | Não guardar nada de um envio interrompido. | US-10 |
 | RF-16 | Listar os PDFs de uma disciplina com nome e número de páginas. | US-11 |
 | RF-17 | Apagar um PDF com as questões geradas dele, as respostas e os reportes delas, e ajustar a sessão em andamento que tinha essas questões. | US-12 |
@@ -126,7 +126,7 @@ Cada requisito não funcional (RNF) tem um número e diz de onde vem: uma story,
 | RNF-02 | Gravar uma resposta e devolver a correção, com explicação e citação no erro. | p95 ≤ 300 ms | US-14, US-15 |
 | RNF-03 | Preparar uma sessão do tipo `new`, da confirmação à primeira questão. | p95 ≤ 30 s (5 questões), 60 s (10), 120 s (20) | US-13, decisão |
 | RNF-04 | Criar uma sessão do tipo `retry`, que não tem preparação. | p95 ≤ 1 s | US-20 |
-| RNF-05 | Validar e registrar um PDF depois que o envio termina, sem contar o tempo de transferência. | p95 ≤ 10 s para um PDF no limite do RNF-07 | US-10 |
+| RNF-05 | Processar um PDF: do fim do envio até ele ficar pronto ou recusado, incluindo a espera na fila, sem contar o tempo de transferência. | p95 ≤ 10 s para um PDF no limite do RNF-07 | US-10 |
 | RNF-06 | Os alvos RNF-01 a RNF-05 valem com a carga do RNF-09. | 50 alunos simultâneos | decisão |
 
 ### Volume

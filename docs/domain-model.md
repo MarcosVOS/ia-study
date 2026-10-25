@@ -2,7 +2,7 @@
 
 As entidades do IA Study, como se relacionam e as regras que nunca podem ser quebradas (invariantes). Os nomes seguem o glossário: o termo em português no texto, o identificador em inglês na coluna "Código" e, no diagrama, o mesmo identificador como nome de classe (`quiz_question` vira `QuizQuestion`).
 
-Fontes: `docs/glossary.md`, `docs/user-stories.md` e `docs/requirements.md`. Este documento não decide tabelas nem colunas; isso é o modelo de dados (`docs/data-model.md`), que parte daqui.
+Fontes: `docs/glossary.md`, `docs/user-stories.md`, `docs/requirements.md` e os ADRs em `docs/adr/`. Este documento não decide tabelas nem colunas; isso é o modelo de dados (`docs/data-model.md`), que parte daqui.
 
 ## Diagrama
 
@@ -23,6 +23,8 @@ classDiagram
     }
     class Document {
         name
+        status
+        rejection_reason
         page_count
     }
     class Page {
@@ -62,7 +64,7 @@ classDiagram
     User "1" *-- "0..*" PasswordReset : links de recuperação
     User "1" *-- "0..*" Subject : disciplinas
     Subject "1" *-- "0..*" Document : PDFs
-    Document "1" *-- "1..*" Page : páginas
+    Document "1" *-- "0..*" Page : páginas
     Subject "1" *-- "0..1" QuizPreparation : preparação
     QuizPreparation "0..*" --> "1..*" Document : PDFs escolhidos
     Subject "1" *-- "0..*" Quiz : sessões
@@ -86,7 +88,7 @@ Losango cheio: a parte só existe com o todo e some com ele. Seta: referência, 
 | Sessão de login | `session` | O período autenticado entre o login e o logout. Expira sem uso (RNF-22). | Aluno |
 | Link de recuperação de senha | `password_reset` | O link enviado por e-mail para redefinir a senha. Vale 1 hora e uma vez só (RNF-21). | Aluno |
 | Disciplina | `subject` | O agrupador de uma matéria. | Aluno |
-| PDF | `document` | Um PDF com texto selecionável enviado para uma disciplina. | Disciplina |
+| PDF | `document` | Um PDF enviado para uma disciplina. O arquivo fica no armazenamento de objetos e o texto, nas páginas (ADR-0007). | Disciplina |
 | Página | `page` | Uma página de um PDF, numerada a partir de 1, com o texto extraído. É o que a citação aponta. | PDF |
 | Preparação | `quiz_preparation` | A geração das questões de uma sessão do tipo `new`, do pedido até a sessão existir ou falhar. Guarda os PDFs escolhidos e a quantidade pedida, para "Tentar de novo". | Disciplina |
 | Sessão | `quiz` | Um conjunto ordenado de questões que o aluno responde, do tipo `new` ou `retry`. | Disciplina |
@@ -121,6 +123,24 @@ stateDiagram-v2
 
 Quando a sessão nasce, a preparação deixa de existir. A preparação nunca aparece no histórico.
 
+### PDF
+
+```mermaid
+stateDiagram-v2
+    [*] --> processing : envio aceito
+    processing --> ready : texto extraído de todas as páginas
+    processing --> rejected : escaneado, corrompido, protegido, acima do limite de páginas ou falha no processamento
+    rejected --> [*] : aluno fecha o aviso
+    ready --> [*] : aluno apaga o PDF
+    processing --> [*] : aluno apaga o PDF
+```
+
+| Estado | Código | Significado |
+| ------ | ------ | ----------- |
+| Processando | `processing` | O texto está sendo extraído, em segundo plano (ADR-0008). Ainda não tem páginas. |
+| Pronto | `ready` | Tem todas as páginas com o texto e pode entrar numa sessão. |
+| Recusado | `rejected` | Não pode ser usado. Guarda o motivo e fica na lista até o aluno fechar o aviso. |
+
 ### Sessão
 
 ```mermaid
@@ -146,12 +166,12 @@ Uma sessão concluída nunca volta a em andamento.
 ### Posse e isolamento
 
 1. Tudo pertence a um aluno, por uma cadeia de posse única: disciplina → PDF → página e questão; disciplina → sessão → questão da sessão → resposta. Um aluno nunca lê nem altera nada fora da própria cadeia (RF-39).
-2. Uma sessão só contém questões de PDFs da sua disciplina. Uma preparação só escolhe PDFs da sua disciplina.
+2. Uma sessão só contém questões de PDFs da sua disciplina. Uma preparação só escolhe PDFs prontos da sua disciplina.
 
 ### Nomes
 
 3. O nome de uma disciplina tem de 1 a 100 caracteres, sem ser só espaços, e é único entre as disciplinas do aluno, ignorando maiúsculas e acentos (US-06).
-4. O nome de um PDF é único dentro da disciplina, com a mesma comparação do nome da disciplina (US-10).
+4. O nome de um PDF é único dentro da disciplina, com a mesma comparação do nome da disciplina, entre os PDFs processando ou prontos; um PDF recusado não ocupa o nome (US-10).
 
 ### Questão
 
@@ -178,6 +198,10 @@ Uma sessão concluída nunca volta a em andamento.
 
 17. Uma questão tem no máximo um reporte, que não pode ser desfeito (RF-33).
 18. Uma questão reportada nunca mais entra numa sessão, e as respostas a ela não contam no histórico nem nos acertos (RF-36).
+
+### PDF
+
+19. Um PDF pronto tem exatamente `page_count` páginas, numeradas de 1 a `page_count`. Um PDF processando ou recusado não tem páginas nem questões.
 
 ## Conceitos derivados
 
