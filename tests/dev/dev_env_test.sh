@@ -233,6 +233,125 @@ test_exec_public_has_no_health() {
 	done
 }
 
+# ---- S3: web ----------------------------------------------------------------
+
+start_vite() {
+	(cd web && npm run dev >/tmp/ia-study-vite.log 2>&1) &
+	PIDS+=("$!")
+	wait_code "http://localhost:5173/" 200 30
+}
+
+stop_vite() { pkill -f "vite dev" 2>/dev/null || true; }
+
+test_web_dev_serves_index() {
+	load_env
+	trap 'stop_vite; cleanup' EXIT
+	start_vite
+	local body
+	body="$(curl -s --max-time 10 http://localhost:5173/)"
+	echo "$body" | grep -q '<html' || fail "/ is not HTML"
+	echo "$body" | grep -q 'kit.start(app, element)' || fail "/ does not mount the SvelteKit app"
+}
+
+test_web_proxy_forwards_api() {
+	load_env
+	trap 'stop_vite; cleanup' EXIT
+	stack_up
+	start_go api
+	wait_code "$(health_url api)/readyz" 200 20
+	start_vite
+	local direct proxied
+	direct="$(curl -s --max-time 10 -w ' %{http_code}' "http://${API_HTTP_ADDR}/api/does-not-exist")"
+	proxied="$(curl -s --max-time 10 -w ' %{http_code}' "http://localhost:5173/api/does-not-exist")"
+	[ "${direct##* }" = 404 ] || fail "api answered ${direct##* }, want 404"
+	[ "$proxied" = "$direct" ] || fail "through Vite: '$proxied', directly: '$direct'"
+}
+
+test_web_build_static() {
+	load_env
+	rm -rf web/build
+	(cd web && npm run build >/tmp/ia-study-build.log 2>&1) || fail "npm run build exited non-zero"
+	[ -f web/build/index.html ] || fail "web/build/index.html missing"
+	[ ! -e web/build/server ] && [ ! -e web/build/handler.js ] && [ ! -e web/build/index.js ] ||
+		fail "web/build contains a server bundle"
+}
+
+# ---- S4: repository ---------------------------------------------------------
+
+test_repo_layout() {
+	grep -qx 'module github.com/MarcosVOS/ia-study/api' api/go.mod || fail "module path"
+	grep -qx 'go 1.27' api/go.mod || fail "go directive is not 'go 1.27'"
+	local d
+	for d in api/cmd/api api/cmd/worker api/internal/domain api/internal/app \
+		api/internal/adapters/in api/internal/adapters/out; do
+		[ -d "$d" ] && [ -n "$(git ls-files "$d")" ] || fail "$d missing or not tracked"
+	done
+	[ "$(cat web/.nvmrc)" = 24 ] || fail "web/.nvmrc is not 24"
+	go -C api build ./... || fail "go build ./..."
+}
+
+test_repo_env_example_matches() {
+	git check-ignore -q .env || fail ".env is not ignored"
+	git ls-files --error-unmatch .env.example >/dev/null 2>&1 || fail ".env.example is not tracked"
+	local defined read
+	defined="$(grep -oE '^[A-Z][A-Z0-9_]*=' .env.example | tr -d = | sort -u)"
+	read="$( {
+		grep -ohE 'get\("[A-Z][A-Z0-9_]*"\)' api/internal/config/*.go | grep -v _test | sed -E 's/get\("(.*)"\)/\1/'
+		grep -oE '\$\{[A-Z][A-Z0-9_]*\}' compose.yaml | tr -d '${}'
+		grep -oE 'env\.[A-Z][A-Z0-9_]*' web/vite.config.ts | sed 's/env\.//'
+	} | sort -u)"
+	[ "$defined" = "$read" ] || fail "defined vs read differ:
+$(diff <(echo "$defined") <(echo "$read"))"
+}
+
+test_readme_section_present() {
+	local section
+	section="$(awk '/^## Como rodar localmente/{f=1; print; next} /^## /{f=0} f' readme.md)"
+	[ -n "$section" ] || fail "readme.md has no '## Como rodar localmente'"
+	local want
+	for want in 'Docker' 'Go 1.27' 'Node.js 24' 'cp .env.example .env' 'docker compose up -d --wait' \
+		'./cmd/api' './cmd/worker' 'npm run dev'; do
+		echo "$section" | grep -qF -- "$want" || fail "section does not mention '$want'"
+	done
+}
+
+test_readme_clean_clone() {
+	local tmp
+	tmp="$(mktemp -d)"
+	# go run and npm start child processes; free the ports they hold on exit.
+	trap 'cleanup; kill_ports; rm -rf "$tmp"' EXIT
+	git clone -q "$ROOT" "$tmp/ia-study"
+	# Every ```sh block of the section, in order; a block whose command keeps running
+	# (go run, npm run dev) goes to the background, like a terminal of its own.
+	awk '/^## Como rodar localmente/{f=1; next} /^## /{f=0} f' readme.md |
+		awk '/^```sh$/{b=1; n++; next} /^```$/{b=0; next} b{print > ("'"$tmp"'/block-" n ".sh")}'
+	cd "$tmp/ia-study"
+	local block
+	for block in $(ls "$tmp"/block-*.sh | sort -V); do
+		if grep -qE 'go -C api run|npm run dev' "$block"; then
+			bash -c "set -a; . ./.env; set +a; $(cat "$block")" >"$block.log" 2>&1 &
+			PIDS+=("$!")
+		else
+			bash -e "$block" >"$block.log" 2>&1 || { tail -5 "$block.log" >&2; fail "block $(basename "$block") failed"; }
+		fi
+	done
+	set -a; . ./.env; set +a
+	wait_code "http://${API_HEALTH_ADDR}/readyz" 200 120
+	wait_code "http://${WORKER_HEALTH_ADDR}/readyz" 200 120
+	wait_code "http://localhost:5173/" 200 120
+}
+
+kill_ports() {
+	local port
+	for port in "${API_HTTP_ADDR##*:}" "${API_HEALTH_ADDR##*:}" "${WORKER_HEALTH_ADDR##*:}" 5173; do
+		lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true
+	done
+}
+
+test_todo_item_checked() {
+	grep -qE '^- \[x\] \*\*Como rodar localmente\*\*' docs/to-do.md || fail "docs/to-do.md item not checked"
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"
