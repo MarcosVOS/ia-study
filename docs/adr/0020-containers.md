@@ -19,7 +19,12 @@ O uso de containers aparece em vários ADRs sem ter sido decidido: o MinIO roda 
 | **Imagem da aplicação** | `api` e `worker`, numa imagem só (um módulo Go, ADR-0009), com o Poppler | **Dockerfile em vários estágios**: compila o Go numa imagem de build e copia só os binários para uma imagem final pequena. O executável (`api` ou `worker`) é escolhido ao iniciar o container. O CI constrói a imagem em todo PR que muda `api/`, mas só a publica num registry quando a hospedagem for decidida. |
 | **Front-end em produção** | Os arquivos estáticos do build (ADR-0011) | **Sem imagem própria.** Como e onde são servidos é decidido com a hospedagem, respeitando o mesmo site da API (ADR-0006). |
 
-O Compose tem um *profile* opcional que sobe a `api` e os dois workers em containers, a partir da imagem acima. Ele serve para testar a imagem antes do deploy; não é o modo do dia a dia.
+O Compose tem dois *profiles* opcionais, fora do modo do dia a dia:
+
+- `app`: sobe a `api` e os dois workers em containers, a partir da imagem acima, para testar a imagem antes do deploy;
+- `observability`: sobe o `grafana/otel-lgtm` (ADR-0015), para ver métricas, traces e logs no Grafana.
+
+Os serviços do Compose usam os health checks do ADR-0015 para saber quando cada um está pronto.
 
 ## Alternativas consideradas
 

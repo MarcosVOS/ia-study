@@ -21,7 +21,7 @@ Toda resposta de erro tem `Content-Type: application/problem+json` e o corpo da 
 | `detail` | Explicação para quem lê o log ou depura; o front-end não a mostra. |
 | `code` | **Extensão.** Identificador estável do erro, em `snake_case` (ex.: `subject_name_taken`). É o que o front-end usa para escolher a mensagem da tela. |
 | `errors` | **Extensão**, só em erros de validação: lista de `{ field, code }`, um por campo inválido. |
-| `request_id` | **Extensão.** O id da requisição, o mesmo dos logs (ADR-0015). |
+| `request_id` | **Extensão.** O id da requisição: o id do trace, o mesmo dos logs (ADR-0015). |
 
 Códigos HTTP usados:
 
