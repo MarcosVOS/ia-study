@@ -199,40 +199,53 @@ func TestNoExporterWithoutEndpoint(t *testing.T) {
 	}
 }
 
-func TestUnreachableEndpointDoesNotChangeResponse(t *testing.T) {
-	tel, err := New(context.Background(), Options{Service: "api", Endpoint: "http://127.0.0.1:1", Stdout: &bytes.Buffer{}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tel.Shutdown()
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /things/{id}", noContent)
-	start := time.Now()
-	code := serve(tel.Middleware(mux), "/things/1")
-	if code != http.StatusNoContent {
-		t.Fatalf("status %d, want 204", code)
-	}
-	if d := time.Since(start); d >= time.Second {
-		t.Fatalf("request took %v, want < 1s", d)
-	}
-}
-
-func TestShutdownBounded(t *testing.T) {
+// silentCollector accepts connections and never replies.
+func silentCollector(t *testing.T) string {
+	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	t.Cleanup(func() { ln.Close() })
 	go func() {
 		for {
 			c, err := ln.Accept()
 			if err != nil {
 				return
 			}
-			defer c.Close() // accept and never reply
+			defer c.Close()
 		}
 	}()
-	tel, err := New(context.Background(), Options{Service: "api", Endpoint: "http://" + ln.Addr().String(), Stdout: &bytes.Buffer{}})
+	return "http://" + ln.Addr().String()
+}
+
+func TestUnreachableEndpointDoesNotChangeResponse(t *testing.T) {
+	endpoints := map[string]string{"refused": "http://127.0.0.1:1", "silent": silentCollector(t)}
+	for name, endpoint := range endpoints {
+		tel, err := New(context.Background(), Options{Service: "api", Endpoint: endpoint, Stdout: &bytes.Buffer{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /things/{id}", func(w http.ResponseWriter, r *http.Request) {
+			tel.Logger().InfoContext(r.Context(), "inside")
+			w.WriteHeader(http.StatusNoContent)
+		})
+		start := time.Now()
+		code := serve(tel.Middleware(mux), "/things/1")
+		elapsed := time.Since(start)
+		if code != http.StatusNoContent {
+			t.Errorf("%s collector: status %d, want 204", name, code)
+		}
+		if elapsed >= time.Second {
+			t.Errorf("%s collector: request took %v, want < 1s", name, elapsed)
+		}
+		go tel.Shutdown() // bounded by C10; not waited for here
+	}
+}
+
+func TestShutdownBounded(t *testing.T) {
+	tel, err := New(context.Background(), Options{Service: "api", Endpoint: silentCollector(t), Stdout: &bytes.Buffer{}})
 	if err != nil {
 		t.Fatal(err)
 	}

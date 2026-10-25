@@ -141,3 +141,7 @@ removed or weakened - `TestProcessLoggerRedacts` (C11, C12: the logger the execu
 `TestRequestIDIsTraceID` (C4), `TestNoExporterWithoutEndpoint` now inspects the exporters
 themselves (C6), and `obs_profile_pinned_loopback` asserts the published ports 3000/4317/4318
 and the `lgtm-data` volume (C17, door 6).
+
+Round 3, after the second verification (FAIL, 1 of 24 faults survived: synchronous OTLP export
+went unnoticed because C9 only used a refused port): `TestUnreachableEndpointDoesNotChangeResponse`
+now also runs against a collector that accepts and never replies. Nothing removed or weakened.
