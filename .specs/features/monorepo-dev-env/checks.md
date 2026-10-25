@@ -160,3 +160,7 @@ Cost: 5 handler unit tests, 1 table-driven config test, 5 integration tests, 13 
 ## Handoff
 
 - S1-S4 together ≈ 18k tokens (about 60 new files, ~75 KB, all new; nothing existing is read beyond the docs already loaded), under the 150k budget - one builder
+
+- **Boundary:** C1-C28 closed; every proof green at the commit that adds this line
+- **Settled mid-build:** the user stopped the container `ia_study-postgres-1` of another project to free port 5432; health ports moved from 9090/9091 to 8081/8082 because 9090 was taken (plan Assumptions updated); the SeaweedFS health check writes a `_healthcheck` object, because after a restart the bucket answers reads about 13 s before writes succeed
+- **Abandoned:** a `HEAD` on the bucket as the Compose health check - reported healthy while the first write still timed out after a restart

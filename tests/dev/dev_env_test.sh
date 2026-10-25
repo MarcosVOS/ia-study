@@ -316,18 +316,17 @@ test_readme_section_present() {
 }
 
 test_readme_clean_clone() {
-	local tmp
-	tmp="$(mktemp -d)"
+	CLONE_DIR="$(mktemp -d)"
 	# go run and npm start child processes; free the ports they hold on exit.
-	trap 'cleanup; kill_ports; rm -rf "$tmp"' EXIT
-	git clone -q "$ROOT" "$tmp/ia-study"
+	trap 'cleanup; kill_ports; rm -rf "$CLONE_DIR"' EXIT
+	git clone -q "$ROOT" "$CLONE_DIR/ia-study"
 	# Every ```sh block of the section, in order; a block whose command keeps running
 	# (go run, npm run dev) goes to the background, like a terminal of its own.
 	awk '/^## Como rodar localmente/{f=1; next} /^## /{f=0} f' readme.md |
-		awk '/^```sh$/{b=1; n++; next} /^```$/{b=0; next} b{print > ("'"$tmp"'/block-" n ".sh")}'
-	cd "$tmp/ia-study"
+		awk '/^```sh$/{b=1; n++; next} /^```$/{b=0; next} b{print > ("'"$CLONE_DIR"'/block-" n ".sh")}'
+	cd "$CLONE_DIR/ia-study"
 	local block
-	for block in $(ls "$tmp"/block-*.sh | sort -V); do
+	for block in $(ls "$CLONE_DIR"/block-*.sh | sort -V); do
 		if grep -qE 'go -C api run|npm run dev' "$block"; then
 			bash -c "set -a; . ./.env; set +a; $(cat "$block")" >"$block.log" 2>&1 &
 			PIDS+=("$!")
