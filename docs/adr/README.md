@@ -21,7 +21,7 @@ Um ADR por decisão difícil de reverter. Um ADR aceito não é editado para mud
 | [0015](0015-observability.md) | Observabilidade: logs estruturados e métricas dos requisitos não funcionais | Aceito |
 | [0016](0016-monorepo.md) | Monorepo com back-end, front-end e contrato | Aceito |
 | [0017](0017-testing-strategy.md) | Testes de unidade e de integração contra serviços reais | Aceito |
-| [0018](0018-server-sent-events.md) | Server-Sent Events para os estados em segundo plano | Proposto |
+| [0018](0018-server-sent-events.md) | Server-Sent Events para os estados em segundo plano | Aceito |
 
 ## Modelo
 
