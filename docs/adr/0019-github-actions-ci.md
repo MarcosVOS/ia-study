@@ -28,12 +28,15 @@ O repositório remoto ainda não existe.
 | Contrato | `openapi.yaml` | O contrato é OpenAPI 3.0 válido, segundo um linter. |
 | Código gerado | `openapi.yaml`, `api/`, `web/` | Gerar de novo o código do `sqlc`, do `oapi-codegen` e do `openapi-typescript` não muda nenhum arquivo. |
 | Go | `api/`, `openapi.yaml` | `gofmt`, `go vet`, `golangci-lint` e o build da `api` e do `worker`. |
+| Vulnerabilidades Go | `api/` | `govulncheck` não encontra vulnerabilidade conhecida em código que o projeto de fato chama. |
 | Testes Go | `api/`, `openapi.yaml` | Testes de unidade e de integração, com PostgreSQL e MinIO pelo Testcontainers (ADR-0017), inclusive o teste de isolamento do RNF-18. |
 | Migrations | `api/` (migrations) | Aplicar todas num banco vazio e desfazer a última. |
 | Front-end | `web/`, `openapi.yaml` | `svelte-check`, lint, Vitest e o build. |
 | Título do PR | sempre | O título segue o Conventional Commits, porque vira a mensagem do merge commit. |
 
-Os jobs de "Código gerado", "Go", "Testes Go", "Migrations" e "Front-end" são checks obrigatórios para o merge. Um job pulado pelo filtro de caminhos conta como aprovado.
+Os jobs de "Código gerado", "Go", "Vulnerabilidades Go", "Testes Go", "Migrations" e "Front-end" são checks obrigatórios para o merge. Um job pulado pelo filtro de caminhos conta como aprovado.
+
+O job "Vulnerabilidades Go" também roda uma vez por semana no `main`, porque uma vulnerabilidade nova pode ser publicada sem nenhuma mudança no código.
 
 **Release:** quando uma tag `v*` chega ao GitHub, o CI roda todos os jobs no commit da tag e, com tudo verde, cria o release no GitHub com o changelog gerado a partir dos commits desde a tag anterior (com o `git-cliff`). A tag continua sendo criada à mão, como manda o `CLAUDE.md`. O build de imagens e o deploy entram quando a hospedagem for decidida.
 
