@@ -8,7 +8,7 @@ O número é a ordem. Um item só começa quando os itens de "Depende de" estão
 
 | Nº | Item | Fase do roadmap | Stories | Feito |
 | -- | ---- | --------------- | ------- | ----- |
-| 0001 | [Fundação: monorepo e ambiente DEV](0001-fundacao-monorepo-e-ambiente-dev.md) | 1 | — | [ ] |
+| 0001 | [Fundação: monorepo e ambiente DEV](0001-fundacao-monorepo-e-ambiente-dev.md) | 1 | — | [x] |
 | 0002 | [Fundação: observabilidade](0002-fundacao-observabilidade.md) | 1 | — | [ ] |
 | 0003 | [Fundação: contrato e erros](0003-fundacao-contrato-e-erros.md) | 1 | — | [ ] |
 | 0004 | [Fundação: banco e migrations](0004-fundacao-banco-e-migrations.md) | 1 | — | [ ] |
