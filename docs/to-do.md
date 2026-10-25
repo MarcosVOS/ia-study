@@ -30,7 +30,7 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
   Pronto quando: existe um para cada fluxo crítico do MVP (cadastro, login, logout, recuperar senha, a operação principal) e cada passo diz o que lê e o que grava. Fluxos com fila mostram o passo assíncrono (API publica → worker consome → grava). Não um por endpoint.
 - [x] **Modelo de dados / ERD** — `docs/data-model.md`
   Pronto quando: tabelas, chaves e cardinalidades em diagrama (Mermaid), **toda leitura/escrita dos diagramas de sequência tem uma tabela**, e a lista de tabelas esquecidas foi respondida com sim/não para o MVP: sessões/refresh tokens, tokens de reset de senha e verificação de e-mail, papéis e permissões, arquivos, notificações, log de auditoria, configurações do usuário.
-- [ ] **Dicionário de dados** — `docs/data-model.md#dicionario`
+- [x] **Dicionário de dados** — `docs/data-model.md#dicionario`
   Pronto quando: cada coluna tem tipo, nulabilidade, regra e origem. Fica junto do ERD para não divergir.
 - [ ] **Inventário de endpoints (mapa tela → API)** — `docs/api-map.md`
   Tabela: tela | gatilho | método | rota | envia | recebe | story. Para cada tela dos wireframes, os métodos seguem o ADR-0002.
