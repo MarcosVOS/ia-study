@@ -7,11 +7,11 @@
 
 ## Contexto
 
-O PRD tira a hospedagem do escopo durante a construção: enquanto o MVP é construído, existe apenas o ambiente de desenvolvimento local, e o deploy é o último passo da ordem de entrega (`docs/prd.md`, `docs/roadmap.md`, fase 5). A aplicação precisa de segredos (senha do banco, chave da API de IA, credenciais de e-mail), e o RNF-24 proíbe segredos versionados.
+O PRD tira a hospedagem do escopo durante a construção: enquanto o MVP é construído, existe apenas o ambiente de desenvolvimento local, e o deploy é o último passo da ordem de entrega (`docs/prd.md`, `docs/roadmap.md`, fase 4). A aplicação precisa de segredos (senha do banco, chave da API de IA, credenciais de e-mail), e o RNF-24 proíbe segredos versionados.
 
 ## Decisão
 
-- Existe um só ambiente, o DEV local, até a fase 5 do roadmap. A hospedagem vira um ADR quando existir um ambiente além do DEV.
+- Existe um só ambiente, o DEV local, até a fase 4 do roadmap. A hospedagem vira um ADR quando existir um ambiente além do DEV.
 - Toda configuração que muda entre ambientes, e todo segredo, é lida de variáveis de ambiente.
 - No DEV, as variáveis ficam num arquivo `.env`, fora do controle de versão. O repositório traz um `.env.example` com todas as variáveis e valores de exemplo, sem segredos reais.
 

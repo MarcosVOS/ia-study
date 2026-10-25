@@ -2,7 +2,7 @@
 
 | Campo      | Valor |
 | ---------- | ----- |
-| Fase       | 2. Fundação, contas, disciplinas e PDFs |
+| Fase       | 1. Fundação, contas, disciplinas e PDFs |
 | Stories    | US-04 |
 | Depende de | 0006 |
 

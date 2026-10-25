@@ -2,7 +2,7 @@
 
 | Campo      | Valor |
 | ---------- | ----- |
-| Fase       | 5. Deploy em produção |
+| Fase       | 4. Deploy em produção |
 | Stories    | — |
 | Depende de | — (pode correr em paralelo; precisa terminar antes de 0026) |
 

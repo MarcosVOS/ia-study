@@ -114,7 +114,7 @@ Toda story do MVP tem pelo menos um RF.
 
 ## Não funcionais
 
-Cada requisito não funcional (RNF) tem um número e diz de onde vem: uma story, o PRD ou uma decisão tomada ao escrever este documento ("decisão"). Os números de desempenho e disponibilidade são medidos em produção, depois do deploy (fase 5 do roadmap); durante a construção, servem de alvo para os testes de carga no ambiente DEV.
+Cada requisito não funcional (RNF) tem um número e diz de onde vem: uma story, o PRD ou uma decisão tomada ao escrever este documento ("decisão"). Os números de desempenho e disponibilidade são medidos em produção, depois do deploy (fase 4 do roadmap); durante a construção, servem de alvo para os testes de carga no ambiente DEV.
 
 "p95" quer dizer que 95% das medições ficam abaixo do valor. O tempo é medido no servidor, do recebimento do pedido ao envio da resposta, salvo quando a linha diz outra coisa.
 

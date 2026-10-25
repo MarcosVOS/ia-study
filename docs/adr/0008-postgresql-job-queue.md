@@ -50,7 +50,7 @@ Volume estimado com 1.000 alunos (RNF-08): cerca de 1.000 preparações por dia,
 
 **Gatilho para escalar:** tempo na fila (do job criado até um worker pegá-lo) acima de 10 s no p95, em qualquer fila. A resposta é aumentar as vagas ou subir mais um processo daquele worker.
 
-**Premissa a confirmar:** quantas preparações podem rodar em paralelo depende do limite de requisições e de tokens por minuto do provedor de IA, que ainda não é conhecido. O teste de qualidade da fase 1 do roadmap mede quantos tokens uma preparação usa; com esse número, as vagas do worker de questões são revistas.
+**Premissa a confirmar:** quantas preparações podem rodar em paralelo depende do limite de requisições e de tokens por minuto do provedor de IA, que ainda não é conhecido. O spike 0016 do backlog mede quantos tokens uma preparação usa; com esse número, as vagas do worker de questões são revistas.
 
 No DEV, o e-mail vai para um servidor SMTP local que só captura as mensagens (como o Mailpit). O provedor de e-mail de produção é escolhido junto com a hospedagem.
 

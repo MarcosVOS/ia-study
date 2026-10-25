@@ -4,42 +4,38 @@ A ordem de execução do MVP, tirada de `docs/roadmap.md`. Cada item é uma fati
 
 O número é a ordem. Um item só começa quando os itens de "Depende de" estão prontos. Os spikes (0010, 0016) e a decisão de hospedagem (0025) não escrevem código do produto e podem andar em paralelo, desde que terminem antes do item que bloqueiam.
 
-## Pré-requisito: fase 1 do roadmap
-
-O teste manual da qualidade das questões (`docs/prd.md#risco-principal`) vem antes de tudo: um PDF real da disciplina, 10 questões geradas num chat comum, cada uma conferida à mão. Não é item porque não produz código; o resultado decide se o backlog segue como está ou se melhorar a geração vira o projeto. O spike 0016 parte dele.
-
 ## Itens
 
 | Nº | Item | Fase do roadmap | Stories | Feito |
 | -- | ---- | --------------- | ------- | ----- |
-| 0001 | [Fundação: monorepo e ambiente DEV](0001-fundacao-monorepo-e-ambiente-dev.md) | 2 | — | [ ] |
-| 0002 | [Fundação: observabilidade](0002-fundacao-observabilidade.md) | 2 | — | [ ] |
-| 0003 | [Fundação: contrato e erros](0003-fundacao-contrato-e-erros.md) | 2 | — | [ ] |
-| 0004 | [Fundação: banco e migrations](0004-fundacao-banco-e-migrations.md) | 2 | — | [ ] |
-| 0005 | [Fundação: CI e imagem](0005-fundacao-ci-e-imagem.md) | 2 | — | [ ] |
-| 0006 | [Criar conta, login e logout](0006-criar-conta-login-e-logout.md) | 2 | US-01, US-02, US-03 | [ ] |
-| 0007 | [Recuperar senha](0007-recuperar-senha.md) | 2 | US-04 | [ ] |
-| 0008 | [Excluir conta](0008-excluir-conta.md) | 2 | US-05 | [ ] |
-| 0009 | [Disciplinas: criar, listar, buscar e renomear](0009-disciplinas.md) | 2 | US-06, US-07, US-08 | [ ] |
-| 0010 | [Spike: extração de texto do PDF](0010-spike-extracao-de-texto-do-pdf.md) | 2 | — | [ ] |
-| 0011 | [Enviar e listar PDFs](0011-enviar-e-listar-pdfs.md) | 2 | US-10, US-11 | [ ] |
-| 0012 | [Canal de eventos](0012-canal-de-eventos.md) | 2 | US-10 | [ ] |
-| 0013 | [Apagar PDF](0013-apagar-pdf.md) | 2 | US-12 (parte), US-10 | [ ] |
-| 0014 | [Apagar disciplina](0014-apagar-disciplina.md) | 2 | US-09 | [ ] |
-| 0015 | [Tarefas periódicas](0015-tarefas-periodicas.md) | 2 | — | [ ] |
-| 0016 | [Spike: provedor e modelo de IA](0016-spike-provedor-e-modelo-de-ia.md) | 3 | — | [ ] |
-| 0017 | [Preparar sessão](0017-preparar-sessao.md) | 3 | US-13 | [ ] |
-| 0018 | [Responder questão e ver explicação](0018-responder-questao.md) | 3 | US-14, US-15 | [ ] |
-| 0019 | [Retomar e encerrar sessão](0019-retomar-e-encerrar-sessao.md) | 3 | US-16, US-17 | [ ] |
-| 0020 | [Reportar questão](0020-reportar-questao.md) | 3 | US-18 | [ ] |
-| 0021 | [Apagar PDF com sessão em andamento](0021-apagar-pdf-com-sessao-em-andamento.md) | 3 | US-12 (resto) | [ ] |
-| 0022 | [Histórico](0022-historico.md) | 4 | US-19 | [ ] |
-| 0023 | [Refazer as que errei](0023-refazer-as-que-errei.md) | 4 | US-20 | [ ] |
-| 0024 | [Teste de carga no DEV](0024-teste-de-carga.md) | 5 | — | [ ] |
-| 0025 | [Decisão: hospedagem](0025-decisao-hospedagem.md) | 5 | — | [ ] |
-| 0026 | [Deploy em produção](0026-deploy-em-producao.md) | 5 | — | [ ] |
+| 0001 | [Fundação: monorepo e ambiente DEV](0001-fundacao-monorepo-e-ambiente-dev.md) | 1 | — | [ ] |
+| 0002 | [Fundação: observabilidade](0002-fundacao-observabilidade.md) | 1 | — | [ ] |
+| 0003 | [Fundação: contrato e erros](0003-fundacao-contrato-e-erros.md) | 1 | — | [ ] |
+| 0004 | [Fundação: banco e migrations](0004-fundacao-banco-e-migrations.md) | 1 | — | [ ] |
+| 0005 | [Fundação: CI e imagem](0005-fundacao-ci-e-imagem.md) | 1 | — | [ ] |
+| 0006 | [Criar conta, login e logout](0006-criar-conta-login-e-logout.md) | 1 | US-01, US-02, US-03 | [ ] |
+| 0007 | [Recuperar senha](0007-recuperar-senha.md) | 1 | US-04 | [ ] |
+| 0008 | [Excluir conta](0008-excluir-conta.md) | 1 | US-05 | [ ] |
+| 0009 | [Disciplinas: criar, listar, buscar e renomear](0009-disciplinas.md) | 1 | US-06, US-07, US-08 | [ ] |
+| 0010 | [Spike: extração de texto do PDF](0010-spike-extracao-de-texto-do-pdf.md) | 1 | — | [ ] |
+| 0011 | [Enviar e listar PDFs](0011-enviar-e-listar-pdfs.md) | 1 | US-10, US-11 | [ ] |
+| 0012 | [Canal de eventos](0012-canal-de-eventos.md) | 1 | US-10 | [ ] |
+| 0013 | [Apagar PDF](0013-apagar-pdf.md) | 1 | US-12 (parte), US-10 | [ ] |
+| 0014 | [Apagar disciplina](0014-apagar-disciplina.md) | 1 | US-09 | [ ] |
+| 0015 | [Tarefas periódicas](0015-tarefas-periodicas.md) | 1 | — | [ ] |
+| 0016 | [Spike: provedor e modelo de IA](0016-spike-provedor-e-modelo-de-ia.md) | 2 | — | [ ] |
+| 0017 | [Preparar sessão](0017-preparar-sessao.md) | 2 | US-13 | [ ] |
+| 0018 | [Responder questão e ver explicação](0018-responder-questao.md) | 2 | US-14, US-15 | [ ] |
+| 0019 | [Retomar e encerrar sessão](0019-retomar-e-encerrar-sessao.md) | 2 | US-16, US-17 | [ ] |
+| 0020 | [Reportar questão](0020-reportar-questao.md) | 2 | US-18 | [ ] |
+| 0021 | [Apagar PDF com sessão em andamento](0021-apagar-pdf-com-sessao-em-andamento.md) | 2 | US-12 (resto) | [ ] |
+| 0022 | [Histórico](0022-historico.md) | 3 | US-19 | [ ] |
+| 0023 | [Refazer as que errei](0023-refazer-as-que-errei.md) | 3 | US-20 | [ ] |
+| 0024 | [Teste de carga no DEV](0024-teste-de-carga.md) | 4 | — | [ ] |
+| 0025 | [Decisão: hospedagem](0025-decisao-hospedagem.md) | 4 | — | [ ] |
+| 0026 | [Deploy em produção](0026-deploy-em-producao.md) | 4 | — | [ ] |
 
-Marcos do roadmap: 0001 a 0005 são a fundação da fase 2 (o projeto sobe no DEV seguindo o README, com contrato, migrations, erros, observabilidade, testes e CI); depois de 0020, o piloto começa e o sinal precoce passa a ser medido; depois de 0023, o critério do piloto fica mensurável; 0026 é o critério de lançamento.
+Marcos do roadmap: 0001 a 0005 são a fundação da fase 1 (o projeto sobe no DEV seguindo o README, com contrato, migrations, erros, observabilidade, testes e CI); depois de 0020, o piloto começa e o sinal precoce passa a ser medido; depois de 0023, o critério do piloto fica mensurável; 0026 é o critério de lançamento.
 
 ## Valem para todos os itens
 

@@ -77,14 +77,13 @@ Fora do MVP, para fases seguintes:
 
 ## Risco principal
 
-**Qualidade das questões.** Se o gabarito errar com frequência, ou a citação apontar para o trecho errado, nada mais no produto importa. Isso é verificado primeiro, antes de construir qualquer tela: pegar um PDF real da disciplina e pedir a um modelo de IA, num chat comum, 10 questões de múltipla escolha com explicações e páginas citadas. Depois conferir cada uma à mão. Se a qualidade for baixa demais, melhorar a geração vira o projeto antes de qualquer outra coisa.
+**Qualidade das questões.** Se o gabarito errar com frequência, ou a citação apontar para o trecho errado, nada mais no produto importa. Isso é medido pelo sinal precoce, a proporção de questões reportadas nas primeiras sessões do piloto. Se a qualidade for baixa demais, melhorar a geração vira o projeto antes de qualquer outra coisa.
 
 ## Ordem
 
-1. Teste manual da qualidade das questões.
-2. Fundação do projeto, contas e disciplinas com envio de PDF.
-3. Sessão de questões com explicação, citação e reportar questão.
-4. Histórico e refazer as que errei.
-5. Deploy em produção: critério de lançamento.
+1. Fundação do projeto, contas e disciplinas com envio de PDF.
+2. Sessão de questões com explicação, citação e reportar questão.
+3. Histórico e refazer as que errei.
+4. Deploy em produção: critério de lançamento.
 
 As stories de cada fase e o que vem depois do MVP estão em `docs/roadmap.md`.

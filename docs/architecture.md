@@ -105,7 +105,7 @@ Cada job e por que não cabe na requisição (ADR-0008).
 
 | Integração | Sai do sistema | Entra no sistema | Estado |
 | ---------- | -------------- | ---------------- | ------ |
-| Provedor de IA | O texto das páginas dos PDFs escolhidos e os enunciados das questões que já existem | Questões com 4 alternativas, gabarito, explicação e página citada; tokens usados | **Pendente:** ADR depois do teste da fase 1 do roadmap |
+| Provedor de IA | O texto das páginas dos PDFs escolhidos e os enunciados das questões que já existem | Questões com 4 alternativas, gabarito, explicação e página citada; tokens usados | **Pendente:** ADR do spike 0016 |
 | Armazenamento de PDFs | O PDF original | O mesmo PDF, para extrair o texto | MinIO no DEV; serviço de produção decidido com a hospedagem |
 | Provedor de e-mail | O e-mail com o link de recuperação | — | Mailpit no DEV; provedor de produção decidido com a hospedagem |
 | Coletor OpenTelemetry | Métricas, traces e logs, sem dados pessoais nem conteúdo (ADR-0015) | — | `otel-lgtm` no DEV; destino de produção decidido com a hospedagem |
@@ -238,6 +238,6 @@ As URLs das telas ficam em português, porque o aluno as vê; as rotas da API, e
 
 | Pendência | Bloqueia | Quando |
 | --------- | -------- | ------ |
-| Provedor e modelo de IA (ADR) | O adaptador `ai` e as vagas do worker de questões (ADR-0008) | Depois do teste de qualidade da fase 1 do roadmap |
+| Provedor e modelo de IA (ADR) | O adaptador `ai` e as vagas do worker de questões (ADR-0008) | Spike 0016 do backlog |
 | Extração de texto do PDF (ADR) | O adaptador `TextExtractor`; o `pdftotext` é a candidata (ADR-0009) | Depois de um teste com PDFs reais da disciplina |
-| Hospedagem (ADR) | Produção: domínio, armazenamento, e-mail, coletor, registry da imagem | Fase 5 do roadmap |
+| Hospedagem (ADR) | Produção: domínio, armazenamento, e-mail, coletor, registry da imagem | Fase 4 do roadmap |

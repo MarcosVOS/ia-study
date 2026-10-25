@@ -373,7 +373,7 @@ sequenceDiagram
 
 O aviso chega ao front-end pelo [canal de eventos](#canal-de-eventos-adr-0018); com a sessão criada, o front-end busca a sessão e abre T-09. O custo de IA fica gravado na sessão que a preparação gerou (ADR-0015).
 
-**Em aberto, para o ADR do provedor de IA** (fase 1 do roadmap): quanto do texto dos PDFs vai em cada chamada (300 páginas por PDF não cabem inteiras em qualquer modelo) e como a IA evita repetir uma questão que já existe. O diagrama fixa só o que vale para qualquer resposta: os enunciados existentes entram na chamada, e o que volta é conferido antes de gravar. O custo de uma preparação que falhou também fica em aberto: não há sessão para guardá-lo.
+**Em aberto, para o ADR do provedor de IA** (spike 0016 do backlog): quanto do texto dos PDFs vai em cada chamada (300 páginas por PDF não cabem inteiras em qualquer modelo) e como a IA evita repetir uma questão que já existe. O diagrama fixa só o que vale para qualquer resposta: os enunciados existentes entram na chamada, e o que volta é conferido antes de gravar. O custo de uma preparação que falhou também fica em aberto: não há sessão para guardá-lo.
 
 ### Responder questão (US-14, US-15)
 

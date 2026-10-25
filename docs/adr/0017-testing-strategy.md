@@ -37,4 +37,4 @@ O CI roda os dois tipos de teste em todo pull request para o `main`.
 ## Consequências
 
 - O CI e a máquina de quem desenvolve precisam de Docker para os testes de integração.
-- A qualidade das questões geradas não é coberta por testes automatizados; ela é medida pelos reportes (sinal precoce do PRD) e pelo teste da fase 1.
+- A qualidade das questões geradas não é coberta por testes automatizados; ela é medida pelos reportes (sinal precoce do PRD).
