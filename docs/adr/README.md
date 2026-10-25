@@ -12,6 +12,9 @@ Um ADR por decisão difícil de reverter. Um ADR aceito não é editado para mud
 | [0006](0006-server-side-sessions.md) | Autenticação por sessão no servidor | Aceito |
 | [0007](0007-pdf-object-storage.md) | PDFs num armazenamento compatível com S3 e texto das páginas no PostgreSQL | Aceito |
 | [0008](0008-postgresql-job-queue.md) | Fila de jobs no PostgreSQL com dois workers | Aceito |
+| [0009](0009-go-backend.md) | Go no back-end e nos workers | Aceito |
+| [0010](0010-contract-first-openapi.md) | Contrato OpenAPI escrito antes do código | Aceito |
+| [0011](0011-svelte-frontend.md) | Front-end em Svelte com TypeScript e Vite, como SPA | Aceito |
 
 ## Modelo
 
