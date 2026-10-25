@@ -4,7 +4,7 @@
 export
 
 .DEFAULT_GOAL := help
-.PHONY: help env up down api worker web build test test-dev
+.PHONY: help env up down dev api worker web build test test-dev
 
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -17,6 +17,9 @@ up: env ## Start the dependencies and wait until they are healthy
 
 down: ## Stop the dependencies, keeping their data
 	docker compose down
+
+dev: up ## Start the dependencies, then the api, the worker and the front-end together (Ctrl-C stops all three)
+	@$(MAKE) --no-print-directory -j3 api worker web
 
 api: env ## Run the api
 	go -C api run ./cmd/api

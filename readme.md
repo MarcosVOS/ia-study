@@ -65,6 +65,7 @@ Para parar as dependências, `docker compose down`; os dados ficam nos volumes. 
 O `Makefile` da raiz roda os mesmos comandos, carregando o `.env` sozinho. `make` lista os alvos:
 
 ```
+make dev       # sobe tudo: dependências, API, worker e front-end; Ctrl-C para os três
 make up        # cria o .env, se faltar, e sobe as dependências
 make api       # sobe a API
 make worker    # sobe o worker
