@@ -48,14 +48,18 @@ type Telemetry struct {
 	tracers   *sdktrace.TracerProvider
 	meters    *sdkmetric.MeterProvider
 	logs      *sdklog.LoggerProvider // nil without an endpoint
-	exporting bool
+
+	// The OTLP exporters; all nil without an endpoint.
+	otlpSpans   sdktrace.SpanExporter
+	otlpMetrics sdkmetric.Exporter
+	otlpLogs    sdklog.Exporter
 }
 
 // New builds the providers and registers them as the global ones.
 func New(ctx context.Context, o Options) (*Telemetry, error) {
 	endpoint := strings.TrimRight(strings.TrimSpace(o.Endpoint), "/")
 	res := resource.NewSchemaless(semconv.ServiceName(o.Service))
-	t := &Telemetry{exporting: endpoint != ""}
+	t := &Telemetry{}
 
 	traceOpts := []sdktrace.TracerProviderOption{sdktrace.WithResource(res)}
 	metricOpts := []sdkmetric.Option{sdkmetric.WithResource(res)}
@@ -67,22 +71,20 @@ func New(ctx context.Context, o Options) (*Telemetry, error) {
 	}
 	handlers := []slog.Handler{slog.NewJSONHandler(o.Stdout, nil)}
 
-	if t.exporting {
-		spans, err := otlptracehttp.New(ctx, otlptracehttp.WithEndpointURL(endpoint+"/v1/traces"))
-		if err != nil {
+	if endpoint != "" {
+		var err error
+		if t.otlpSpans, err = otlptracehttp.New(ctx, otlptracehttp.WithEndpointURL(endpoint+"/v1/traces")); err != nil {
 			return nil, err
 		}
-		metrics, err := otlpmetrichttp.New(ctx, otlpmetrichttp.WithEndpointURL(endpoint+"/v1/metrics"))
-		if err != nil {
+		if t.otlpMetrics, err = otlpmetrichttp.New(ctx, otlpmetrichttp.WithEndpointURL(endpoint+"/v1/metrics")); err != nil {
 			return nil, err
 		}
-		logs, err := otlploghttp.New(ctx, otlploghttp.WithEndpointURL(endpoint+"/v1/logs"))
-		if err != nil {
+		if t.otlpLogs, err = otlploghttp.New(ctx, otlploghttp.WithEndpointURL(endpoint+"/v1/logs")); err != nil {
 			return nil, err
 		}
-		traceOpts = append(traceOpts, sdktrace.WithBatcher(redact.NewSpanExporter(spans)))
-		metricOpts = append(metricOpts, sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metrics)))
-		t.logs = sdklog.NewLoggerProvider(sdklog.WithResource(res), sdklog.WithProcessor(sdklog.NewBatchProcessor(logs)))
+		traceOpts = append(traceOpts, sdktrace.WithBatcher(redact.NewSpanExporter(t.otlpSpans)))
+		metricOpts = append(metricOpts, sdkmetric.WithReader(sdkmetric.NewPeriodicReader(t.otlpMetrics)))
+		t.logs = sdklog.NewLoggerProvider(sdklog.WithResource(res), sdklog.WithProcessor(sdklog.NewBatchProcessor(t.otlpLogs)))
 		handlers = append(handlers, otelslog.NewHandler(o.Service, otelslog.WithLoggerProvider(t.logs)))
 	}
 
@@ -99,7 +101,7 @@ func New(ctx context.Context, o Options) (*Telemetry, error) {
 func (t *Telemetry) Logger() *slog.Logger { return t.logger }
 
 // Exporting reports whether OTLP exporters were created.
-func (t *Telemetry) Exporting() bool { return t.exporting }
+func (t *Telemetry) Exporting() bool { return t.otlpSpans != nil }
 
 // Shutdown flushes pending telemetry, for at most 5 s.
 func (t *Telemetry) Shutdown() error {

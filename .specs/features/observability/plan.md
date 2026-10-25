@@ -56,6 +56,7 @@ The `worker` gets steps 4-5 only: it serves no public request until River arrive
 | 4. Instrumentation dependencies | `go.opentelemetry.io/otel` SDK (traces, metrics, logs), `otlptracehttp`, `otlpmetrichttp`, `otlploghttp`, `go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp`, `go.opentelemetry.io/contrib/bridges/otelslog` | a Prometheus client with a `/metrics` endpoint - rejected by ADR-0015 |
 | 5. Sensitive-data rule in one place | one package owns the list of sensitive attribute keys (`password`, `session_id`, `reset_link`, `pdf_text`, `ai_prompt`, `ai_response`) and the email keys (`email`); a log handler and a span processor both apply it: sensitive values become `[REDACTED]`, emails become first character + `***@` + domain (`a***@example.com`) | redacting at each call site - the rule would be repeated in every feature that logs, and ADR-0015 asks for one place |
 | 6. Compose profile `observability` | service `lgtm`, image `grafana/otel-lgtm:0.38.0`, profile `observability`, Grafana on `127.0.0.1:3000`, OTLP on `127.0.0.1:4317` and `127.0.0.1:4318`, a named volume, a health check | separate Collector, Prometheus, Tempo, Loki and Grafana containers - rejected by ADR-0015 |
+| 5b. Span redaction mechanism (added during the build) | door 5 applies to spans through a wrapper around every span exporter, which rewrites attributes at export | an SDK span processor - it cannot rewrite the attributes of a span that has ended |
 
 - Nothing else in this change is hard to reverse
 

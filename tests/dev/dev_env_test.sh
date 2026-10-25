@@ -390,6 +390,10 @@ test_obs_profile_pinned_loopback() {
 	[ "$(echo "$svc" | jq '[.ports[]] | length')" -gt 0 ] || fail "lgtm publishes no port"
 	[ "$(echo "$svc" | jq -r '[.ports[] | .host_ip // "MISSING"] | unique | join(",")')" = 127.0.0.1 ] ||
 		fail "lgtm ports not all on 127.0.0.1: $(echo "$svc" | jq -c .ports)"
+	[ "$(echo "$svc" | jq -r '[.ports[] | .published] | sort | join(",")')" = 3000,4317,4318 ] ||
+		fail "lgtm does not publish exactly 3000, 4317 and 4318: $(echo "$svc" | jq -c .ports)"
+	[ "$(echo "$svc" | jq -r '.volumes[] | select(.type == "volume") | .source + ":" + .target')" = lgtm-data:/data ] ||
+		fail "lgtm does not keep /data in the named volume lgtm-data: $(echo "$svc" | jq -c .volumes)"
 }
 
 # poll URL JQ_FILTER SECONDS: waits until the JSON at URL satisfies the filter.

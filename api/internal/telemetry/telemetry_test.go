@@ -157,6 +157,7 @@ func TestRequestIDIsTraceID(t *testing.T) {
 		t.Fatalf("got %d spans", len(spans))
 	}
 	want := spans[0].SpanContext.TraceID().String()
+	wantSpan := spans[0].SpanContext.SpanID().String()
 	hex32 := regexp.MustCompile(`^[0-9a-f]{32}$`)
 	var seen int
 	for _, l := range h.lines(t) {
@@ -167,6 +168,9 @@ func TestRequestIDIsTraceID(t *testing.T) {
 		id, _ := l["request_id"].(string)
 		if id != want || !hex32.MatchString(id) {
 			t.Errorf("%s: request_id %q, trace id %q", l["msg"], id, want)
+		}
+		if l["span_id"] != wantSpan {
+			t.Errorf("%s: span_id %v, span id %q", l["msg"], l["span_id"], wantSpan)
 		}
 	}
 	if seen != 2 {
@@ -180,8 +184,8 @@ func TestNoExporterWithoutEndpoint(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if tel.Exporting() {
-			t.Errorf("endpoint %q: exporters were created", endpoint)
+		if tel.otlpSpans != nil || tel.otlpMetrics != nil || tel.otlpLogs != nil || tel.logs != nil || tel.Exporting() {
+			t.Errorf("endpoint %q: an OTLP exporter was created", endpoint)
 		}
 		_ = tel.Shutdown()
 	}
@@ -190,8 +194,8 @@ func TestNoExporterWithoutEndpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tel.Shutdown()
-	if !tel.Exporting() {
-		t.Error("endpoint set: no exporters were created")
+	if tel.otlpSpans == nil || tel.otlpMetrics == nil || tel.otlpLogs == nil || !tel.Exporting() {
+		t.Error("endpoint set: the three OTLP exporters were not created")
 	}
 }
 

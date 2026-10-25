@@ -51,15 +51,18 @@ Proof: `go -C api test ./internal/telemetry -run '^TestShutdownBounded$'`
 
 **C11** - A log record with `password`, `session_id`, `reset_link`, `pdf_text`, `ai_prompt` or `ai_response`, at the top level and inside a group, is written with the value `[REDACTED]` and the original value appears nowhere in the line (AC 11)
 Proof: `go -C api test ./internal/redact -run '^TestLogRedactsSensitiveKeys$'`
+Proof: `go -C api test ./internal/telemetry -run '^TestProcessLoggerRedacts$'`
 
 **C12** - A log record with `email` `ana@example.com` is written as `a***@example.com`, and `ana` appears nowhere in the line (AC 12)
 Proof: `go -C api test ./internal/redact -run '^TestLogMasksEmail$'`
+Proof: `go -C api test ./internal/telemetry -run '^TestProcessLoggerRedacts$'`
 
 **C13** - A log record with an `email` value without `@` is written as `[REDACTED]` (AC 13)
 Proof: `go -C api test ./internal/redact -run '^TestLogEmailWithoutAt$'`
 
 **C14** - A span exported through the telemetry setup with each of the 6 sensitive keys and `email` carries `[REDACTED]` for the first six and the masked email, and the original values appear in no exported attribute (AC 14)
 Proof: `go -C api test ./internal/telemetry -run '^TestSpanExportRedacts$'`
+Proof: `go -C api test ./internal/telemetry -run '^TestOTLPExportRedacts$'`
 
 ### S4 - Observability profile in Compose · ~3 files · ~5 KB · ~1k
 
@@ -131,3 +134,10 @@ Cost: 13 Go tests, 6 shell proofs.
 - **Boundary:** C1-C18 closed; every proof green at the commit that adds this line
 - **Settled mid-build:** none - no clarification was needed; otelhttp v0.72 already names spans and sets `http.route` from the ServeMux pattern, so no custom formatter or labeler was written
 - **Abandoned:** none
+
+Round 2, after the first verification (FAIL, 4 of 12 faults survived): proofs added, none
+removed or weakened - `TestProcessLoggerRedacts` (C11, C12: the logger the executables use),
+`TestOTLPExportRedacts` (C14: the real OTLP exporters, spans and logs), a `span_id` assertion in
+`TestRequestIDIsTraceID` (C4), `TestNoExporterWithoutEndpoint` now inspects the exporters
+themselves (C6), and `obs_profile_pinned_loopback` asserts the published ports 3000/4317/4318
+and the `lgtm-data` volume (C17, door 6).
