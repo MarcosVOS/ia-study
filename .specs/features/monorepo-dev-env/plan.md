@@ -150,13 +150,13 @@ The monorepo layout exists, no secret is versioned, and the readme alone is enou
 
 | Assumption | Chosen default | Rationale | Confirmed? |
 | --- | --- | --- | --- |
-| Node.js version | 24 (LTS) | 22, installed today, leaves maintenance in April 2027, before the launch || y |
-| Go version | 1.27, the installed and current release | latest stable || y |
-| How `.env` reaches `go run` | the readme loads it into the shell (`set -a; . ./.env; set +a`) and runs `go -C api run ./cmd/api` and `./cmd/worker` | keeps the binaries identical to production, where the host injects the variables (ADR-0005); POSIX shells only || y |
-| Default addresses | `API_HTTP_ADDR=:8080`, `API_HEALTH_ADDR=:9090`, `WORKER_HEALTH_ADDR=:9091`, Vite on 5173, PostgreSQL 5432, SeaweedFS S3 8333, Mailpit 1025 and 8025 | defaults of each tool where they exist; all overridable || y |
-| Readiness check of the storage | a `HeadBucket` on `S3_BUCKET`, each check bounded to 2 s | proves credentials and bucket together, cheaply || y |
-| Start page content | a single page with the product name, no screen from `docs/wireframes.md` | the screens arrive with their items || y |
-| Which worker process runs in 0001 | one `worker` process | queues and the second process arrive with River in 0004; `WORKER_HEALTH_ADDR` lets a second one override its port then || y |
+| Node.js version | 24 (LTS) | 22, installed today, leaves maintenance in April 2027, before the launch | y |
+| Go version | 1.27, the installed and current release | latest stable | y |
+| How `.env` reaches `go run` | the readme loads it into the shell (`set -a; . ./.env; set +a`) and runs `go -C api run ./cmd/api` and `./cmd/worker` | keeps the binaries identical to production, where the host injects the variables (ADR-0005); POSIX shells only | y |
+| Default addresses | `API_HTTP_ADDR=:8080`, `API_HEALTH_ADDR=:8081`, `WORKER_HEALTH_ADDR=:8082` (changed from 9090/9091 during the build: 9090 was taken on the dev machine and is the common Prometheus port), Vite on 5173, PostgreSQL 5432, SeaweedFS S3 8333, Mailpit 1025 and 8025 | defaults of each tool where they exist; all overridable | y |
+| Readiness check of the storage | a `HeadBucket` on `S3_BUCKET`, each check bounded to 2 s | proves credentials and bucket together, cheaply | y |
+| Start page content | a single page with the product name, no screen from `docs/wireframes.md` | the screens arrive with their items | y |
+| Which worker process runs in 0001 | one `worker` process | queues and the second process arrive with River in 0004; `WORKER_HEALTH_ADDR` lets a second one override its port then | y |
 
 **Open questions:** none - all resolved or logged above.
 
