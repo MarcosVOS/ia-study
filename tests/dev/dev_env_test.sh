@@ -322,7 +322,7 @@ test_readme_clean_clone() {
 	git clone -q "$ROOT" "$CLONE_DIR/ia-study"
 	# Every ```sh block of the section, in order; a block whose command keeps running
 	# (go run, npm run dev) goes to the background, like a terminal of its own.
-	awk '/^## Como rodar localmente/{f=1; next} /^## /{f=0} f' readme.md |
+	awk '/^## Como rodar localmente/{f=1; next} /^## /{f=0} f' "$CLONE_DIR/ia-study/readme.md" |
 		awk '/^```sh$/{b=1; n++; next} /^```$/{b=0; next} b{print > ("'"$CLONE_DIR"'/block-" n ".sh")}'
 	cd "$CLONE_DIR/ia-study"
 	local block
