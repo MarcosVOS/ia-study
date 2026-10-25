@@ -2,7 +2,7 @@
 
 | Campo      | Valor |
 | ---------- | ----- |
-| Fase       | 2. Fundação, contas, disciplinas e PDFs |
+| Fase       | 1. Fundação, contas, disciplinas e PDFs |
 | Stories    | US-12 (parte), US-10 ("Fechar" de um recusado) |
 | Depende de | 0008, 0011 |
 

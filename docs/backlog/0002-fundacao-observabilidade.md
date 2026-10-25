@@ -2,7 +2,7 @@
 
 | Campo      | Valor |
 | ---------- | ----- |
-| Fase       | 2. Fundação, contas, disciplinas e PDFs |
+| Fase       | 1. Fundação, contas, disciplinas e PDFs |
 | Stories    | — |
 | Depende de | 0001 |
 

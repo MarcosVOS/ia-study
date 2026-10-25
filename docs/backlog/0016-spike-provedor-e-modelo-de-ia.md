@@ -2,9 +2,9 @@
 
 | Campo      | Valor |
 | ---------- | ----- |
-| Fase       | 3. Sessão de questões |
+| Fase       | 2. Sessão de questões |
 | Stories    | — |
-| Depende de | Fase 1 do roadmap (pré-requisito), 0010 (pode correr em paralelo aos itens da fase 2) |
+| Depende de | 0010 (pode correr em paralelo aos itens da fase 1) |
 
 ## Objetivo
 
@@ -13,10 +13,6 @@ Decidir, num ADR, o provedor e o modelo de IA. É a pendência de `docs/architec
 ## Pergunta
 
 Qual provedor e modelo gera, a partir do texto das páginas extraído como decidido em 0010, questões no formato que a validação exige (4 alternativas, um gabarito, explicação, página citada que existe), dentro do custo do RNF-14 e do tempo do RNF-03?
-
-## Entrada
-
-O resultado do teste manual da fase 1: quais erros apareceram e com que frequência.
 
 ## O que cada resposta muda
 

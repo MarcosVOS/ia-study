@@ -2,7 +2,7 @@
 
 | Campo      | Valor |
 | ---------- | ----- |
-| Fase       | 4. Histórico e refazer |
+| Fase       | 3. Histórico e refazer |
 | Stories    | US-20 |
 | Depende de | 0020 |
 

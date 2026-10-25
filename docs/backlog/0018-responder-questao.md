@@ -2,7 +2,7 @@
 
 | Campo      | Valor |
 | ---------- | ----- |
-| Fase       | 3. Sessão de questões |
+| Fase       | 2. Sessão de questões |
 | Stories    | US-14, US-15 |
 | Depende de | 0017 |
 
