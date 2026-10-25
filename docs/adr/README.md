@@ -24,6 +24,7 @@ Um ADR por decisão difícil de reverter. Um ADR aceito não é editado para mud
 | [0018](0018-server-sent-events.md) | Server-Sent Events para os estados em segundo plano | Aceito |
 | [0019](0019-github-actions-ci.md) | CI no GitHub Actions, com merge só por pull request | Aceito |
 | [0020](0020-containers.md) | Containers: dependências no Docker Compose, aplicação direto na máquina no DEV | Aceito |
+| [0021](0021-hexagonal-architecture.md) | Arquitetura hexagonal no back-end | Aceito |
 
 ## Modelo
 

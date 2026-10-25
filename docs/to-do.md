@@ -38,7 +38,7 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
 
 ## 3. Arquitetura (o como)
 
-- [ ] **Arquitetura** — `docs/architecture.md`
+- [x] **Arquitetura** — `docs/architecture.md`
   Pronto quando: contexto, componentes, fronteiras e stack escolhida, cada escolha relevante linkada a um ADR, e existe o **diagrama de containers** (C4 nível 2, em Mermaid) respondendo:
   1. quem roda separado (API, worker, Postgres, fila…), o papel de cada um e como sobe no DEV;
   2. como cada um conversa com o outro: síncrono (HTTP, SQL) ou assíncrono (fila);
