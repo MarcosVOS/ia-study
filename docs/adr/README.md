@@ -23,6 +23,7 @@ Um ADR por decisão difícil de reverter. Um ADR aceito não é editado para mud
 | [0017](0017-testing-strategy.md) | Testes de unidade e de integração contra serviços reais | Aceito |
 | [0018](0018-server-sent-events.md) | Server-Sent Events para os estados em segundo plano | Aceito |
 | [0019](0019-github-actions-ci.md) | CI no GitHub Actions, com merge só por pull request | Aceito |
+| [0020](0020-containers.md) | Containers: dependências no Docker Compose, aplicação direto na máquina no DEV | Aceito |
 
 ## Modelo
 
