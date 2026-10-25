@@ -15,6 +15,7 @@ Um ADR por decisão difícil de reverter. Um ADR aceito não é editado para mud
 | [0009](0009-go-backend.md) | Go no back-end e nos workers | Aceito |
 | [0010](0010-contract-first-openapi.md) | Contrato OpenAPI escrito antes do código | Aceito |
 | [0011](0011-svelte-frontend.md) | Front-end em Svelte com TypeScript e Vite, como SPA | Aceito |
+| [0012](0012-uuidv7-ids.md) | UUIDv7 como id das entidades | Aceito |
 
 ## Modelo
 
