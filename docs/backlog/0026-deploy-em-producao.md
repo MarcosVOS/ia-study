@@ -15,7 +15,7 @@ O produto no ar, cumprindo os requisitos não funcionais. É o critério de lan�
 - O ambiente de produção como o ADR de 0025 decidiu: a imagem publicada no registry, as migrations aplicadas, as variáveis de ambiente e os segredos fora do repositório.
 - O CI publica a imagem e faz o deploy a partir de uma tag (ADR-0019, ADR-0020).
 - HTTPS em todas as requisições (RNF-17); backups do banco e dos PDFs (RNF-13); os alertas do ADR-0015 ligados ao canal decidido.
-- O provedor de e-mail e o armazenamento de produção no lugar do Mailpit e do MinIO.
+- O provedor de e-mail e o armazenamento de produção no lugar do Mailpit e do SeaweedFS.
 
 ## Pronto quando
 
