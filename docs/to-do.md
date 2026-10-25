@@ -32,7 +32,7 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
   Pronto quando: tabelas, chaves e cardinalidades em diagrama (Mermaid), **toda leitura/escrita dos diagramas de sequência tem uma tabela**, e a lista de tabelas esquecidas foi respondida com sim/não para o MVP: sessões/refresh tokens, tokens de reset de senha e verificação de e-mail, papéis e permissões, arquivos, notificações, log de auditoria, configurações do usuário.
 - [x] **Dicionário de dados** — `docs/data-model.md#dicionario`
   Pronto quando: cada coluna tem tipo, nulabilidade, regra e origem. Fica junto do ERD para não divergir.
-- [ ] **Inventário de endpoints (mapa tela → API)** — `docs/api-map.md`
+- [x] **Inventário de endpoints (mapa tela → API)** — `docs/api-map.md`
   Tabela: tela | gatilho | método | rota | envia | recebe | story. Para cada tela dos wireframes, os métodos seguem o ADR-0002.
   Pronto quando: cada bloco de dados e cada ação dos wireframes tem uma linha; cada linha aponta para uma story; cada estado da tela (vazio, erro, sem permissão) tem uma resposta da API que o sinaliza; as rotas usam os nomes do glossário; telas que mostram o mesmo recurso compartilham o mesmo endpoint.
 

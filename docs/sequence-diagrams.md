@@ -87,7 +87,7 @@ sequenceDiagram
         API->>DB: grava sessions (hash do id, user_id)
         API->>DB: apaga login_attempts do e-mail
         API->>DB: COMMIT
-        API-->>F: 200, cookie da sessão de login, vai para T-05 ou para a tela pedida antes
+        API-->>F: 201, cookie da sessão de login, vai para T-05 ou para a tela pedida antes
     end
 ```
 
@@ -144,12 +144,12 @@ sequenceDiagram
     end
 
     Note over F,SMTP: Redefinir a senha (T-04)
-    F->>API: GET conferir o link (token)
+    F->>API: POST conferir o link (token no corpo)
     API->>DB: lê password_resets pelo hash do token
     alt não existe, expirado ou já usado
         API-->>F: 404, "este link não vale mais" com o atalho para T-03
     end
-    API-->>F: 200, mostra o formulário
+    API-->>F: 204, mostra o formulário
     F->>API: POST nova senha (token, senha)
     Note over API: hash da senha nova com Argon2id, fora da transação
     API->>DB: BEGIN
@@ -163,7 +163,7 @@ sequenceDiagram
     API->>DB: apaga todas as sessions do aluno (RF-07)
     API->>DB: grava sessions (nova, para entrar já logado)
     API->>DB: COMMIT
-    API-->>F: 200, cookie da sessão de login nova, vai para T-05
+    API-->>F: 201, cookie da sessão de login nova, vai para T-05
 ```
 
 Duas abas com o mesmo link: a trava na linha do link faz a segunda ver `used_at` gravado e responder 404.
@@ -180,10 +180,10 @@ sequenceDiagram
     participant W as Worker de PDFs
     participant S3 as Armazenamento de PDFs
 
-    F->>API: DELETE conta (senha)
+    F->>API: POST excluir conta (senha)
     API->>DB: lê users.password_hash
     alt senha errada
-        API-->>F: 401 invalid_credentials, nada é apagado
+        API-->>F: 422, senha errada no campo, nada é apagado
     end
     API->>DB: BEGIN
     API->>DB: lê os ids de documents do aluno (chaves dos objetos)
