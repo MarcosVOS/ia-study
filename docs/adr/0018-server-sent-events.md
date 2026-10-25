@@ -3,7 +3,7 @@
 | Campo  | Valor      |
 | ------ | ---------- |
 | Status | Proposto   |
-| Data   | 2026-10-24 |
+| Data   | 2026-10-25 |
 
 ## Contexto
 
