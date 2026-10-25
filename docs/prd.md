@@ -82,7 +82,7 @@ Fora do MVP, para fases seguintes:
 ## Ordem
 
 1. Teste manual da qualidade das questões.
-2. Contas e disciplinas com envio de PDF.
+2. Fundação do projeto, contas e disciplinas com envio de PDF.
 3. Sessão de questões com explicação, citação e reportar questão.
 4. Histórico e refazer as que errei.
 5. Deploy em produção: critério de lançamento.

@@ -33,7 +33,7 @@ flowchart TB
         web[Front-end<br/>SvelteKit SPA]
         api[API<br/>Go]
         wq[Worker de questões<br/>Go]
-        wd[Worker de PDFs<br/>Go + pdftotext]
+        wd[Worker de PDFs<br/>Go + extrator de texto a decidir]
         db[(PostgreSQL 18<br/>dados + fila River)]
     end
 
