@@ -60,6 +60,18 @@ npm run dev
 
 Para parar as dependências, `docker compose down`; os dados ficam nos volumes. Para apagá-los também, `docker compose down -v`.
 
+### Atalhos com make
+
+O `Makefile` da raiz roda os mesmos comandos, carregando o `.env` sozinho. `make` lista os alvos:
+
+```
+make up        # cria o .env, se faltar, e sobe as dependências
+make api       # sobe a API
+make worker    # sobe o worker
+make web       # sobe o front-end
+make down      # para as dependências, mantendo os dados
+```
+
 ### Testes
 
 ```
