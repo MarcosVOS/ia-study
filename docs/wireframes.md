@@ -106,6 +106,8 @@ Os quatro estados de cada tela:
 - **Erro**: a ação foi recusada (o motivo aparece no campo ou na tela) ou falhou (aparece "não foi possível…" e um botão para tentar de novo).
 - **Sucesso**: a tela com os dados, ou o resultado da ação.
 
+As listas de T-05, T-06 e T-11 carregam por páginas (ADR-0014): ao chegar ao fim da lista, a próxima página aparece embaixo, com linhas de espera enquanto carrega. Os estados "processando", "preparando a sessão" e seus resultados se atualizam sozinhos, sem recarregar a tela.
+
 "—" quer dizer que o estado não se aplica à tela. "Não encontrado" (convenção das stories) vale para T-06 a T-12 e não é repetido nelas.
 
 ## Contas

@@ -16,6 +16,14 @@ Um ADR por decisão difícil de reverter. Um ADR aceito não é editado para mud
 | [0010](0010-contract-first-openapi.md) | Contrato OpenAPI escrito antes do código | Aceito |
 | [0011](0011-svelte-frontend.md) | Front-end em Svelte com TypeScript e Vite, como SPA | Aceito |
 | [0012](0012-uuidv7-ids.md) | UUIDv7 como id das entidades | Aceito |
+| [0013](0013-problem-details-errors.md) | Erros da API no formato Problem Details (RFC 9457) | Aceito |
+| [0014](0014-cursor-pagination.md) | Paginação por cursor em todas as listas | Aceito |
+| [0015](0015-observability.md) | Observabilidade com OpenTelemetry | Aceito |
+| [0016](0016-monorepo.md) | Monorepo com back-end, front-end e contrato | Aceito |
+| [0017](0017-testing-strategy.md) | Testes de unidade e de integração contra serviços reais | Aceito |
+| [0018](0018-server-sent-events.md) | Server-Sent Events para os estados em segundo plano | Aceito |
+| [0019](0019-github-actions-ci.md) | CI no GitHub Actions, com merge só por pull request | Aceito |
+| [0020](0020-containers.md) | Containers: dependências no Docker Compose, aplicação direto na máquina no DEV | Aceito |
 
 ## Modelo
 
