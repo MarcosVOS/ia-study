@@ -16,6 +16,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/s3"
 	"github.com/MarcosVOS/ia-study/api/internal/config"
+	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 )
 
 func main() {
@@ -30,6 +31,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	tel, err := telemetry.New(context.Background(), telemetry.Options{
+		Service: "worker", Endpoint: cfg.OTLPEndpoint, Stdout: os.Stdout,
+	})
+	if err != nil {
+		return err
+	}
+	defer tel.Shutdown()
+
 	pool, err := postgres.NewPool(cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -41,6 +50,8 @@ func run() error {
 		"postgres": pool.Ping,
 		"storage":  s3.BucketCheck(storage, cfg.Storage.Bucket),
 	})}
+
+	tel.Logger().Info("worker started", "health_addr", cfg.HealthAddr, "otlp_export", tel.Exporting())
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

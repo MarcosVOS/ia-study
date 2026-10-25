@@ -22,23 +22,27 @@ type API struct {
 	HealthAddr  string
 	DatabaseURL string
 	Storage     Storage
+	// OTLPEndpoint is optional: empty disables OTLP export (ADR-0015).
+	OTLPEndpoint string
 }
 
 // Worker is the configuration of the worker executable.
 type Worker struct {
-	HealthAddr  string
-	DatabaseURL string
-	Storage     Storage
+	HealthAddr   string
+	DatabaseURL  string
+	Storage      Storage
+	OTLPEndpoint string
 }
 
 // LoadAPI reads the api configuration with getenv, usually os.Getenv.
 func LoadAPI(getenv func(string) string) (API, error) {
 	r := reader{getenv: getenv}
 	c := API{
-		HTTPAddr:    r.get("API_HTTP_ADDR"),
-		HealthAddr:  r.get("API_HEALTH_ADDR"),
-		DatabaseURL: r.get("DATABASE_URL"),
-		Storage:     r.storage(),
+		HTTPAddr:     r.get("API_HTTP_ADDR"),
+		HealthAddr:   r.get("API_HEALTH_ADDR"),
+		DatabaseURL:  r.get("DATABASE_URL"),
+		Storage:      r.storage(),
+		OTLPEndpoint: r.optional("OTEL_EXPORTER_OTLP_ENDPOINT"),
 	}
 	return c, r.err()
 }
@@ -47,9 +51,10 @@ func LoadAPI(getenv func(string) string) (API, error) {
 func LoadWorker(getenv func(string) string) (Worker, error) {
 	r := reader{getenv: getenv}
 	c := Worker{
-		HealthAddr:  r.get("WORKER_HEALTH_ADDR"),
-		DatabaseURL: r.get("DATABASE_URL"),
-		Storage:     r.storage(),
+		HealthAddr:   r.get("WORKER_HEALTH_ADDR"),
+		DatabaseURL:  r.get("DATABASE_URL"),
+		Storage:      r.storage(),
+		OTLPEndpoint: r.optional("OTEL_EXPORTER_OTLP_ENDPOINT"),
 	}
 	return c, r.err()
 }
@@ -65,6 +70,10 @@ func (r *reader) get(name string) string {
 		r.missing = append(r.missing, name)
 	}
 	return v
+}
+
+func (r *reader) optional(name string) string {
+	return strings.TrimSpace(r.getenv(name))
 }
 
 func (r *reader) storage() Storage {

@@ -16,6 +16,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/s3"
 	"github.com/MarcosVOS/ia-study/api/internal/config"
+	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 )
 
 func main() {
@@ -30,6 +31,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	tel, err := telemetry.New(context.Background(), telemetry.Options{
+		Service: "api", Endpoint: cfg.OTLPEndpoint, Stdout: os.Stdout,
+	})
+	if err != nil {
+		return err
+	}
+	defer tel.Shutdown()
+
 	pool, err := postgres.NewPool(cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -37,14 +46,21 @@ func run() error {
 	defer pool.Close()
 	storage := s3.NewClient(cfg.Storage)
 
-	servers := []*http.Server{
-		{Addr: cfg.HTTPAddr, Handler: httpin.NewPublicHandler()},
-		{Addr: cfg.HealthAddr, Handler: health.NewHandler(health.Checks{
-			"postgres": pool.Ping,
-			"storage":  s3.BucketCheck(storage, cfg.Storage.Bucket),
-		})},
-	}
-	return serve(servers)
+	public, internal := handlers(tel, health.Checks{
+		"postgres": pool.Ping,
+		"storage":  s3.BucketCheck(storage, cfg.Storage.Bucket),
+	})
+	tel.Logger().Info("api started", "http_addr", cfg.HTTPAddr, "health_addr", cfg.HealthAddr, "otlp_export", tel.Exporting())
+	return serve([]*http.Server{
+		{Addr: cfg.HTTPAddr, Handler: public},
+		{Addr: cfg.HealthAddr, Handler: internal},
+	})
+}
+
+// handlers builds the public handler, instrumented, and the health handler, which is
+// not: the probes run every few seconds and would bury the real requests.
+func handlers(tel *telemetry.Telemetry, checks health.Checks) (public, internal http.Handler) {
+	return tel.Middleware(httpin.NewPublicHandler()), health.NewHandler(checks)
 }
 
 // serve runs the servers until SIGINT or SIGTERM, or until one of them fails.

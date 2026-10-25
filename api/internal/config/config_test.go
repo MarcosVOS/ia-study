@@ -72,3 +72,14 @@ func TestLoadAPIReadsValues(t *testing.T) {
 		t.Fatalf("unexpected config %+v", c)
 	}
 }
+
+func TestLoadOTLPEndpointIsOptional(t *testing.T) {
+	a, err := LoadAPI(env(apiVars, nil))
+	if err != nil || a.OTLPEndpoint != "" {
+		t.Fatalf("api without the endpoint: %q, %v", a.OTLPEndpoint, err)
+	}
+	w, err := LoadWorker(env(workerVars, map[string]string{"OTEL_EXPORTER_OTLP_ENDPOINT": " http://localhost:4318 "}))
+	if err != nil || w.OTLPEndpoint != "http://localhost:4318" {
+		t.Fatalf("worker with the endpoint: %q, %v", w.OTLPEndpoint, err)
+	}
+}
