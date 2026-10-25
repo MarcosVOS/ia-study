@@ -7,7 +7,7 @@ As stories de `docs/user-stories.md` agrupadas em fases. Cada fase diz o que ent
 | Fase | Entrega | Stories | Desbloqueia |
 | ---- | ------- | ------- | ----------- |
 | 1. Qualidade das questões | Teste manual: um PDF real da disciplina, 10 questões geradas num chat comum com explicação e página citada, cada uma conferida à mão. | — | A decisão de seguir. Se a qualidade for baixa demais, melhorar a geração vira o projeto antes de qualquer outra fase. |
-| 2. Contas, disciplinas e PDFs | O aluno cria a conta, organiza disciplinas e envia o material. | US-01 a US-12 | O material carregado, que é a entrada de toda sessão. |
+| 2. Fundação, contas, disciplinas e PDFs | Primeiro a fundação: o projeto sobe no DEV seguindo o README, com contrato, migrations, erros, observabilidade, testes e CI funcionando num endpoint de health. Depois o aluno cria a conta, organiza disciplinas e envia o material. | US-01 a US-12 | O material carregado, que é a entrada de toda sessão. |
 | 3. Sessão de questões | O aluno pratica com questões inéditas, vê a explicação no erro, retoma, encerra e reporta. | US-13 a US-18 | O início do piloto e a medição do sinal precoce (proporção de questões reportadas). As respostas começam a formar o histórico. |
 | 4. Histórico e refazer | O aluno revê as sessões e refaz as questões que errou. | US-19, US-20 | O critério do piloto (erros corrigidos pelo refazer) e a revisão do piloto, depois das primeiras 10 sessões. |
 | 5. Deploy em produção | O produto no ar, cumprindo os requisitos não funcionais. É o critério de lançamento. | — | Outros alunos e a métrica de produto (retorno na semana seguinte), revisada quatro semanas após o lançamento. |
