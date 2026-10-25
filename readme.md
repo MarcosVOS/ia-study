@@ -1,0 +1,68 @@
+# IA Study
+
+Sessões de questões de múltipla escolha geradas por IA a partir dos PDFs de uma disciplina. A documentação do produto está em `docs/`, começando por `docs/prd.md`.
+
+## Como rodar localmente
+
+No ambiente DEV, as dependências (PostgreSQL, SeaweedFS e Mailpit) rodam no Docker Compose, e a aplicação roda direto na máquina (ADR-0020).
+
+### Pré-requisitos
+
+- Docker 28 ou mais recente, com o Docker Compose v2
+- Go 1.27
+- Node.js 24, a versão de `web/.nvmrc` (com o nvm: `nvm use` dentro de `web/`)
+- Um shell POSIX (bash ou zsh), para carregar o `.env`
+
+### 1. Configurar e subir as dependências
+
+Na raiz do repositório, copie as variáveis de exemplo e suba as dependências. O comando só termina quando todas estão saudáveis.
+
+```sh
+cp .env.example .env
+docker compose up -d --wait
+```
+
+Os valores do `.env.example` servem para o DEV como estão. O `.env` nunca vai para o Git.
+
+### 2. Subir a API
+
+Num terminal, na raiz do repositório:
+
+```sh
+set -a; . ./.env; set +a
+go -C api run ./cmd/api
+```
+
+### 3. Subir o worker
+
+Em outro terminal, na raiz do repositório:
+
+```sh
+set -a; . ./.env; set +a
+go -C api run ./cmd/worker
+```
+
+### 4. Subir o front-end
+
+Em outro terminal:
+
+```sh
+cd web
+npm install
+npm run dev
+```
+
+### Conferir
+
+- Front-end: http://localhost:5173
+- Saúde da API: http://localhost:8081/readyz e do worker: http://localhost:8082/readyz. Respondem `200` quando alcançam o PostgreSQL e o armazenamento de PDFs, e `503` dizendo qual dependência falhou.
+- E-mails capturados (Mailpit): http://localhost:8025
+
+Para parar as dependências, `docker compose down`; os dados ficam nos volumes. Para apagá-los também, `docker compose down -v`.
+
+### Testes
+
+```
+go -C api test ./...                        # unidade e integração (precisa do Docker)
+tests/dev/dev_env_test.sh <teste>           # ambiente DEV; sem argumento, lista os testes
+```
