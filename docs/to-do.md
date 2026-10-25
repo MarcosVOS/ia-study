@@ -46,7 +46,7 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
   4. integrações externas: o que entra e o que sai do sistema (APIs de terceiros, e-mail, storage). O fluxo interno do dado já está nos diagramas de sequência.
 - [ ] **ADRs restantes** — `docs/adr/NNNN-*.md`
   Pronto quando: existe um ADR por decisão difícil de reverter que ainda falta. Já decididos: back-end (ADR-0009), contrato (ADR-0010) e front-end (ADR-0011). Faltam: extração de texto do PDF, depois de um teste com PDFs reais da disciplina; provedor e modelo de IA, no spike 0016 do backlog. Hospedagem vira ADR quando existir ambiente além do DEV.
-- [ ] **Como rodar localmente** — seção no `readme.md`
+- [x] **Como rodar localmente** — seção no `readme.md`
   Pronto quando: alguém que acabou de clonar consegue subir o ambiente DEV só seguindo o texto (dependências, variáveis de ambiente do ADR-0005, comando de start).
 
 ## Sob demanda (não bloqueia o início)

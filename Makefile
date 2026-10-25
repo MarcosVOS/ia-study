@@ -1,0 +1,41 @@
+# Shortcuts for the DEV environment. The commands are the ones in readme.md.
+
+-include .env
+export
+
+.DEFAULT_GOAL := help
+.PHONY: help env up down dev api worker web build test test-dev
+
+help: ## List the targets
+	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+env: ## Create .env from .env.example if it does not exist
+	@test -f .env || cp .env.example .env
+
+up: env ## Start the dependencies and wait until they are healthy
+	docker compose up -d --wait
+
+down: ## Stop the dependencies, keeping their data
+	docker compose down
+
+dev: up ## Start the dependencies, then the api, the worker and the front-end together (Ctrl-C stops all three)
+	@$(MAKE) --no-print-directory -j3 api worker web
+
+api: env ## Run the api
+	go -C api run ./cmd/api
+
+worker: env ## Run the worker
+	go -C api run ./cmd/worker
+
+web: ## Run the front-end dev server
+	cd web && npm install && npm run dev
+
+build: ## Build the Go executables and the front-end
+	go -C api build ./...
+	cd web && npm run build
+
+test: ## Run the Go unit and integration tests (needs Docker)
+	go -C api test ./...
+
+test-dev: ## Run every DEV environment test (restarts the dependencies)
+	@for t in $$(tests/dev/dev_env_test.sh 2>&1 | tail -n +2); do tests/dev/dev_env_test.sh $$t || exit 1; done

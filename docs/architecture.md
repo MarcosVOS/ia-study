@@ -21,7 +21,7 @@ flowchart LR
     sistema -->|PDF original| storage
 ```
 
-O armazenamento de PDFs fica fora do sistema porque, em produção, é um serviço da hospedagem (ADR-0007). No DEV, roda como container (MinIO).
+O armazenamento de PDFs fica fora do sistema porque, em produção, é um serviço da hospedagem (ADR-0007). No DEV, roda como container (SeaweedFS, ADR-0022).
 
 ## Containers (C4 nível 2)
 
@@ -37,7 +37,7 @@ flowchart TB
         db[(PostgreSQL 18<br/>dados + fila River)]
     end
 
-    s3[(Armazenamento de PDFs<br/>MinIO no DEV)]
+    s3[(Armazenamento de PDFs<br/>SeaweedFS no DEV)]
     ia[Provedor de IA]
     smtp[Servidor de e-mail<br/>Mailpit no DEV]
     otel[Coletor OpenTelemetry<br/>opcional]
@@ -68,7 +68,7 @@ Seta contínua: síncrona. Seta tracejada: assíncrona ou de saída contínua (e
 | Worker de questões | Fila `quiz_preparation`, 10 vagas. | `go run` na máquina (executável `worker`, com as filas do `.env`). | 0008 |
 | Worker de PDFs | Filas `documents` e `email`, 4 vagas, e as tarefas periódicas. | Idem, com outras filas e vagas. | 0008 |
 | PostgreSQL 18 | Todos os dados, a fila (tabelas do River) e os avisos `LISTEN/NOTIFY`. | Docker Compose, com volume. | 0001, 0008, 0020 |
-| Armazenamento de PDFs | Os PDFs originais, num bucket privado. | MinIO no Docker Compose. | 0007, 0020 |
+| Armazenamento de PDFs | Os PDFs originais, num bucket privado. | SeaweedFS no Docker Compose. | 0007, 0020, 0022 |
 | Servidor de e-mail | Envia o link de recuperação de senha. | Mailpit no Docker Compose, que só captura. | 0008, 0020 |
 | Coletor OpenTelemetry | Recebe métricas, traces e logs. | `grafana/otel-lgtm`, no profile `observability` do Compose. Sem ele, a aplicação roda igual. | 0015, 0020 |
 
@@ -106,7 +106,7 @@ Cada job e por que não cabe na requisição (ADR-0008).
 | Integração | Sai do sistema | Entra no sistema | Estado |
 | ---------- | -------------- | ---------------- | ------ |
 | Provedor de IA | O texto das páginas dos PDFs escolhidos e os enunciados das questões que já existem | Questões com 4 alternativas, gabarito, explicação e página citada; tokens usados | **Pendente:** ADR do spike 0016 |
-| Armazenamento de PDFs | O PDF original | O mesmo PDF, para extrair o texto | MinIO no DEV; serviço de produção decidido com a hospedagem |
+| Armazenamento de PDFs | O PDF original | O mesmo PDF, para extrair o texto | SeaweedFS no DEV; serviço de produção decidido com a hospedagem |
 | Provedor de e-mail | O e-mail com o link de recuperação | — | Mailpit no DEV; provedor de produção decidido com a hospedagem |
 | Coletor OpenTelemetry | Métricas, traces e logs, sem dados pessoais nem conteúdo (ADR-0015) | — | `otel-lgtm` no DEV; destino de produção decidido com a hospedagem |
 

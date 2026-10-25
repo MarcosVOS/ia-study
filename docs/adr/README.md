@@ -10,7 +10,7 @@ Um ADR por decisão difícil de reverter. Um ADR aceito não é editado para mud
 | [0004](0004-mermaid-diagrams.md) | Diagramas em Mermaid, versionados junto do código | Aceito |
 | [0005](0005-environment-configuration.md) | Configuração por variáveis de ambiente e só o ambiente DEV até o deploy | Aceito |
 | [0006](0006-server-side-sessions.md) | Autenticação por sessão no servidor | Aceito |
-| [0007](0007-pdf-object-storage.md) | PDFs num armazenamento compatível com S3 e texto das páginas no PostgreSQL | Aceito |
+| [0007](0007-pdf-object-storage.md) | PDFs num armazenamento compatível com S3 e texto das páginas no PostgreSQL | Aceito; MinIO substituído pelo SeaweedFS (0022) |
 | [0008](0008-postgresql-job-queue.md) | Fila de jobs no PostgreSQL com dois workers | Aceito; tabela `jobs` substituída pelo River (0009) |
 | [0009](0009-go-backend.md) | Go no back-end e nos workers | Aceito |
 | [0010](0010-contract-first-openapi.md) | Contrato OpenAPI escrito antes do código | Aceito |
@@ -23,8 +23,9 @@ Um ADR por decisão difícil de reverter. Um ADR aceito não é editado para mud
 | [0017](0017-testing-strategy.md) | Testes de unidade e de integração contra serviços reais | Aceito |
 | [0018](0018-server-sent-events.md) | Server-Sent Events para os estados em segundo plano | Aceito |
 | [0019](0019-github-actions-ci.md) | CI no GitHub Actions, com merge só por pull request | Aceito |
-| [0020](0020-containers.md) | Containers: dependências no Docker Compose, aplicação direto na máquina no DEV | Aceito |
+| [0020](0020-containers.md) | Containers: dependências no Docker Compose, aplicação direto na máquina no DEV | Aceito; MinIO substituído pelo SeaweedFS (0022) |
 | [0021](0021-hexagonal-architecture.md) | Arquitetura hexagonal no back-end | Aceito |
+| [0022](0022-seaweedfs-dev-storage.md) | SeaweedFS no lugar do MinIO no DEV e nos testes, com o aws-sdk-go-v2 | Aceito |
 
 ## Modelo
 
