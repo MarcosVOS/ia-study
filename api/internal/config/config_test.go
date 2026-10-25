@@ -1,0 +1,74 @@
+package config
+
+import (
+	"strings"
+	"testing"
+)
+
+var apiVars = []string{
+	"API_HTTP_ADDR", "API_HEALTH_ADDR", "DATABASE_URL",
+	"S3_ENDPOINT", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_BUCKET",
+}
+
+var workerVars = []string{
+	"WORKER_HEALTH_ADDR", "DATABASE_URL",
+	"S3_ENDPOINT", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_BUCKET",
+}
+
+func env(vars []string, override map[string]string) func(string) string {
+	m := map[string]string{}
+	for _, v := range vars {
+		m[v] = "value-of-" + v
+	}
+	for k, v := range override {
+		m[k] = v
+	}
+	return func(k string) string { return m[k] }
+}
+
+func without(name string) map[string]string { return map[string]string{name: ""} }
+
+func TestLoadRequiresEachVariable(t *testing.T) {
+	loaders := []struct {
+		name string
+		vars []string
+		load func(func(string) string) error
+	}{
+		{"api", apiVars, func(g func(string) string) error { _, err := LoadAPI(g); return err }},
+		{"worker", workerVars, func(g func(string) string) error { _, err := LoadWorker(g); return err }},
+	}
+	for _, l := range loaders {
+		if err := l.load(env(l.vars, nil)); err != nil {
+			t.Fatalf("%s: all variables set, got error %v", l.name, err)
+		}
+		for _, v := range l.vars {
+			for _, value := range []string{"", "   "} {
+				err := l.load(env(l.vars, map[string]string{v: value}))
+				if err == nil {
+					t.Errorf("%s: %s=%q, want an error", l.name, v, value)
+					continue
+				}
+				if !strings.Contains(err.Error(), v) {
+					t.Errorf("%s: %s=%q, error %q does not name the variable", l.name, v, value, err)
+				}
+			}
+		}
+	}
+	if len(apiVars) != 8 || len(workerVars) != 7 {
+		t.Fatalf("required sets changed: api %d, worker %d", len(apiVars), len(workerVars))
+	}
+}
+
+func TestLoadAPIReadsValues(t *testing.T) {
+	c, err := LoadAPI(env(apiVars, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.HTTPAddr != "value-of-API_HTTP_ADDR" || c.HealthAddr != "value-of-API_HEALTH_ADDR" ||
+		c.DatabaseURL != "value-of-DATABASE_URL" || c.Storage.Bucket != "value-of-S3_BUCKET" ||
+		c.Storage.Endpoint != "value-of-S3_ENDPOINT" || c.Storage.Region != "value-of-S3_REGION" ||
+		c.Storage.AccessKeyID != "value-of-S3_ACCESS_KEY_ID" ||
+		c.Storage.SecretAccessKey != "value-of-S3_SECRET_ACCESS_KEY" {
+		t.Fatalf("unexpected config %+v", c)
+	}
+}
