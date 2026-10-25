@@ -127,3 +127,7 @@ Cost: 13 Go tests, 6 shell proofs.
 ## Handoff
 
 - S1-S4 together ≈ 13k tokens (about 12 new or changed Go files, the Compose file, the readme and the shell proofs, ~50 KB), under the 150k budget - one builder
+
+- **Boundary:** C1-C18 closed; every proof green at the commit that adds this line
+- **Settled mid-build:** none - no clarification was needed; otelhttp v0.72 already names spans and sets `http.route` from the ServeMux pattern, so no custom formatter or labeler was written
+- **Abandoned:** none
