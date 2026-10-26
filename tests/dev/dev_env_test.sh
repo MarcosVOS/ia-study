@@ -270,6 +270,7 @@ test_web_proxy_forwards_api() {
 		fail "through Vite: '$proxied', directly: '$direct'"
 	id="$(echo "${proxied% *}" | jq -r .request_id)"
 	header="$(grep -i '^x-request-id:' /tmp/ia-study-proxy-headers | tr -d '\r' | awk '{print $2}')"
+	rm -f /tmp/ia-study-proxy-headers
 	[[ "$id" =~ ^[0-9a-f]{32}$ ]] && [ "$id" = "$header" ] || fail "proxied request_id '$id' vs X-Request-Id '$header'"
 }
 
@@ -471,14 +472,18 @@ test_web_client_error_reaches_log() {
 	start_go api
 	wait_code "$(health_url api)/readyz" 200 20
 	start_vite
-	local msg="client-error-probe-$$"
-	node tests/dev/throw_in_browser.mjs "http://localhost:5173/" "$msg" || fail "headless Chrome run"
-	local i
+	local msg="client-error-probe-$$" line i
+	# The page URL carries a token in the query string and a fragment, as a recovery
+	# link does (US-04); neither may reach the log.
+	node tests/dev/throw_in_browser.mjs "http://localhost:5173/?token=secret-token-$$#frag-$$" "$msg" || fail "headless Chrome run"
 	for ((i = 0; i < 20; i++)); do
-		grep '"msg":"client error"' /tmp/ia-study-api.log | grep -q "$msg" && return 0
+		line="$(grep '"msg":"client error"' /tmp/ia-study-api.log | grep "$msg" || true)"
+		[ -n "$line" ] && break
 		sleep 0.5
 	done
-	fail "no client error record with '$msg' in the api log"
+	[ -n "$line" ] || fail "no client error record with '$msg' in the api log"
+	[ "$(echo "$line" | jq -r .url)" = "http://localhost:5173/" ] || fail "logged url: $(echo "$line" | jq -r .url)"
+	! echo "$line" | grep -qE "secret-token-$$|frag-$$" || fail "the query string or fragment reached the log: $line"
 }
 
 test_docs_contract_errors_updated() {

@@ -6,7 +6,14 @@ type Target = Parameters<typeof installCapture>[0];
 
 class FakeWindow {
 	listeners: Record<string, ((e: never) => void)[]> = {};
-	location = { origin: 'http://localhost:5173', pathname: '/redefinir-senha' };
+	// A recovery link (US-04) carries its token in the query string.
+	location = {
+		origin: 'http://localhost:5173',
+		pathname: '/redefinir-senha',
+		search: '?token=secret-token',
+		hash: '#step-2',
+		href: 'http://localhost:5173/redefinir-senha?token=secret-token#step-2'
+	};
 	addEventListener(type: string, fn: (e: never) => void) {
 		(this.listeners[type] ??= []).push(fn);
 	}
@@ -35,7 +42,11 @@ describe('capture', () => {
 		});
 		expect(sent[1].message).toBe('rejected');
 		expect(sent[1].url).toBe('http://localhost:5173/redefinir-senha');
-		for (const s of sent) expect(s.url).not.toMatch(/[?#]/);
+		for (const s of sent) {
+			expect(s.url).not.toMatch(/[?#]/);
+			expect(JSON.stringify(s)).not.toContain('secret-token');
+			expect(JSON.stringify(s)).not.toContain('step-2');
+		}
 	});
 
 	it('never reports its own failure and stops at 10', async () => {

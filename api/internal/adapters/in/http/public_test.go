@@ -9,7 +9,6 @@ import (
 	nethttp "net/http"
 	"net/http/httptest"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -58,7 +57,10 @@ func (h harness) do(t *testing.T, method, path, body, ip string) response {
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if ip != "" {
+	switch {
+	case strings.Contains(ip, ":"):
+		req.RemoteAddr = ip
+	case ip != "":
 		req.RemoteAddr = ip + ":40000"
 	}
 	rec := httptest.NewRecorder()
@@ -285,6 +287,9 @@ func TestClientErrorValidation(t *testing.T) {
 		{"url too long", map[string]any{"message": "m", "url": long(2001)}, FieldError{Field: "url", Code: TooLong}},
 		{"stack too long", map[string]any{"message": "m", "url": "u", "stack": long(10001)}, FieldError{Field: "stack", Code: TooLong}},
 		{"request_id format", map[string]any{"message": "m", "url": "u", "request_id": "ABC"}, FieldError{Field: "request_id", Code: InvalidFormat}},
+		{"request_id uppercase", map[string]any{"message": "m", "url": "u", "request_id": "0123456789ABCDEF0123456789ABCDEF"}, FieldError{Field: "request_id", Code: InvalidFormat}},
+		{"request_id 31 chars", map[string]any{"message": "m", "url": "u", "request_id": "0123456789abcdef0123456789abcde"}, FieldError{Field: "request_id", Code: InvalidFormat}},
+		{"request_id 33 chars", map[string]any{"message": "m", "url": "u", "request_id": "0123456789abcdef0123456789abcdef0"}, FieldError{Field: "request_id", Code: InvalidFormat}},
 	}
 	for i, c := range invalid {
 		r := h.do(t, "POST", "/api/client_errors", body(c.fields), fmt.Sprintf("10.1.0.%d", i))
@@ -301,17 +306,54 @@ func TestClientErrorValidation(t *testing.T) {
 
 func TestClientErrorRateLimit(t *testing.T) {
 	h := newHarness(t, false, nil)
+	// Each connection has its own port; the limit is per IP, not per connection.
 	for i := 1; i <= 20; i++ {
-		if r := h.do(t, "POST", "/api/client_errors", validClientError, "10.3.0.1"); r.code != 204 {
+		if r := h.do(t, "POST", "/api/client_errors", validClientError, fmt.Sprintf("10.3.0.1:%d", 40000+i)); r.code != 204 {
 			t.Fatalf("post %d: status %d", i, r.code)
 		}
 	}
-	r := h.do(t, "POST", "/api/client_errors", validClientError, "10.3.0.1")
+	r := h.do(t, "POST", "/api/client_errors", validClientError, "10.3.0.1:50000")
 	checkProblem(t, "21st post", r, 429, TooManyAttempts)
-	if s, err := strconv.Atoi(r.header.Get("Retry-After")); err != nil || s <= 0 {
-		t.Errorf("Retry-After %q", r.header.Get("Retry-After"))
+	// RNF-27: one token every 3 s, so the 21st post right after the burst waits 3 s,
+	// rounded up to whole seconds.
+	if r.header.Get("Retry-After") != "3" {
+		t.Errorf("Retry-After %q, want 3", r.header.Get("Retry-After"))
 	}
 	if r := h.do(t, "POST", "/api/client_errors", validClientError, "10.3.0.2"); r.code != 204 {
 		t.Errorf("another IP: status %d", r.code)
+	}
+}
+
+func TestClientErrorRateLimitCountsMalformedBodies(t *testing.T) {
+	h := newHarness(t, false, nil)
+	for i := 1; i <= 20; i++ {
+		if r := h.do(t, "POST", "/api/client_errors", "{", "10.4.0.1"); r.code != 400 {
+			t.Fatalf("malformed post %d: status %d", i, r.code)
+		}
+	}
+	checkProblem(t, "21st malformed post", h.do(t, "POST", "/api/client_errors", "{", "10.4.0.1"), 429, TooManyAttempts)
+}
+
+func TestClientErrorBodyTooLarge(t *testing.T) {
+	h := newHarness(t, false, nil)
+	big := `{"message":"m","url":"u","stack":"` + strings.Repeat("a", 64<<10) + `"}`
+	checkProblem(t, "64 KiB body", h.do(t, "POST", "/api/client_errors", big, ""), 400, MalformedRequest)
+}
+
+func TestEveryCodeHasStatusAndTitle(t *testing.T) {
+	codes := []ErrorCode{Unauthenticated, InvalidCredentials, NotFound, PasswordResetInvalid, EmailTaken,
+		SubjectNameTaken, DocumentNameTaken, QuizInProgress, QuizPreparationRunning, NoQuestionsToRetry,
+		QuizNotInProgress, AnswerExists, QuestionOutOfOrder, ReportExists, FileTooLarge, NotAPdf,
+		ValidationFailed, TooManyAttempts, InvalidCursor, MalformedRequest, InternalError}
+	for _, c := range codes {
+		if !c.Valid() {
+			t.Errorf("%s is not a contract code", c)
+		}
+		if errorStatus[c] < 400 || errorTitle[c] == "" {
+			t.Errorf("%s: status %d title %q", c, errorStatus[c], errorTitle[c])
+		}
+	}
+	if len(errorStatus) != len(codes) || len(errorTitle) != len(codes) {
+		t.Errorf("tables have %d statuses and %d titles for %d codes", len(errorStatus), len(errorTitle), len(codes))
 	}
 }

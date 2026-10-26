@@ -19,7 +19,7 @@ the `request_id` or the log.
 Proof: `go -C api test ./internal/adapters/in/http -run '^TestClientErrorRouteFromContract$'`
 
 **C2** - The `web` posts client errors through the `openapi-fetch` client typed by the generated `paths`, and `svelte-check` passes with no type error (AC 2)
-Proof: `npm --prefix web exec -- vitest run src/lib/api/client.test.ts -t 'posts client errors through the generated client'`
+Proof: `npm --prefix web test -- src/lib/api/client.test.ts -t 'posts client errors through the generated client'`
 Proof: `npm --prefix web run check`
 
 **C3** - With `openapi.yaml` changed and nothing regenerated, the drift check exits non-zero and names both `api.gen.go` and `schema.d.ts`; with everything regenerated it exits `0` (AC 3)
@@ -65,13 +65,13 @@ Proof: `go -C api test ./internal/adapters/in/http -run '^TestClientErrorLogged$
 Proof: `go -C api test ./internal/adapters/in/http -run '^TestClientErrorValidation$'`
 
 **C15** - From one IP, 20 posts answer `204` and the 21st answers `429` `too_many_attempts` with a `Retry-After` header that is a positive whole number of seconds; a post from another IP right after answers `204` (AC 14)
-Proof: `go -C api test ./internal/adapters/in/http -run '^TestClientErrorRateLimit$'`
+Proof: `go -C api test ./internal/adapters/in/http -run '^TestClientErrorRateLimit$|^TestClientErrorRateLimitCountsMalformedBodies$'`
 
 **C16** - The capture posts an `error` event and an `unhandledrejection` event with `message`, `stack`, the page URL stripped of query string and fragment, and the last `X-Request-Id` the client received (AC 15)
-Proof: `npm --prefix web exec -- vitest run src/lib/api/capture.test.ts -t 'reports unhandled errors and rejections'`
+Proof: `npm --prefix web test -- src/lib/api/capture.test.ts -t 'reports unhandled errors and rejections'`
 
 **C17** - A failed report triggers no further report, and the 11th error of a page load is not sent (AC 16)
-Proof: `npm --prefix web exec -- vitest run src/lib/api/capture.test.ts -t 'never reports its own failure and stops at 10'`
+Proof: `npm --prefix web test -- src/lib/api/capture.test.ts -t 'never reports its own failure and stops at 10'`
 
 **C18** - With the `api` and the Vite dev server running, an error thrown in the page loaded by headless Chrome appears in the `api` stdout as a `client error` record with that message (AC 17)
 Proof: `tests/dev/dev_env_test.sh web_client_error_reaches_log`
@@ -82,14 +82,14 @@ Proof: `tests/dev/dev_env_test.sh docs_contract_errors_updated`
 ### S4 - One error handler in the web · ~3 files · ~8 KB · ~2k
 
 **C20** - Given a `422` Problem with two `errors`, the handler returns the `validation_failed` message and the messages of both field codes under their fields; given a `409` `subject_name_taken`, its message and no fields (AC 18)
-Proof: `npm --prefix web exec -- vitest run src/lib/api/errors.test.ts -t 'maps the code and the field errors'`
+Proof: `npm --prefix web test -- src/lib/api/errors.test.ts -t 'maps the code and the field errors'`
 
 **C21** - The handler's message tables have exactly the 21 `ErrorCode` and 5 `FieldErrorCode` values of `openapi.yaml`, each mapped to a non-empty message (AC 19)
-Proof: `npm --prefix web exec -- vitest run src/lib/api/errors.test.ts -t 'covers every code of the contract'`
+Proof: `npm --prefix web test -- src/lib/api/errors.test.ts -t 'covers every code of the contract'`
 Proof: `npm --prefix web run check`
 
 **C22** - Given a non-Problem response (HTML `502`) or a network failure, the handler returns the `internal_error` message and no fields (AC 20)
-Proof: `npm --prefix web exec -- vitest run src/lib/api/errors.test.ts -t 'falls back to internal_error'`
+Proof: `npm --prefix web test -- src/lib/api/errors.test.ts -t 'falls back to internal_error'`
 
 ### Regression
 
@@ -161,3 +161,12 @@ Cost: 13 Go tests, 6 Vitest tests, 5 shell proofs.
 - **Boundary:** C1-C24 closed; every proof green at the commit that adds this line
 - **Settled mid-build:** the user made Scalar DEV-only (`API_DOCS_ENABLED`, AC 21) during the plan review; `openapi-typescript` 7.13 declares TypeScript 5 as a peer while the project uses 6, resolved with an npm `overrides` entry and verified by generating; the 0001 proof `web_proxy_forwards_api` now compares the proxied and direct responses without `request_id`, because every response has its own (plan Impact updated); the `ErrorCode` count in Landing door 1 was corrected to 20 codes from `docs/api-map.md` plus `malformed_request`
 - **Abandoned:** `oapi-codegen -o` for the drift check - ignored when the configuration sets `output`, so the check writes a temporary copy of the configuration
+
+Round 2, after the first verification (FAIL, 4 of 28 faults survived, and malformed bodies
+escaped the limiter): the limiter moved before the body is read and the body is capped at
+32 KiB (`TestClientErrorRateLimitCountsMalformedBodies`, `TestClientErrorBodyTooLarge`); C15
+now varies the source port per request and asserts `Retry-After` = `3`; C14 adds uppercase,
+31- and 33-character `request_id` cases; C16 and C18 load a URL with a token in the query string
+and a fragment and assert neither is sent nor logged; `TestEveryCodeHasStatusAndTitle` covers the
+status and title tables; the Vitest proofs run through `npm --prefix web test` so
+`web/vitest.config.ts` is loaded. Nothing removed or weakened.
