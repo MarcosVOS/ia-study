@@ -1,0 +1,21 @@
+# A new vulnerability can be published with no change to the code (ADR-0019).
+name: Weekly
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  vuln:
+    name: Vulnerabilidades Go
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - run: go -C api run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
