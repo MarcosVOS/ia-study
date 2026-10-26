@@ -85,6 +85,7 @@ An empty database reaches the latest schema with one command, and the last step 
 3. WHEN every migration is undone one by one from the latest THEN the system SHALL leave no `river_*` table and no `unaccent` extension
 4. IF the database is unreachable THEN `make migrate` SHALL exit non-zero
 5. WHEN `make dev` starts THEN the system SHALL run `make migrate` after the dependencies are healthy and before the `api` and the `worker` start
+17. IF a migration fails while being applied THEN the system SHALL stop at it with an error and keep every earlier migration applied, the goose version at the last good one (added after the first verification)
 
 **Independent test:** `docker compose down -v && make up && make migrate && make migrate-down && make migrate`.
 
@@ -165,7 +166,7 @@ One call gives a test PostgreSQL 18 with the whole schema.
 | --- | --- | --- |
 | command `make migrate` | output format and verbosity | goose's own log, one line per version applied - AC 1 |
 | command `make migrate` | exit codes | AC 1, AC 4 |
-| command `make migrate` | what it prints when it fails halfway | goose stops at the failing version, prints the SQL error and leaves the earlier versions applied, each in its own transaction - AC 4 |
+| command `make migrate` | what it prints when it fails halfway | goose stops at the failing version, prints the SQL error and leaves the earlier versions applied, each in its own transaction - AC 17 |
 | command `make migrate-down` | output and exit codes | AC 2 |
 | command `make migrate`, `make migrate-down` | flags and defaults | n/a - no flags; the database comes from `DATABASE_URL` in `.env` |
 | document `readme.md` | structure | Impact - one step in "Como rodar localmente" and two lines in "Atalhos com make" |

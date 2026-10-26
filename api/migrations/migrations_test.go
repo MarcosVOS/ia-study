@@ -2,10 +2,13 @@ package migrations_test
 
 import (
 	"context"
+	"database/sql"
 	"io/fs"
 	"testing"
+	"testing/fstest"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/pressly/goose/v3"
 
 	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
 	"github.com/MarcosVOS/ia-study/api/migrations"
@@ -120,5 +123,39 @@ func TestDownToZero(t *testing.T) {
 	unaccent, _, riverTables := objects(t, url)
 	if unaccent || riverTables != 0 {
 		t.Fatalf("after every down: unaccent=%v river tables=%d; want false, 0", unaccent, riverTables)
+	}
+}
+
+func TestFailingMigrationStopsAtLastGood(t *testing.T) {
+	url := testsupport.EmptyPostgres(t)
+	broken := fstest.MapFS{"00003_broken.sql": {Data: []byte("-- +goose Up\nSELECT * FROM no_such_table;\n\n-- +goose Down\nSELECT 1;\n")}}
+	files, err := fs.Glob(migrations.FS, "*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		data, err := fs.ReadFile(migrations.FS, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		broken[f] = &fstest.MapFile{Data: data}
+	}
+	db, err := sql.Open("pgx", url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	p, err := goose.NewProvider(goose.DialectPostgres, db, broken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Up(context.Background()); err == nil {
+		t.Fatal("up with a failing third migration returned nil, want an error")
+	}
+	if got, want := version(t, url), fileCount(t); got != want {
+		t.Fatalf("version after the failure = %d, want %d (the last good migration)", got, want)
+	}
+	if unaccent, riverJob, _ := objects(t, url); !unaccent || !riverJob {
+		t.Fatalf("after the failure: unaccent=%v river_job=%v, want the earlier migrations kept", unaccent, riverJob)
 	}
 }

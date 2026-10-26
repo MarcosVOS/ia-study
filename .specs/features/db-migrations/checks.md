@@ -3,7 +3,7 @@
 Profile: standard
 Plan: `.specs/features/db-migrations/plan.md`
 
-20 checks in 5 slices · 7 one-way doors · 0 open, of which 0 block
+21 checks in 5 slices · 8 one-way doors · 0 open, of which 0 block
 
 Proof conventions: Go proofs from the repository root, integration tests through Testcontainers
 with the `postgres` image of `compose.yaml`; shell proofs in `tests/dev/dev_env_test.sh <test>`,
@@ -34,6 +34,9 @@ Proof: `tests/dev/dev_env_test.sh make_dev_migrates_before_processes`
 
 **C6** - `go -C api tool` runs `goose` v3.29.0, `river` v0.49.0 and `sqlc` v1.31.1, and `sqlc.yaml` declares `engine: postgresql` with `api/migrations` as its schema (Landing door 1, Assumptions)
 Proof: `tests/dev/dev_env_test.sh migrate_tools_pinned`
+
+**C21** - With the real migrations plus a third that fails (`SELECT * FROM no_such_table`), goose `Up` returns an error, the goose version stays at the number of real files, and `unaccent` and `river_job` are still present (AC 17)
+Proof: `go -C api test ./migrations -run '^TestFailingMigrationStopsAtLastGood$'`
 
 ### S2 - A write and its job share one transaction · ~4 files · ~15 KB · ~4k
 
@@ -95,7 +98,7 @@ Proof: `tests/dev/dev_env_test.sh repo_env_example_matches`
 
 | Set (size) | Member -> proof | Unproven |
 | --- | --- | --- |
-| `make migrate` outcomes (3) | applies from empty C1 · no-op when up to date C1 · unreachable fails C4 | - |
+| `make migrate` outcomes (4) | applies from empty C1 · no-op when up to date C1 · unreachable fails C4 · a migration fails halfway C21 | - |
 | `make migrate-down` outcomes (2) | undoes only the last C2 · re-applied after C2 | - |
 | migration objects (2) | `unaccent` C1, C3 · River tables C1, C3 | - |
 | `Do` outcomes (3) | callback `nil` -> commit C7 · callback error -> rollback C8 · callback panic -> rollback and re-panic C9 | - |
@@ -103,7 +106,7 @@ Proof: `tests/dev/dev_env_test.sh repo_env_example_matches`
 | query paths traced (3) | pool query C13 · query inside `Do` C13 · ping not traced C15 | - |
 | startup config: pool construction (2 assemblies) | `cmd/api` C16 · `cmd/worker` C16 - both through `postgres.NewPool`, proven by C13-C15 | - |
 | tools pinned (3) | `goose` C6 · `river` C6 · `sqlc` C6 | - |
-| Landing doors (7) | 1 C1, C2, C3, C6 · 2 C1, C2, C4, C5 · 3 C7, C8, C9, C10 · 4 C7, C8, C9 · 5 C11, C12 · 6 C13, C14, C15 · 7 C17, C18 | - |
+| Landing doors (8) | 1 C1, C2, C3, C6, C21 · 2 C1, C2, C4, C5 · 3 C7, C8, C9, C10 · 4 C7, C8, C9 · 5 C11, C12 · 6 C13, C14, C15 · 7 C17, C18 · 8 C15 | - |
 
 - Claims naming an exit code, a table, an extension or an error: C1-C4, C7-C12 - each proof runs the command or the transaction against a real PostgreSQL
 - No other check claims more than the single case its proof exercises
@@ -126,8 +129,8 @@ Cost: 11 Go tests, 8 shell proofs.
 
 ## Swept
 
-- validation: n/a - nothing enters from outside; migration files are repository content, and goose rejects a malformed one by failing (C4's exit path)
-- failure modes: C4, C8, C9, C11 (violation surfacing at commit)
+- validation: n/a - nothing enters from outside; migration files are repository content, and one that fails stops the run at the last good version (C21)
+- failure modes: C4, C8, C9, C11 (violation surfacing at commit), C21 (a migration failing halfway)
 - idempotency: C1 - a second `make migrate` applies nothing; C2 - re-applying after a down
 - authorization: n/a - the database credentials come from `DATABASE_URL`; no caller identity exists in this item
 - concurrency: n/a - migrations run from one command, never from processes that start together (Landing door 2); concurrent transactions rest on PostgreSQL's isolation, and no use case exists yet to race
@@ -143,3 +146,12 @@ Cost: 11 Go tests, 8 shell proofs.
 - **Boundary:** C1-C20 closed at `1fb4d33`; every proof green at that commit (`readme_clean_clone` and the front-end need Node.js 24, `source ~/.nvm/nvm.sh && nvm use 24`, as in item 0003)
 - **Settled mid-build:** Landing door 6 said "default options", but `otelpgx` v0.13 also traces connection acquire, which would make every `/readyz` ping a span (AC 14) - door 8 added with `WithDisableAcquireTracer`, recorded after the code rather than before it; C15 runs the ping on a pool whose connection is already open, the probe's real situation, because a cold pool records one `connect` span (not a query); `testsupport` also exports `EmptyPostgres` and `Migrations`, which the migration tests need to go down; the query span of C13 is asserted as a direct child of the parent, with pgx's `prepare` step nesting below it; `export_test.go` gives the tests SQL on the transaction, since `app.Tx` has no repository yet
 - **Abandoned:** keeping `postgres_test.go` in the internal package - it imports `testsupport`, which now imports the adapter, an import cycle
+
+Round 2, after the first verification (FAIL: a migration failing halfway, named in the plan's
+Observable, had no proof - C4 covers only an unreachable database): AC 17 and C21 added, with
+`TestFailingMigrationStopsAtLastGood`, and the Swept validation row now points at it. Also from
+the report's observations: `api/go.mod` tidied (the four new libraries were marked indirect);
+`make dev` runs `migrate` as a sequential sub-make after `up`, so `make -j dev` keeps the order
+of AC 5 too; the Landing-doors row counts 8 doors, door 8 proven by C15. Not changed: a leaked
+connection makes the panic test hang in `pool.Close` until the `go test` timeout instead of
+failing fast - it is still caught. Nothing removed or weakened.
