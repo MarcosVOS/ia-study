@@ -260,11 +260,17 @@ test_web_proxy_forwards_api() {
 	start_go api
 	wait_code "$(health_url api)/readyz" 200 20
 	start_vite
-	local direct proxied
+	local direct proxied header id
 	direct="$(curl -s --max-time 10 -w ' %{http_code}' "http://${API_HTTP_ADDR}/api/does-not-exist")"
-	proxied="$(curl -s --max-time 10 -w ' %{http_code}' "http://localhost:5173/api/does-not-exist")"
+	proxied="$(curl -s --max-time 10 -D /tmp/ia-study-proxy-headers -w ' %{http_code}' "http://localhost:5173/api/does-not-exist")"
 	[ "${direct##* }" = 404 ] || fail "api answered ${direct##* }, want 404"
-	[ "$proxied" = "$direct" ] || fail "through Vite: '$proxied', directly: '$direct'"
+	# Every response has its own request_id (item 0003): compare everything else, and
+	# prove the proxied body was written by the api from its X-Request-Id.
+	[ "$(echo "${proxied% *}" | jq -cS 'del(.request_id)') ${proxied##* }" = "$(echo "${direct% *}" | jq -cS 'del(.request_id)') ${direct##* }" ] ||
+		fail "through Vite: '$proxied', directly: '$direct'"
+	id="$(echo "${proxied% *}" | jq -r .request_id)"
+	header="$(grep -i '^x-request-id:' /tmp/ia-study-proxy-headers | tr -d '\r' | awk '{print $2}')"
+	[[ "$id" =~ ^[0-9a-f]{32}$ ]] && [ "$id" = "$header" ] || fail "proxied request_id '$id' vs X-Request-Id '$header'"
 }
 
 test_web_build_static() {
@@ -434,6 +440,50 @@ test_readme_observability_section() {
 	for want in '--profile observability' 'OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318' 'http://localhost:3000'; do
 		grep -qF -- "$want" readme.md || fail "readme.md does not mention '$want'"
 	done
+}
+
+# ---- contract and errors (feature contract-errors) ---------------------------
+
+test_generated_code_up_to_date() {
+	scripts/check-generated.sh || fail "the drift check fails on a clean tree"
+}
+
+test_generated_code_drift_detected() {
+	local out
+	DRIFT_BACKUP="$(mktemp)"
+	cp openapi.yaml "$DRIFT_BACKUP"
+	trap 'cp "$DRIFT_BACKUP" openapi.yaml; rm -f "$DRIFT_BACKUP"; cleanup' EXIT
+	python3 - <<'PY'
+p = 'openapi.yaml'
+s = open(p).read()
+s = s.replace("        stack:\n", "        drift_probe:\n          type: string\n        stack:\n", 1)
+open(p, 'w').write(s)
+PY
+	if out="$(scripts/check-generated.sh 2>&1)"; then fail "the drift check passed with a changed contract"; fi
+	echo "$out" | grep -q 'api/internal/adapters/in/http/api.gen.go' || fail "the Go file is not named: $out"
+	echo "$out" | grep -q 'web/src/lib/api/schema.d.ts' || fail "the TypeScript file is not named: $out"
+}
+
+test_web_client_error_reaches_log() {
+	load_env
+	trap 'stop_vite; cleanup' EXIT
+	stack_up
+	start_go api
+	wait_code "$(health_url api)/readyz" 200 20
+	start_vite
+	local msg="client-error-probe-$$"
+	node tests/dev/throw_in_browser.mjs "http://localhost:5173/" "$msg" || fail "headless Chrome run"
+	local i
+	for ((i = 0; i < 20; i++)); do
+		grep '"msg":"client error"' /tmp/ia-study-api.log | grep -q "$msg" && return 0
+		sleep 0.5
+	done
+	fail "no client error record with '$msg' in the api log"
+}
+
+test_docs_contract_errors_updated() {
+	grep -qE '^\| `malformed_request` \| 400 \|' docs/api-map.md || fail "docs/api-map.md lacks malformed_request 400"
+	grep -E '^\| RNF-27 \|' docs/requirements.md | grep -q '20 por minuto' || fail "docs/requirements.md lacks RNF-27 with 20 per minute"
 }
 
 # ---- runner -----------------------------------------------------------------

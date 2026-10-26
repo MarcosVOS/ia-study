@@ -35,7 +35,7 @@ logger from items 0001-0002; the generators do the typing on both sides.
 
 | Front | What changes |
 | --- | --- |
-| public API | every unknown path changes from plain text `404 page not found` to a Problem Details `404` with `code` `not_found`; the 0001 proofs compare the proxied response with the direct one and keep holding |
+| public API | every unknown path changes from plain text `404 page not found` to a Problem Details `404` with `code` `not_found`; each response now carries its own `request_id`, so the 0001 proof `web_proxy_forwards_api` compares the proxied and direct responses without `request_id` and checks the proxied `request_id` against its `X-Request-Id` (changed during the build) |
 | domain | new term: `client error` - a JavaScript error the browser reports; lives in the public HTTP adapter, never persisted |
 | domain | the error `code` enum of `docs/api-map.md` gains `malformed_request` (400), because ADR-0013 sends malformed JSON as `400` and no code exists for it; `docs/api-map.md` is updated in the same change |
 | `.env.example` | gains `API_DOCS_ENABLED=true`; the 0001 proof comparing `.env.example` with the variables read covers it |

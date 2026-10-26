@@ -157,3 +157,7 @@ Cost: 13 Go tests, 6 Vitest tests, 5 shell proofs.
 ## Handoff
 
 - S1-S4 together ≈ 19k tokens (about 25 new or changed files - contract, generated Go and TypeScript, handler, problem writer, limiter, web client, capture and error handler, tests - ~75 KB, of which the generated files are ~35 KB read once), under the 150k budget - one builder
+
+- **Boundary:** C1-C24 closed; every proof green at the commit that adds this line
+- **Settled mid-build:** the user made Scalar DEV-only (`API_DOCS_ENABLED`, AC 21) during the plan review; `openapi-typescript` 7.13 declares TypeScript 5 as a peer while the project uses 6, resolved with an npm `overrides` entry and verified by generating; the 0001 proof `web_proxy_forwards_api` now compares the proxied and direct responses without `request_id`, because every response has its own (plan Impact updated); the `ErrorCode` count in Landing door 1 was corrected to 20 codes from `docs/api-map.md` plus `malformed_request`
+- **Abandoned:** `oapi-codegen -o` for the drift check - ignored when the configuration sets `output`, so the check writes a temporary copy of the configuration
