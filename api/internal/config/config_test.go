@@ -26,8 +26,6 @@ func env(vars []string, override map[string]string) func(string) string {
 	return func(k string) string { return m[k] }
 }
 
-func without(name string) map[string]string { return map[string]string{name: ""} }
-
 func TestLoadRequiresEachVariable(t *testing.T) {
 	loaders := []struct {
 		name string

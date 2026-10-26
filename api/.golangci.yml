@@ -1,0 +1,40 @@
+# golangci-lint v2 (ADR-0019). depguard enforces the layers of ADR-0021:
+# adapters -> app -> domain, never the other way.
+version: "2"
+linters:
+  default: none
+  enable:
+    - depguard
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+  exclusions:
+    presets:
+      - std-error-handling
+  settings:
+    errcheck:
+      exclude-functions:
+        # Called when the process or test ends; there is nothing left to do with the error.
+        - (*github.com/MarcosVOS/ia-study/api/internal/telemetry.Telemetry).Shutdown
+    depguard:
+      rules:
+        domain:
+          list-mode: strict
+          files:
+            - "**/internal/domain/**"
+          allow:
+            - $gostd
+            - github.com/MarcosVOS/ia-study/api/internal/domain
+        app:
+          list-mode: strict
+          files:
+            - "**/internal/app/**"
+          allow:
+            - $gostd
+            - github.com/MarcosVOS/ia-study/api/internal/app
+            - github.com/MarcosVOS/ia-study/api/internal/domain
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

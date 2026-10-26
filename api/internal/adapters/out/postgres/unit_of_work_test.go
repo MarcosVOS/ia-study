@@ -247,13 +247,13 @@ func TestQuerySpanHasNoParameters(t *testing.T) {
 			t.Errorf("span name %q contains the parameter", s.Name)
 		}
 		for _, a := range s.Attributes {
-			if strings.Contains(a.Value.Emit(), secret) {
+			if strings.Contains(a.Value.String(), secret) {
 				t.Errorf("span %q attribute %s contains the parameter", s.Name, a.Key)
 			}
 		}
 		for _, e := range s.Events {
 			for _, a := range e.Attributes {
-				if strings.Contains(a.Value.Emit(), secret) {
+				if strings.Contains(a.Value.String(), secret) {
 					t.Errorf("span %q event %q contains the parameter", s.Name, e.Name)
 				}
 			}
