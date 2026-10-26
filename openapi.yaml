@@ -11,6 +11,7 @@ paths:
   /client_errors:
     post:
       operationId: reportClientError
+      security: []
       summary: Record an unhandled JavaScript error from the front-end
       description: |
         Public and limited per IP (RNF-27). The error goes to the API log only

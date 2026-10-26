@@ -1,0 +1,5 @@
+# Contract linter (ADR-0019): npx @redocly/cli@2.71.0 lint openapi.yaml
+extends:
+  - recommended
+rules:
+  info-license: off # the product is not licensed
