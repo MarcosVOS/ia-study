@@ -116,4 +116,4 @@ tests/dev/dev_env_test.sh <teste>           # ambiente DEV; sem argumento, lista
 tests/ci/ci_test.sh <teste>                 # CI, imagem e release, localmente; sem argumento, lista os testes
 ```
 
-Todo pull request para o `main` roda o CI (`.github/workflows/ci.yml`, ADR-0019): contrato, código gerado, Go, vulnerabilidades, testes Go, migrations, front-end, imagem e o título do PR. O merge só acontece com os checks obrigatórios verdes.
+Todo pull request para o `main` roda o CI (`.github/workflows/ci.yml`, ADR-0019): contrato, código gerado, Go, vulnerabilidades, testes Go, migrations, front-end, imagem e o título do PR. O GitHub só aceita merge commit e apaga o branch depois do merge. Ele não bloqueia o merge com check falhando: num repositório privado no plano Free não existe proteção de branch. Por isso, só faça merge com todos os checks verdes.
