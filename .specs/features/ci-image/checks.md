@@ -58,13 +58,14 @@ Proof: `tests/ci/ci_test.sh web_lint`
 **C13** - A workflow on `schedule` with a weekly cron runs only `Vulnerabilidades Go`, on the default branch (AC 10)
 Proof: `tests/ci/ci_test.sh weekly_vulncheck`
 
-**C14** - `main`'s protection on GitHub requires the checks `Código gerado`, `Go`, `Vulnerabilidades Go`, `Testes Go`, `Migrations`, `Front-end`, `Imagem` and `Título do PR`, is not `strict`, enforces admins, allows no force push and no deletion; the repository allows merge commits only and deletes branches on merge (AC 11, Landing door 3)
-Proof: `tests/ci/live_test.sh main_protected`
+**C14** - The repository allows merge commits only (squash and rebase off) and deletes branches on merge (AC 11, Landing door 3). Branch protection of `main` - the required checks, admins, no force push, no deletion - is an accepted gap: GitHub answers `403` for a private repository on the Free plan; `main_protected` stays in `live_test.sh` for when the repository is Pro or public
+Proof: `tests/ci/live_test.sh repo_merge_settings`
 
 ### S2 - The image runs the application · ~6 files · ~15 KB · ~4k
 
-**C15** - `docker build api` succeeds; in the image, `/usr/local/bin/api`, `/usr/local/bin/worker` and `/usr/local/bin/migrate` exist and are executable, `id -u` is `10001`, and `curl` exists (AC 12, Landing door 4)
+**C15** - `docker build api` succeeds; in the image, `/usr/local/bin/api`, `/usr/local/bin/worker` and `/usr/local/bin/migrate` exist and are executable, `id -u` is `10001`, `curl` exists, and `api` was built with the toolchain `api/go.mod` requires (`go1.27.3`); the lint config keeps door 13's exclusions and uncapped output (AC 12, Landing doors 4, 12, 13)
 Proof: `tests/ci/ci_test.sh image_contents`
+Proof: `tests/ci/ci_test.sh golangci_config`
 
 **C16** - On a fresh DEV volume, `docker compose --profile app up -d --wait` exits `0`; `migrate` exited `0` and the goose version equals the number of migration files; `api` and `worker` are `healthy` and `curl` of `127.0.0.1:8081/readyz` and `127.0.0.1:8082/readyz` answers `200` (AC 13, Landing door 10)
 Proof: `tests/ci/ci_test.sh app_profile_up`
@@ -83,7 +84,7 @@ Proof: `tests/ci/ci_test.sh default_profile_unchanged`
 
 ### S3 - A tag publishes its Release · ~4 files · ~8 KB · ~2k
 
-**C21** - `release.yml` triggers on push of tags `v*`, calls `ci.yml` with `all: true`, and on the called side `ci.yml` skips the path filter and turns each of its seven outputs true when `all` is true, and its release job `needs` the CI and runs `gh release create` with `--verify-tag` (AC 17, AC 19)
+**C21** - `release.yml` triggers on push of tags `v*`, calls `ci.yml` with `all: true` (every job runs except `Título do PR`, which has no title to read on a tag), and on the called side `ci.yml` skips the path filter and turns each of its seven outputs true when `all` is true, and its release job `needs` the CI and runs `gh release create` with `--verify-tag` (AC 17, AC 19)
 Proof: `tests/ci/ci_test.sh release_workflow_shape`
 
 **C22** - In a scratch clone with annotated tags `v9.0.0` and `v9.1.0` (body `Frase de teste.`) and between them one commit per type - `feat(api)`, `fix`, `build`, `test`, `docs`, `style`, `refactor`, `ci`, `chore`, `perf`, `revert` - and a merge commit, the notes script prints `Frase de teste.` first, then each commit under its heading (`Funcionalidades`, `Correções`, `Build`, `Testes`, `Documentação`, `Estilo`, `Refatoração`, `CI`, `Tarefas`, `Desempenho`, `Reversões`), the scope in bold, and no merge commit (AC 18)
@@ -122,14 +123,15 @@ Proof: `tests/dev/dev_env_test.sh repo_env_example_matches`
 | `Go` job failure causes (4) | gofmt C10 · vet C10 · golangci-lint C5, C10 · build C10 | - |
 | layer rules (2) | `domain` -> `adapters` C5, C6 · `app` -> `adapters` C5 | - |
 | title cases (19) | C7, table-driven over all 19: 12 valid (every type, a scope, `!`), 6 invalid, 1 injection | - |
-| required checks (8) | C14, table-driven over all 8 | - |
+| merge settings (4) | C14, table-driven over all 4: merge commit on, squash off, rebase off, delete on merge | - |
 | `migrate` outcomes (5) | up C18 · down C18 · unreachable C18 · usage C18 · failing blocks the app C17 | - |
 | profile `app` services (3) | `migrate` C16, C17 · `api` C16 · `worker` C16 | - |
 | release triggers and outcomes (3) | tag runs every job C21 (both the caller's `all: true` and the called side's seven outputs) · green creates C21, C23 · red does not C21 | - |
 | notes headings (11) | C22, table-driven over all 11: one commit per type | - |
 | startup config: image executables (3) | `api` C15, C16 · `worker` C15, C16 · `migrate` C15, C16 | - |
-| Landing doors (14) | 1 C1, C2 · 2 C5 · 3 C14 · 4 C15 · 5 C16, C17, C18 · 6 C21, C22, C23 · 7 C7 · 8 C12 · 9 C9 · 10 C16 · 11 C2 · 12 C10 (`go_job_passes` runs `govulncheck`) · 13 C5, C10 · 14 C22 | - |
+| Landing doors (14) | 1 C1, C2 · 2 C5 · 3 C14 · 4 C15 · 5 C16, C17, C18 · 6 C21, C22, C23 · 7 C7 · 8 C12 · 9 C9 · 10 C16 · 11 C2 · 12 C10 (`go_job_passes` runs `govulncheck`), C15 (the image's Go version) · 13 C5, C10, C15 (`golangci_config`) · 14 C22 | - |
 
+- Accepted gap, not an obligation: branch protection of `main` (8 required checks, admins, no force push, no deletion) - not buildable on the GitHub Free plan for a private repository (user decision, round 3)
 - Claims about GitHub's behaviour (C3, C4, C6, C8, C14, C23) are proven on GitHub; the matching
   local proofs prove the files and commands GitHub runs
 - No other check claims more than the single case its proof exercises
@@ -187,3 +189,15 @@ regex; C14 asserts `strict: false`; C26 proves `security: []` directly
 (`contract_public_security`); `cliff.toml` gains `perf` (`Desempenho`) and `revert`
 (`Reversões`), which the title rule accepts and the notes would have dropped (plan door 14), and
 C22 covers them. Nothing removed or weakened.
+
+Round 3, after the second verification (FAIL on one unproven member; the user merged PR #6 during
+that round, at `13a9e58`): branch protection cannot be built - GitHub answers `403` for branch
+protection on a private repository on the Free plan. The user chose to go without it: the
+repository is set to merge commits only and deletes branches on merge, C14 now proves those four
+settings (`repo_merge_settings`), and the protection itself (AC 11) is an accepted gap until the
+repository is Pro or public. `CLAUDE.md` and the readme no longer claim `main` refuses a merge
+with failing checks. Also: C15 proves the image's binaries are built with the `go.mod` toolchain
+(a fault building on `golang:1.27.2-trixie` was killed) and `golangci_config` asserts door 13;
+the live proofs bound `git push` and the log download to 120 s (`bounded`); C21 and AC 17 say
+`Título do PR` is skipped on a tag. These land on `feature/ci-followup`, a branch from the merged
+`main`. Nothing removed or weakened, apart from C14's protection half, accepted by the user.

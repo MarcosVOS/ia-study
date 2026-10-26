@@ -116,6 +116,14 @@ test_depguard_layers() {
 	done
 }
 
+test_golangci_config() {
+	local f=api/.golangci.yml
+	[ "$(wf "$f" "w['linters']['exclusions']['presets']")" = '["std-error-handling"]' ] || fail "exclusion presets are not std-error-handling only"
+	[ "$(wf "$f" "w['linters']['settings']['errcheck']['exclude-functions']")" = '["(*github.com/MarcosVOS/ia-study/api/internal/telemetry.Telemetry).Shutdown"]' ] ||
+		fail "errcheck excludes more or less than Telemetry.Shutdown"
+	[ "$(wf "$f" "[w['issues']['max-issues-per-linter'], w['issues']['max-same-issues']]")" = '[0, 0]' ] || fail "lint output is capped"
+}
+
 test_pr_title_rule() {
 	local t
 	for t in 'feat: x' 'fix(api): x' 'feat!: x' 'ci: x' 'revert: x' 'refactor: x' 'docs: x' 'test: x' 'style: x' 'perf: x' 'build: x' 'chore: x'; do
@@ -224,6 +232,16 @@ test_image_contents() {
 	echo "$out" | grep -q missing && fail "$out"
 	[ "$(echo "$out" | sed -n 1p)" = 10001 ] || fail "user is $(echo "$out" | sed -n 1p), want 10001"
 	echo "$out" | grep -q '/curl$' || fail "curl is missing"
+	# The binaries are built with the toolchain go.mod requires (door 12), not an older Go.
+	local want got cid
+	want="$(awk '$1 == "toolchain" {print $2}' api/go.mod)"
+	[ -n "$want" ] || fail "api/go.mod has no toolchain line"
+	TMP="$(mktemp -d)"
+	trap 'rm -rf "$TMP"' EXIT
+	cid="$(docker create "$IMAGE")"
+	docker cp -q "$cid:/usr/local/bin/api" "$TMP/api" >/dev/null && docker rm -f "$cid" >/dev/null
+	got="$(go version "$TMP/api" | awk '{print $2}')"
+	[ "$got" = "$want" ] || fail "the image's api was built with $got, want $want from api/go.mod"
 }
 
 test_app_profile_up() {

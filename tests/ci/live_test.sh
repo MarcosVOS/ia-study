@@ -49,6 +49,21 @@ wait_check() {
 	fail "check '$2' of PR $1 did not finish in 30 minutes"
 }
 
+# bounded <seconds> <command...>: runs the command and kills it after the limit, so a
+# stalled connection fails the proof instead of hanging it.
+bounded() {
+	local limit="$1"; shift
+	"$@" &
+	local pid=$! i
+	for ((i = 0; i < limit; i++)); do
+		kill -0 "$pid" 2>/dev/null || { wait "$pid"; return; }
+		sleep 1
+	done
+	kill "$pid" 2>/dev/null || true
+	echo "timed out after ${limit}s: $*" >&2
+	return 124
+}
+
 bucket() { echo "$1" | jq -r --arg n "$2" '[.[] | select(.name == $n)][0].bucket // "missing"'; }
 
 PR=""
@@ -70,7 +85,7 @@ throwaway_pr() {
 	git fetch -q origin
 	git worktree add -q -b "$BRANCH" "$WT" "${LIVE_BASE:-origin/main}"
 	(cd "$WT" && "$3" && git add -A && git commit -q -m "test: throwaway $1")
-	git push -q -u origin "$BRANCH"
+	bounded 120 git push -q -u origin "$BRANCH" || fail "git push of $BRANCH"
 	PR="$(gh pr create --draft --base main --head "$BRANCH" --title "$2" --body "Throwaway pull request of tests/ci/live_test.sh $1; closed automatically." |
 		sed -E 's|.*/pull/([0-9]+)$|\1|')"
 	[ -n "$PR" ] || fail "could not open the pull request"
@@ -111,8 +126,9 @@ test_domain_import_fails() {
 	link="$(echo "$checks" | jq -r '[.[] | select(.name == "Go")][0].link')"
 	job="$(echo "$link" | sed -E 's|.*/job/([0-9]+).*|\1|')"
 	# The job's own log is readable once the job ends, while the run's other jobs go on.
-	gh api "repos/$(gh repo view --json nameWithOwner -q .nameWithOwner)/actions/jobs/$job/logs" --allow-escape-sequences |
-		grep -q depguard || fail "the failed Go job log does not name depguard"
+	bounded 120 gh api "repos/$(gh repo view --json nameWithOwner -q .nameWithOwner)/actions/jobs/$job/logs" \
+		--allow-escape-sequences >"$WT.log" || fail "could not download the Go job log"
+	grep -q depguard "$WT.log" || fail "the failed Go job log does not name depguard"
 }
 
 test_bad_title_fails() {
@@ -120,6 +136,15 @@ test_bad_title_fails() {
 	local checks
 	checks="$(wait_check "$PR" 'Título do PR')"
 	[ "$(bucket "$checks" 'Título do PR')" = fail ] || fail "'Título do PR' is $(bucket "$checks" 'Título do PR'), want fail"
+}
+
+# C14 on the GitHub Free plan: a private repository has no branch protection, so only the
+# merge settings are enforced (user decision; test_main_protected waits for Pro or public).
+test_repo_merge_settings() {
+	local repo
+	repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+	[ "$(gh api "repos/$repo" | jq -c '[.allow_merge_commit, .allow_squash_merge, .allow_rebase_merge, .delete_branch_on_merge]')" = '[true,false,false,true]' ] ||
+		fail "merge settings are $(gh api "repos/$repo" | jq -c '[.allow_merge_commit, .allow_squash_merge, .allow_rebase_merge, .delete_branch_on_merge]'), want merge commit only and delete on merge"
 }
 
 test_main_protected() {
