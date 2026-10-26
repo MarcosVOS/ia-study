@@ -181,3 +181,10 @@ byte over the cap (`400`) - added as a proof of C14. The exact `Retry-After` mov
 `TestRetryAfterIsRoundedUp`, with a fixed clock (3, 3, 2 and 1 s at 0, 0.5, 1.5 and 2.9 s after the
 burst), because the HTTP-level value depended on how fast the burst ran; the HTTP test keeps a
 1-3 s bound. Nothing removed or weakened.
+
+Closed without a fourth round: the third verification (FAIL) left two test gaps, no code
+defect, and the user chose to open the PR with them accepted - (1) the body-cap test does not
+send a chunked body nor one whose bytes exceed the cap while its characters do not, so a
+`Content-Length`-only or character-counting cap would pass; (2) the HTTP test bounds
+`Retry-After` to 1-3 s instead of asserting the middleware uses the rounding the unit test
+proves. Both are follow-ups.
