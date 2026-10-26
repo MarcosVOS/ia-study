@@ -24,7 +24,18 @@ docker compose up -d --wait
 
 Os valores do `.env.example` servem para o DEV como estão. O `.env` nunca vai para o Git.
 
-### 2. Subir a API
+### 2. Aplicar as migrations
+
+Na raiz do repositório, leve o banco à versão mais recente do esquema (ADR-0003). Rode de novo sempre que entrar uma migration nova; o que já foi aplicado não roda outra vez.
+
+```sh
+set -a; . ./.env; set +a
+go -C api tool goose -dir migrations postgres "$DATABASE_URL" up
+```
+
+Para desfazer só a última, troque `up` por `down`.
+
+### 3. Subir a API
 
 Num terminal, na raiz do repositório:
 
@@ -33,7 +44,7 @@ set -a; . ./.env; set +a
 go -C api run ./cmd/api
 ```
 
-### 3. Subir o worker
+### 4. Subir o worker
 
 Em outro terminal, na raiz do repositório:
 
@@ -42,7 +53,7 @@ set -a; . ./.env; set +a
 go -C api run ./cmd/worker
 ```
 
-### 4. Subir o front-end
+### 5. Subir o front-end
 
 Em outro terminal:
 
@@ -76,13 +87,15 @@ No `.env`, preencha `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` e reinic
 O `Makefile` da raiz roda os mesmos comandos, carregando o `.env` sozinho. `make` lista os alvos:
 
 ```
-make dev       # sobe tudo: dependências, API, worker e front-end; Ctrl-C para os três
-make up        # cria o .env, se faltar, e sobe as dependências
-make api       # sobe a API
-make worker    # sobe o worker
-make web       # sobe o front-end
-make down      # para as dependências, mantendo os dados
-make generate  # regenera o código Go e os tipos TypeScript a partir do openapi.yaml
+make dev          # sobe tudo: dependências, migrations, API, worker e front-end; Ctrl-C para os três
+make up           # cria o .env, se faltar, e sobe as dependências
+make migrate      # aplica as migrations pendentes
+make migrate-down # desfaz a última migration
+make api          # sobe a API
+make worker       # sobe o worker
+make web          # sobe o front-end
+make down         # para as dependências, mantendo os dados
+make generate     # regenera o código Go e os tipos TypeScript a partir do openapi.yaml
 ```
 
 ### Testes

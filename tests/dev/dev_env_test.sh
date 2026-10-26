@@ -491,6 +491,106 @@ test_docs_contract_errors_updated() {
 	grep -E '^\| RNF-27 \|' docs/requirements.md | grep -q '20 por minuto' || fail "docs/requirements.md lacks RNF-27 with 20 per minute"
 }
 
+# ---- database and migrations (feature db-migrations) -------------------------
+
+MIGRATE_DB=iastudy_migrate_test
+
+psql_dev() { docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "${2:-$POSTGRES_DB}" -tAc "$1"; }
+
+# migrate_db_fresh creates an empty database of its own in the DEV PostgreSQL, so the
+# developer's database is never touched, and drops it on exit.
+migrate_db_fresh() {
+	load_env
+	stack_up
+	psql_dev "DROP DATABASE IF EXISTS $MIGRATE_DB" >/dev/null 2>&1
+	psql_dev "CREATE DATABASE $MIGRATE_DB" >/dev/null || fail "create $MIGRATE_DB"
+	trap 'cleanup; psql_dev "DROP DATABASE IF EXISTS $MIGRATE_DB" >/dev/null 2>&1 || true' EXIT
+	MIGRATE_URL="${DATABASE_URL/\/${POSTGRES_DB}\?//${MIGRATE_DB}?}"
+	[ "$MIGRATE_URL" != "$DATABASE_URL" ] || fail "could not derive the test database URL from DATABASE_URL"
+}
+
+migrate_files() { ls api/migrations/*.sql | wc -l | tr -d ' '; }
+migrate_version() { psql_dev "SELECT coalesce(max(version_id), 0) FROM goose_db_version WHERE is_applied" "$MIGRATE_DB"; }
+migrate_has() { psql_dev "$1" "$MIGRATE_DB"; }
+
+test_migrate_up_empty_db() {
+	migrate_db_fresh
+	make --no-print-directory migrate DATABASE_URL="$MIGRATE_URL" >/tmp/ia-study-migrate.log 2>&1 ||
+		{ tail -5 /tmp/ia-study-migrate.log >&2; fail "make migrate exited non-zero"; }
+	[ "$(migrate_has "SELECT count(*) FROM pg_extension WHERE extname = 'unaccent'")" = 1 ] || fail "unaccent not installed"
+	[ "$(migrate_has "SELECT to_regclass('public.river_job') IS NOT NULL")" = t ] || fail "river_job missing"
+	[ "$(migrate_version)" = "$(migrate_files)" ] || fail "version $(migrate_version), want $(migrate_files)"
+	make --no-print-directory migrate DATABASE_URL="$MIGRATE_URL" >/tmp/ia-study-migrate.log 2>&1 || fail "second make migrate exited non-zero"
+	[ "$(migrate_version)" = "$(migrate_files)" ] || fail "version after second migrate $(migrate_version), want $(migrate_files)"
+}
+
+test_migrate_down_then_up() {
+	migrate_db_fresh
+	local latest
+	latest="$(migrate_files)"
+	make --no-print-directory migrate DATABASE_URL="$MIGRATE_URL" >/dev/null 2>&1 || fail "make migrate exited non-zero"
+	make --no-print-directory migrate-down DATABASE_URL="$MIGRATE_URL" >/tmp/ia-study-migrate.log 2>&1 ||
+		{ tail -5 /tmp/ia-study-migrate.log >&2; fail "make migrate-down exited non-zero"; }
+	[ "$(migrate_version)" = "$((latest - 1))" ] || fail "version after down $(migrate_version), want $((latest - 1))"
+	[ "$(migrate_has "SELECT count(*) FROM pg_extension WHERE extname = 'unaccent'")" = 1 ] || fail "down removed an earlier migration's extension"
+	make --no-print-directory migrate DATABASE_URL="$MIGRATE_URL" >/dev/null 2>&1 || fail "make migrate after down exited non-zero"
+	[ "$(migrate_version)" = "$latest" ] || fail "version after up again $(migrate_version), want $latest"
+}
+
+test_migrate_unreachable_fails() {
+	load_env
+	if make --no-print-directory migrate \
+		DATABASE_URL="postgres://iastudy:iastudy@127.0.0.1:1/iastudy?sslmode=disable" >/dev/null 2>&1; then
+		fail "make migrate against an unreachable database exited 0"
+	fi
+}
+
+test_make_dev_migrates_before_processes() {
+	local out up goose procs
+	out="$(make -n dev)"
+	up="$(echo "$out" | grep -n 'docker compose up -d --wait' | head -1 | cut -d: -f1)"
+	goose="$(echo "$out" | grep -n 'tool goose .* up$' | head -1 | cut -d: -f1)"
+	procs="$(echo "$out" | grep -n -- '-j3 api worker web' | head -1 | cut -d: -f1)"
+	[ -n "$up" ] && [ -n "$goose" ] && [ -n "$procs" ] || fail "make -n dev lacks a step (up=$up goose=$goose procs=$procs):
+$out"
+	[ "$up" -lt "$goose" ] && [ "$goose" -lt "$procs" ] || fail "order is up=$up goose=$goose procs=$procs, want up < goose < procs"
+}
+
+test_migrate_tools_pinned() {
+	go -C api tool goose --version | grep -q 'v3.29.0' || fail "goose is not v3.29.0"
+	go -C api tool river version | grep -q 'v0.49.0' || fail "river is not v0.49.0"
+	[ "$(go -C api tool sqlc version)" = v1.31.1 ] || fail "sqlc is not v1.31.1"
+	grep -qE '^\s*- engine: postgresql$' api/sqlc.yaml || fail "sqlc.yaml engine is not postgresql"
+	grep -qE '^\s*schema: migrations$' api/sqlc.yaml || fail "sqlc.yaml schema is not the migrations directory"
+}
+
+test_app_imports_only_domain() {
+	local deps bad
+	deps="$(go -C api list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./internal/app/...)"
+	[ -n "$deps" ] || fail "go list returned nothing"
+	bad="$(echo "$deps" | grep -vE '^github.com/MarcosVOS/ia-study/api/internal/(app|domain)(/|$)' || true)"
+	[ -z "$bad" ] || fail "internal/app depends on: $bad"
+}
+
+test_exec_pools_traced() {
+	local f
+	for f in api/cmd/api/main.go api/cmd/worker/main.go; do
+		grep -q 'postgres.NewPool(cfg.DatabaseURL)' "$f" || fail "$f does not build its pool with postgres.NewPool"
+	done
+	local others
+	others="$(grep -rlE 'pgxpool\.New(WithConfig)?\(' api --include='*.go' | grep -v '^api/internal/adapters/out/postgres/' || true)"
+	[ -z "$others" ] || fail "pgxpool.New outside adapters/out/postgres: $others"
+}
+
+test_readme_migrate_documented() {
+	local section
+	section="$(awk '/^## Como rodar localmente/{f=1; print; next} /^## /{f=0} f' readme.md)"
+	echo "$section" | awk '/^```sh$/{b=1; next} /^```$/{b=0} b' |
+		grep -qF 'go -C api tool goose -dir migrations postgres "$DATABASE_URL" up' || fail "no sh block applies the migrations"
+	echo "$section" | grep -qE '^make migrate +#' || fail "Atalhos com make lacks make migrate"
+	echo "$section" | grep -qE '^make migrate-down +#' || fail "Atalhos com make lacks make migrate-down"
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"
