@@ -173,7 +173,7 @@ test_frontend_job_steps() {
 	local job
 	job="$(job_by_name Front-end)"
 	[ "$(wf "$WF/ci.yml" "w['jobs']['$job']['defaults']['run']['working-directory']")" = '"web"' ] || fail "Front-end does not run in web/"
-	[ "$(run_steps "$WF/ci.yml" "$job" | jq -c '[.[] | select(. != "")]')" = '["npm ci","npm run check","npm run lint","npm test","npm run build"]' ] ||
+	[ "$(run_steps "$WF/ci.yml" "$job" | jq -c '[.[] | select(. != "")]')" = '["cp ../.env.example ../.env","npm ci","npm run check","npm run lint","npm test","npm run build"]' ] ||
 		fail "Front-end steps are $(run_steps "$WF/ci.yml" "$job")"
 }
 

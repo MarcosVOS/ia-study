@@ -178,6 +178,8 @@ jobs:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
+      # vite.config.ts reads the API address from the root .env.
+      - run: cp ../.env.example ../.env
       - run: npm ci
       - run: npm run check
       - run: npm run lint
