@@ -111,11 +111,11 @@ Proof: `go -C api vet ./... && go -C api test ./... -count=1`
 | unknown routes (3 shapes) | unknown path C9 · known path, other method C9 · root C9 | - |
 | error statuses the handler produces (5) | 400 C7, C11 · 404 C7, C9 · 422 C7, C14 · 429 C7, C15 · 500 C7, C10 | - |
 | `500` sources (2) | panic C10 · handler error C10 | - |
-| field rules (7 failures + 3 boundaries) | `message` missing C14 · `message` empty C14 · `url` missing C14 · `message` too long C14 · `url` too long C14 · `stack` too long C14 · `request_id` format C14 · boundaries 1000/2000/10000 C14 | - |
+| field rules (10) | `message` missing C14 · `message` empty C14 · `url` missing C14 · `message` too long C14 · `url` too long C14 · `stack` too long C14 · `request_id` format C14 · `message` at 1000 C14 · `url` at 2000 C14 · `stack` at 10000 C14 | - |
 | `API_DOCS_ENABLED` values (4) | `true` C4, C5, C6 · unset C6 · empty C6 · `false` C6 | - |
 | browser events (2) | `error` C16 · `unhandledrejection` C16 | - |
-| `ErrorCode` (21) | C21, compared against `openapi.yaml` | - |
-| `FieldErrorCode` (5) | C21, compared against `openapi.yaml` | - |
+| `ErrorCode` (21) | C21, table-driven over all 21, read from `openapi.yaml` | - |
+| `FieldErrorCode` (5) | C21, table-driven over all 5, read from `openapi.yaml` | - |
 | handler inputs (4) | Problem with fields C20 · Problem without fields C20 · non-Problem C22 · network failure C22 | - |
 | generated sides (2) | Go C1, C3 · TypeScript C2, C3 | - |
 | startup config: public handler assembly (2) | handler tests C1-C15 · `cmd/api` C8, C18, C23 | - |
