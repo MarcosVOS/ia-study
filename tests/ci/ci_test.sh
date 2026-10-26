@@ -370,6 +370,50 @@ test_readme_app_profile() {
 	grep -qF 'docker compose --profile app up -d --build --wait' readme.md || fail "readme does not document the profile app"
 }
 
+# ---- Claude in pull requests (feature claude-review) --------------------------
+
+test_claude_workflows() {
+	local r="$WF/claude-code-review.yml" c="$WF/claude.yml" step
+	# Automatic review with the official code-review plugin.
+	[ "$(wf "$r" "w['on']['pull_request']['types']")" = '["opened", "ready_for_review", "reopened"]' ] || fail "review triggers are $(wf "$r" "w['on']")"
+	[ "$(wf "$r" "w['jobs']['claude-review']['if']")" = '"github.event.pull_request.draft == false"' ] || fail "the review does not skip drafts"
+	[ "$(wf "$r" "w['jobs']['claude-review']['timeout-minutes']")" = 30 ] || fail "the review has no 30-minute timeout"
+	[ "$(wf "$r" "w['jobs']['claude-review']['permissions']")" = '{"contents": "read", "pull-requests": "read", "issues": "read", "id-token": "write"}' ] ||
+		fail "review permissions are $(wf "$r" "w['jobs']['claude-review']['permissions']")"
+	step="$(wf "$r" "[s['with'] for s in w['jobs']['claude-review']['steps'] if s.get('uses') == 'anthropics/claude-code-action@v1'][0]")"
+	[ "$(echo "$step" | jq -r .claude_code_oauth_token)" = '${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}' ] || fail "the review does not use the subscription token"
+	[ "$(echo "$step" | jq -r .plugins)" = 'code-review@claude-code-plugins' ] || fail "the review does not load the code-review plugin"
+	[ "$(echo "$step" | jq -r .plugin_marketplaces)" = 'https://github.com/anthropics/claude-code.git' ] || fail "the plugin marketplace is not anthropics/claude-code"
+	[ "$(echo "$step" | jq -r .prompt)" = '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}' ] ||
+		fail "the review prompt is $(echo "$step" | jq -r .prompt)"
+	[ "$(echo "$step" | jq -r .claude_args)" = '--allowedTools "mcp__github_inline_comment__create_inline_comment"' ] || fail "the review tools are $(echo "$step" | jq -r .claude_args)"
+	# @claude in a comment, a review, a review comment or an issue.
+	[ "$(wf "$c" "sorted(w['on'].keys())")" = '["issue_comment", "issues", "pull_request_review", "pull_request_review_comment"]' ] || fail "mention triggers are $(wf "$c" "w['on']")"
+	local cond event
+	cond="$(wf "$c" "w['jobs']['claude']['if']")"
+	for event in issue_comment pull_request_review_comment pull_request_review issues; do
+		echo "$cond" | grep -qE "github\.event_name == '$event' && \(?contains\(" || fail "the mention condition does not cover $event"
+	done
+	[ "$(echo "$cond" | grep -o "'@claude'" | wc -l | tr -d ' ')" = 5 ] || fail "the mention condition does not check @claude in all 5 places"
+	[ "$(wf "$c" "w['jobs']['claude']['permissions']")" = '{"contents": "read", "pull-requests": "read", "issues": "read", "id-token": "write", "actions": "read"}' ] ||
+		fail "mention permissions are $(wf "$c" "w['jobs']['claude']['permissions']")"
+	step="$(wf "$c" "[s['with'] for s in w['jobs']['claude']['steps'] if s.get('uses') == 'anthropics/claude-code-action@v1'][0]")"
+	[ "$(echo "$step" | jq -r .claude_code_oauth_token)" = '${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}' ] || fail "the mention job does not use the subscription token"
+	# Neither is part of the CI or the release.
+	grep -qE 'claude(-code-review)?\.yml' "$WF/release.yml" "$WF/ci.yml" && fail "a CI or release workflow calls a Claude workflow"
+	return 0
+}
+
+test_readme_claude() {
+	local section
+	section="$(awk '/^### Claude nos pull requests/{f=1; print; next} /^##/{f=0} f' readme.md)"
+	[ -n "$section" ] || fail "readme has no '### Claude nos pull requests' section"
+	local want
+	for want in '@claude' 'code-review' 'CLAUDE_CODE_OAUTH_TOKEN' 'claude setup-token' 'https://github.com/apps/claude' 'não é um check obrigatório'; do
+		echo "$section" | grep -qF -- "$want" || fail "the section does not mention '$want'"
+	done
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"

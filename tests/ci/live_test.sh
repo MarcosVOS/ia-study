@@ -172,6 +172,41 @@ test_release_created_by_workflow() {
 	[ "$(echo "$release" | jq -r .body | head -1)" = "$body" ] || fail "the notes do not open with the tag body '$body'"
 }
 
+# claude_activity <pr>: waits up to 30 min for a comment or review by the Claude app on
+# the pull request and prints the latest body.
+claude_activity() {
+	local repo i body
+	repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+	for ((i = 0; i < 180; i++)); do
+		body="$( {
+			gh api "repos/$repo/issues/$1/comments" --jq '.[] | select(.user.login == "claude[bot]") | .created_at + " " + (.body | @json)'
+			gh api "repos/$repo/pulls/$1/reviews" --jq '.[] | select(.user.login == "claude[bot]") | .submitted_at + " " + (.body | @json)'
+			gh api "repos/$repo/pulls/$1/comments" --jq '.[] | select(.user.login == "claude[bot]") | .created_at + " " + (.body | @json)'
+		} | sort | tail -1 | cut -d' ' -f2- )"
+		[ -n "$body" ] && { echo "$body" | jq -r .; return 0; }
+		sleep 10
+	done
+	return 1
+}
+
+test_claude_review_posted() {
+	local pr="${ARG:?usage: $0 claude_review_posted <pr>}"
+	claude_activity "$pr" >/dev/null || fail "no comment or review by claude[bot] on PR $pr after 30 minutes"
+}
+
+test_claude_mention_answers() {
+	local pr="${ARG:?usage: $0 claude_mention_answers <pr>}" before
+	before="$(gh api "repos/$(gh repo view --json nameWithOwner -q .nameWithOwner)/issues/$pr/comments" --jq '[.[] | select(.user.login == "claude[bot]")] | length')"
+	gh pr comment "$pr" --body "@claude resuma em uma frase o que este PR muda." >/dev/null
+	local i n
+	for ((i = 0; i < 180; i++)); do
+		n="$(gh api "repos/$(gh repo view --json nameWithOwner -q .nameWithOwner)/issues/$pr/comments" --jq '[.[] | select(.user.login == "claude[bot]")] | length')"
+		[ "$n" -gt "$before" ] && return 0
+		sleep 10
+	done
+	fail "claude[bot] did not answer the @claude comment on PR $pr in 30 minutes"
+}
+
 name="${1:-}"
 ARG="${2:-}"
 [ -n "$name" ] && declare -F "test_$name" >/dev/null || {
