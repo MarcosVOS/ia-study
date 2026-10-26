@@ -44,10 +44,10 @@ type Options struct {
 
 // Telemetry holds the providers of one process.
 type Telemetry struct {
-	logger    *slog.Logger
-	tracers   *sdktrace.TracerProvider
-	meters    *sdkmetric.MeterProvider
-	logs      *sdklog.LoggerProvider // nil without an endpoint
+	logger  *slog.Logger
+	tracers *sdktrace.TracerProvider
+	meters  *sdkmetric.MeterProvider
+	logs    *sdklog.LoggerProvider // nil without an endpoint
 
 	// The OTLP exporters; all nil without an endpoint.
 	otlpSpans   sdktrace.SpanExporter
