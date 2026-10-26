@@ -118,7 +118,7 @@ test_depguard_layers() {
 
 test_pr_title_rule() {
 	local t
-	for t in 'feat: x' 'fix(api): x' 'feat!: x' 'ci: x' 'revert: x'; do
+	for t in 'feat: x' 'fix(api): x' 'feat!: x' 'ci: x' 'revert: x' 'refactor: x' 'docs: x' 'test: x' 'style: x' 'perf: x' 'build: x' 'chore: x'; do
 		PR_TITLE="$t" scripts/check-pr-title.sh >/dev/null 2>&1 || fail "valid title rejected: '$t'"
 	done
 	for t in 'Feat: x' 'feat:x' 'feature: x' 'feat(API): x' 'feat: ' ''; do
@@ -145,6 +145,16 @@ test_contract_lint() {
 	sed 's|#/components/schemas/ClientError|#/components/schemas/Missing|' openapi.yaml >"$tmp/missing-ref.yaml"
 	cmp -s openapi.yaml "$tmp/missing-ref.yaml" && fail "the missing-schema copy did not change the contract"
 	if redocly "$tmp/missing-ref.yaml"; then fail "lint passed with a missing schema"; fi
+}
+
+test_contract_public_security() {
+	[ "$(python3 -c "import yaml; print(yaml.safe_load(open('openapi.yaml'))['paths']['/client_errors']['post']['security'])")" = '[]' ] ||
+		fail "POST /client_errors does not declare security: []"
+	TMP="$(mktemp -d)"
+	trap 'rm -rf "$TMP"' EXIT
+	grep -v '^      security: \[\]$' openapi.yaml >"$TMP/no-security.yaml"
+	if redocly "$TMP/no-security.yaml"; then fail "lint passed without security: []"; fi
+	grep -q 'security-defined' /tmp/ia-study-redocly.log || fail "the failure does not name security-defined"
 }
 
 test_ci_job_commands() {
@@ -278,6 +288,15 @@ test_release_workflow_shape() {
 	[ "$(wf "$f" "w['jobs']['release']['needs']")" = '"ci"' ] || fail "the release job does not need ci"
 	run_steps "$f" release | grep -qE 'gh release create .*--verify-tag' || fail "the release job does not run gh release create --verify-tag"
 	run_steps "$f" release | grep -qF 'scripts/release-notes.sh' || fail "the release job does not build the notes with scripts/release-notes.sh"
+	# The called side: with all: true the filter is skipped and every output is true.
+	[ "$(wf "$WF/ci.yml" "w['on']['workflow_call']['inputs']['all']['type']")" = '"boolean"' ] || fail "ci.yml has no boolean input all"
+	[ "$(wf "$WF/ci.yml" "[s.get('if') for s in w['jobs']['changes']['steps'] if s.get('id') == 'filter']")" = '["${{ !inputs.all }}"]' ] ||
+		fail "the path filter is not skipped when all is true"
+	local out
+	for out in contract generated go vuln migrations web image; do
+		[ "$(wf "$WF/ci.yml" "w['jobs']['changes']['outputs']['$out']")" = "\"\${{ inputs.all || steps.filter.outputs.$out == 'true' }}\"" ] ||
+			fail "output $out does not become true when all is true: $(wf "$WF/ci.yml" "w['jobs']['changes']['outputs']['$out']")"
+	done
 }
 
 test_release_notes() {
@@ -290,7 +309,7 @@ test_release_notes() {
 		cd "$tmp/r"
 		git commit -q --allow-empty -m "chore: start"
 		git tag -a v9.0.0 -m "Release 9.0.0" -m "Primeira."
-		for m in "feat(api): a1" "fix: b1" "build: c1" "test: d1" "docs: e1" "style: f1" "refactor: g1" "ci: h1" "chore: i1"; do
+		for m in "feat(api): a1" "fix: b1" "build: c1" "test: d1" "docs: e1" "style: f1" "refactor: g1" "ci: h1" "chore: i1" "perf: k1" "revert: l1"; do
 			git commit -q --allow-empty -m "$m"
 		done
 		git switch -q -c side && git commit -q --allow-empty -m "fix: j1" && git switch -q -
@@ -315,6 +334,8 @@ test_release_notes() {
 	under 'Refatoração' '- g1 \([0-9a-f]{7}\)'
 	under CI '- h1 \([0-9a-f]{7}\)'
 	under Tarefas '- i1 \([0-9a-f]{7}\)'
+	under Desempenho '- k1 \([0-9a-f]{7}\)'
+	under 'Reversões' '- l1 \([0-9a-f]{7}\)'
 }
 
 # ---- S4: the rules are written down -----------------------------------------

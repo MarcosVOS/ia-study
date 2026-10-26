@@ -105,12 +105,14 @@ test_docs_only_pr_skips() {
 
 test_domain_import_fails() {
 	throwaway_pr domain-import "test: throwaway domain import of an adapter" change_domain_import
-	local checks link run
+	local checks link job
 	checks="$(wait_check "$PR" Go)"
 	[ "$(bucket "$checks" Go)" = fail ] || fail "'Go' is $(bucket "$checks" Go), want fail"
 	link="$(echo "$checks" | jq -r '[.[] | select(.name == "Go")][0].link')"
-	run="$(echo "$link" | sed -E 's|.*/runs/([0-9]+)/.*|\1|')"
-	gh run view "$run" --log-failed | grep -q depguard || fail "the failed Go log does not name depguard"
+	job="$(echo "$link" | sed -E 's|.*/job/([0-9]+).*|\1|')"
+	# The job's own log is readable once the job ends, while the run's other jobs go on.
+	gh api "repos/$(gh repo view --json nameWithOwner -q .nameWithOwner)/actions/jobs/$job/logs" --allow-escape-sequences |
+		grep -q depguard || fail "the failed Go job log does not name depguard"
 }
 
 test_bad_title_fails() {
@@ -127,6 +129,7 @@ test_main_protected() {
 	want="$(printf '%s\n' "${REQUIRED[@]}" | jq -R . | jq -sc 'sort')"
 	got="$(echo "$p" | jq -c '.required_status_checks.contexts | sort')"
 	[ "$got" = "$want" ] || fail "required checks are $got, want $want"
+	[ "$(echo "$p" | jq '.required_status_checks.strict')" = false ] || fail "strict is on: every merge would need an up-to-date branch"
 	[ "$(echo "$p" | jq '.enforce_admins.enabled')" = true ] || fail "admins are not included"
 	[ "$(echo "$p" | jq '.allow_force_pushes.enabled')" = false ] || fail "force pushes are allowed"
 	[ "$(echo "$p" | jq '.allow_deletions.enabled')" = false ] || fail "deletion is allowed"

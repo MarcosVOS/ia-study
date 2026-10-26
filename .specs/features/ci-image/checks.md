@@ -20,7 +20,7 @@ only after the feature branch is pushed and with the user's go-ahead for each.
 Proof: `tests/ci/ci_test.sh workflows_lint`
 Proof: `tests/ci/ci_test.sh ci_job_names`
 
-**C2** - In `ci.yml`, each path-filtered job's `if:` uses its `changes` output, and each filter includes `.github/workflows/**`: `Contrato` ← `openapi.yaml`; `Código gerado` ← `openapi.yaml`, `api/`, `web/`; `Go` and `Testes Go` ← `api/`, `openapi.yaml`, `compose.yaml`; `Vulnerabilidades Go` ← `api/`; `Migrations` ← `api/migrations/`, `compose.yaml`, `Makefile`; `Front-end` ← `web/`, `openapi.yaml`; `Imagem` ← `api/`; `Título do PR` has no filter (AC 1, AC 2)
+**C2** - In `ci.yml`, each path-filtered job's `if:` uses its `changes` output, and each filter includes `.github/workflows/**`: `Contrato` ← `openapi.yaml`, `redocly.yaml`; `Código gerado` ← `openapi.yaml`, `api/`, `web/`, `scripts/check-generated.sh`; `Go` and `Testes Go` ← `api/`, `openapi.yaml`, `compose.yaml`; `Vulnerabilidades Go` ← `api/`; `Migrations` ← `api/migrations/`, `compose.yaml`, `Makefile`; `Front-end` ← `web/`, `openapi.yaml`; `Imagem` ← `api/`; `Título do PR` has no filter (AC 1, AC 2)
 Proof: `tests/ci/ci_test.sh ci_path_filters`
 
 **C3** - On this feature's pull request (it changes `api/`, `web/`, `openapi.yaml`, `compose.yaml` and the workflows), every one of the nine jobs ran and passed (AC 1)
@@ -35,7 +35,7 @@ Proof: `tests/ci/ci_test.sh depguard_layers`
 **C6** - A draft pull request adding that import to `domain/` fails the `Go` job, and its log contains `depguard` (AC 3, backlog "Pronto quando")
 Proof: `tests/ci/live_test.sh domain_import_fails`
 
-**C7** - `scripts/check-pr-title.sh` exits `0` for `feat: x`, `fix(api): x`, `feat!: x`, `ci: x`, `revert: x`, and non-zero for `Feat: x`, `feat:x`, `feature: x`, `feat(API): x`, `feat: ` and an empty title; the title is read from `PR_TITLE`, and a title holding `$(touch /tmp/pwn)` creates no file (AC 4)
+**C7** - `scripts/check-pr-title.sh` exits `0` for `feat: x`, `fix(api): x`, `feat!: x` and each other type (`ci`, `revert`, `refactor`, `docs`, `test`, `style`, `perf`, `build`, `chore`), and non-zero for `Feat: x`, `feat:x`, `feature: x`, `feat(API): x`, `feat: ` and an empty title; the title is read from `PR_TITLE`, and a title holding `$(touch /tmp/pwn)` creates no file (AC 4)
 Proof: `tests/ci/ci_test.sh pr_title_rule`
 
 **C8** - A draft pull request titled `Update stuff` fails `Título do PR` (AC 4, backlog "Pronto quando")
@@ -58,7 +58,7 @@ Proof: `tests/ci/ci_test.sh web_lint`
 **C13** - A workflow on `schedule` with a weekly cron runs only `Vulnerabilidades Go`, on the default branch (AC 10)
 Proof: `tests/ci/ci_test.sh weekly_vulncheck`
 
-**C14** - `main`'s protection on GitHub requires the checks `Código gerado`, `Go`, `Vulnerabilidades Go`, `Testes Go`, `Migrations`, `Front-end`, `Imagem` and `Título do PR`, enforces admins, allows no force push and no deletion; the repository allows merge commits only and deletes branches on merge (AC 11, Landing door 3)
+**C14** - `main`'s protection on GitHub requires the checks `Código gerado`, `Go`, `Vulnerabilidades Go`, `Testes Go`, `Migrations`, `Front-end`, `Imagem` and `Título do PR`, is not `strict`, enforces admins, allows no force push and no deletion; the repository allows merge commits only and deletes branches on merge (AC 11, Landing door 3)
 Proof: `tests/ci/live_test.sh main_protected`
 
 ### S2 - The image runs the application · ~6 files · ~15 KB · ~4k
@@ -83,10 +83,10 @@ Proof: `tests/ci/ci_test.sh default_profile_unchanged`
 
 ### S3 - A tag publishes its Release · ~4 files · ~8 KB · ~2k
 
-**C21** - `release.yml` triggers on push of tags `v*`, calls `ci.yml` with every path flag forced on, and its release job `needs` the CI and runs `gh release create` with `--verify-tag` (AC 17, AC 19)
+**C21** - `release.yml` triggers on push of tags `v*`, calls `ci.yml` with `all: true`, and on the called side `ci.yml` skips the path filter and turns each of its seven outputs true when `all` is true, and its release job `needs` the CI and runs `gh release create` with `--verify-tag` (AC 17, AC 19)
 Proof: `tests/ci/ci_test.sh release_workflow_shape`
 
-**C22** - In a scratch clone with annotated tags `v9.0.0` and `v9.1.0` (body `Frase de teste.`) and between them one commit per type - `feat(api)`, `fix`, `build`, `test`, `docs`, `style`, `refactor`, `ci`, `chore` - and a merge commit, the notes script prints `Frase de teste.` first, then each commit under its heading (`Funcionalidades`, `Correções`, `Build`, `Testes`, `Documentação`, `Estilo`, `Refatoração`, `CI`, `Tarefas`), the scope in bold, and no merge commit (AC 18)
+**C22** - In a scratch clone with annotated tags `v9.0.0` and `v9.1.0` (body `Frase de teste.`) and between them one commit per type - `feat(api)`, `fix`, `build`, `test`, `docs`, `style`, `refactor`, `ci`, `chore`, `perf`, `revert` - and a merge commit, the notes script prints `Frase de teste.` first, then each commit under its heading (`Funcionalidades`, `Correções`, `Build`, `Testes`, `Documentação`, `Estilo`, `Refatoração`, `CI`, `Tarefas`, `Desempenho`, `Reversões`), the scope in bold, and no merge commit (AC 18)
 Proof: `tests/ci/ci_test.sh release_notes`
 
 **C23** - Pushing the v0.6.0 tag of this item creates the GitHub Release through the workflow, its notes opening with the tag body (AC 18; open question 1, confirmed at the release)
@@ -103,6 +103,7 @@ Proof: `tests/ci/ci_test.sh claude_md_rules`
 ### Regression
 
 **C26** - `openapi.yaml` declares `security: []` on `POST /client_errors`, the generated code is in sync, and the Go suite and the front-end tests pass (Impact)
+Proof: `tests/ci/ci_test.sh contract_public_security`
 Proof: `tests/dev/dev_env_test.sh generated_code_up_to_date`
 Proof: `go -C api vet ./... && go -C api test ./... -count=1`
 Proof: `npm --prefix web test`
@@ -120,14 +121,14 @@ Proof: `tests/dev/dev_env_test.sh repo_env_example_matches`
 | live job outcomes (4) | all run and pass C3 · docs-only skips C4 · `Go` fails on layer C6 · title fails C8 | - |
 | `Go` job failure causes (4) | gofmt C10 · vet C10 · golangci-lint C5, C10 · build C10 | - |
 | layer rules (2) | `domain` -> `adapters` C5, C6 · `app` -> `adapters` C5 | - |
-| title cases (12) | C7, table-driven over all 12: 5 valid, 6 invalid, 1 injection | - |
+| title cases (19) | C7, table-driven over all 19: 12 valid (every type, a scope, `!`), 6 invalid, 1 injection | - |
 | required checks (8) | C14, table-driven over all 8 | - |
 | `migrate` outcomes (5) | up C18 · down C18 · unreachable C18 · usage C18 · failing blocks the app C17 | - |
 | profile `app` services (3) | `migrate` C16, C17 · `api` C16 · `worker` C16 | - |
-| release triggers and outcomes (3) | tag runs every job C21 · green creates C21, C23 · red does not C21 | - |
-| notes headings (9) | C22, table-driven over all 9: one commit per type | - |
+| release triggers and outcomes (3) | tag runs every job C21 (both the caller's `all: true` and the called side's seven outputs) · green creates C21, C23 · red does not C21 | - |
+| notes headings (11) | C22, table-driven over all 11: one commit per type | - |
 | startup config: image executables (3) | `api` C15, C16 · `worker` C15, C16 · `migrate` C15, C16 | - |
-| Landing doors (10) | 1 C1, C2 · 2 C5 · 3 C14 · 4 C15 · 5 C16, C17, C18 · 6 C21, C22, C23 · 7 C7 · 8 C12 · 9 C9 · 10 C16 | - |
+| Landing doors (14) | 1 C1, C2 · 2 C5 · 3 C14 · 4 C15 · 5 C16, C17, C18 · 6 C21, C22, C23 · 7 C7 · 8 C12 · 9 C9 · 10 C16 · 11 C2 · 12 C10 (`go_job_passes` runs `govulncheck`) · 13 C5, C10 · 14 C22 | - |
 
 - Claims about GitHub's behaviour (C3, C4, C6, C8, C14, C23) are proven on GitHub; the matching
   local proofs prove the files and commands GitHub runs
@@ -176,3 +177,13 @@ After the first live run (C3, C6 and C8 green; PR #6 found the front-end job mis
 cancels a superseded run of the same pull request (`concurrency`, proven locally by
 `ci_concurrency`), and C6 and C8 wait only for the check they examine (`wait_check`) instead of
 every check of the throwaway pull request.
+
+Round 2, after the first verification (FAIL; C4, C14 and C23 pending after the merge): C21 now
+also proves the called side - `ci.yml` skips the filter and turns all seven outputs true on
+`all: true` (a fault removing it from `go` was killed); C6's live proof reads the failed `Go`
+job's own log through the API, because `gh run view --log-failed` refuses while the run's other
+jobs go on (the faster `wait_check` returned before the run ended); C7 accepts every type of the
+regex; C14 asserts `strict: false`; C26 proves `security: []` directly
+(`contract_public_security`); `cliff.toml` gains `perf` (`Desempenho`) and `revert`
+(`Reversões`), which the title rule accepts and the notes would have dropped (plan door 14), and
+C22 covers them. Nothing removed or weakened.
