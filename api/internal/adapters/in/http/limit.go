@@ -16,8 +16,9 @@ const (
 	clientErrorRate  = rate.Limit(20.0 / 60.0)
 	clientErrorBurst = 20
 	maxTrackedIPs    = 10000
-	// A client error is at most ~13 KB of fields; anything larger is malformed.
-	maxClientErrorBody = 32 << 10
+	// The field limits count characters (openapi.yaml): 13,000 characters, each at most
+	// 12 bytes in JSON (a \u surrogate pair), is ~156 KB. Anything larger is malformed.
+	maxClientErrorBody = 160 << 10
 )
 
 // ipLimiter is a token bucket per client IP, in memory. The IP is the connection's
@@ -27,10 +28,11 @@ type ipLimiter struct {
 	limit   rate.Limit
 	burst   int
 	buckets map[string]*rate.Limiter
+	now     func() time.Time
 }
 
 func newIPLimiter(limit rate.Limit, burst int) *ipLimiter {
-	return &ipLimiter{limit: limit, burst: burst, buckets: map[string]*rate.Limiter{}}
+	return &ipLimiter{limit: limit, burst: burst, buckets: map[string]*rate.Limiter{}, now: time.Now}
 }
 
 // allow reports whether ip may make a request now and, if not, how long to wait.
@@ -45,9 +47,10 @@ func (l *ipLimiter) allow(ip string) (bool, time.Duration) {
 		b = rate.NewLimiter(l.limit, l.burst)
 		l.buckets[ip] = b
 	}
-	r := b.Reserve()
-	if d := r.Delay(); d > 0 {
-		r.Cancel()
+	now := l.now()
+	r := b.ReserveN(now, 1)
+	if d := r.DelayFrom(now); d > 0 {
+		r.CancelAt(now)
 		return false, d
 	}
 	return true, 0
@@ -71,7 +74,7 @@ func limitClientErrors(l *ipLimiter) MiddlewareFunc {
 				return
 			}
 			if ok, wait := l.allow(clientIP(r)); !ok {
-				w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+				w.Header().Set("Retry-After", retryAfter(wait))
 				writeProblem(w, r, newProblem(r.Context(), TooManyAttempts, "", nil))
 				return
 			}
@@ -79,4 +82,9 @@ func limitClientErrors(l *ipLimiter) MiddlewareFunc {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// retryAfter rounds the wait up to whole seconds, so a client never retries early.
+func retryAfter(wait time.Duration) string {
+	return strconv.Itoa(int(math.Ceil(wait.Seconds())))
 }

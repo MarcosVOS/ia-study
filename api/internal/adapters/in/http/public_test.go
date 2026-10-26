@@ -9,8 +9,10 @@ import (
 	nethttp "net/http"
 	"net/http/httptest"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
@@ -314,13 +316,40 @@ func TestClientErrorRateLimit(t *testing.T) {
 	}
 	r := h.do(t, "POST", "/api/client_errors", validClientError, "10.3.0.1:50000")
 	checkProblem(t, "21st post", r, 429, TooManyAttempts)
-	// RNF-27: one token every 3 s, so the 21st post right after the burst waits 3 s,
-	// rounded up to whole seconds.
-	if r.header.Get("Retry-After") != "3" {
-		t.Errorf("Retry-After %q, want 3", r.header.Get("Retry-After"))
+	// The exact value is proven with a fixed clock in TestRetryAfterIsRoundedUp; here,
+	// through HTTP, it is a whole number of seconds within one token interval (3 s).
+	if s, err := strconv.Atoi(r.header.Get("Retry-After")); err != nil || s < 1 || s > 3 {
+		t.Errorf("Retry-After %q, want 1-3", r.header.Get("Retry-After"))
 	}
 	if r := h.do(t, "POST", "/api/client_errors", validClientError, "10.3.0.2"); r.code != 204 {
 		t.Errorf("another IP: status %d", r.code)
+	}
+}
+
+func TestRetryAfterIsRoundedUp(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	clock := t0
+	l := newIPLimiter(clientErrorRate, clientErrorBurst)
+	l.now = func() time.Time { return clock }
+	for i := 1; i <= 20; i++ {
+		if ok, _ := l.allow("10.6.0.1"); !ok {
+			t.Fatalf("request %d of the burst was refused", i)
+		}
+	}
+	// RNF-27: one token every 3 s.
+	for _, c := range []struct {
+		after time.Duration
+		want  string
+	}{{0, "3"}, {500 * time.Millisecond, "3"}, {1500 * time.Millisecond, "2"}, {2900 * time.Millisecond, "1"}} {
+		clock = t0.Add(c.after)
+		ok, wait := l.allow("10.6.0.1")
+		if ok || retryAfter(wait) != c.want {
+			t.Errorf("%v after the burst: allowed %v, Retry-After %q, want refused with %q", c.after, ok, retryAfter(wait), c.want)
+		}
+	}
+	clock = t0.Add(3 * time.Second)
+	if ok, _ := l.allow("10.6.0.1"); !ok {
+		t.Error("3 s after the burst a token is back, but the request was refused")
 	}
 }
 
@@ -334,10 +363,31 @@ func TestClientErrorRateLimitCountsMalformedBodies(t *testing.T) {
 	checkProblem(t, "21st malformed post", h.do(t, "POST", "/api/client_errors", "{", "10.4.0.1"), 429, TooManyAttempts)
 }
 
+// escaped builds a JSON string of n supplementary-plane characters, each written as a
+// \u surrogate pair: the largest encoding a valid field can have (12 bytes per char).
+func escaped(n int) string { return strings.Repeat(`\ud83d\ude00`, n) }
+
 func TestClientErrorBodyTooLarge(t *testing.T) {
 	h := newHarness(t, false, nil)
-	big := `{"message":"m","url":"u","stack":"` + strings.Repeat("a", 64<<10) + `"}`
-	checkProblem(t, "64 KiB body", h.do(t, "POST", "/api/client_errors", big, ""), 400, MalformedRequest)
+	// The largest valid client error: every field at its character limit, every
+	// character at its largest JSON encoding. The contract accepts it.
+	largest := `{"message":"` + escaped(1000) + `","url":"` + escaped(2000) + `","stack":"` + escaped(10000) +
+		`","request_id":"0123456789abcdef0123456789abcdef"}`
+	if len(largest) > maxClientErrorBody {
+		t.Fatalf("largest valid body is %d bytes, above the %d-byte cap", len(largest), maxClientErrorBody)
+	}
+	if r := h.do(t, "POST", "/api/client_errors", largest, "10.5.0.1"); r.code != 204 {
+		t.Fatalf("largest valid body (%d bytes): status %d body %s", len(largest), r.code, r.body)
+	}
+	// Raw multi-byte UTF-8 at the limits is accepted too.
+	raw := `{"message":"` + strings.Repeat("日", 1000) + `","url":"` + strings.Repeat("日", 2000) +
+		`","stack":"` + strings.Repeat("😀", 10000) + `"}`
+	if r := h.do(t, "POST", "/api/client_errors", raw, "10.5.0.2"); r.code != 204 {
+		t.Fatalf("multi-byte body at the limits (%d bytes): status %d body %s", len(raw), r.code, r.body)
+	}
+	// One byte over the cap is malformed.
+	over := `{"message":"m","url":"u","stack":"` + strings.Repeat("a", maxClientErrorBody) + `"}`
+	checkProblem(t, "body over the cap", h.do(t, "POST", "/api/client_errors", over, "10.5.0.3"), 400, MalformedRequest)
 }
 
 func TestEveryCodeHasStatusAndTitle(t *testing.T) {

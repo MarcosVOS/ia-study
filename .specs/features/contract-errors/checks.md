@@ -63,9 +63,10 @@ Proof: `go -C api test ./internal/adapters/in/http -run '^TestClientErrorLogged$
 
 **C14** - `422` `validation_failed` with exactly the listed `errors` for: `message` missing, `message` empty, `url` missing (`required`); `message` 1001, `url` 2001, `stack` 10001 characters (`too_long`); `request_id` not 32 lowercase hex (`invalid_format`); and `204` at exactly 1000, 2000 and 10000 characters (AC 13)
 Proof: `go -C api test ./internal/adapters/in/http -run '^TestClientErrorValidation$'`
+Proof: `go -C api test ./internal/adapters/in/http -run '^TestClientErrorBodyTooLarge$'`
 
 **C15** - From one IP, 20 posts answer `204` and the 21st answers `429` `too_many_attempts` with a `Retry-After` header that is a positive whole number of seconds; a post from another IP right after answers `204` (AC 14)
-Proof: `go -C api test ./internal/adapters/in/http -run '^TestClientErrorRateLimit$|^TestClientErrorRateLimitCountsMalformedBodies$'`
+Proof: `go -C api test ./internal/adapters/in/http -run '^TestClientErrorRateLimit$|^TestClientErrorRateLimitCountsMalformedBodies$|^TestRetryAfterIsRoundedUp$'`
 
 **C16** - The capture posts an `error` event and an `unhandledrejection` event with `message`, `stack`, the page URL stripped of query string and fragment, and the last `X-Request-Id` the client received (AC 15)
 Proof: `npm --prefix web test -- src/lib/api/capture.test.ts -t 'reports unhandled errors and rejections'`
@@ -170,3 +171,13 @@ now varies the source port per request and asserts `Retry-After` = `3`; C14 adds
 and a fragment and assert neither is sent nor logged; `TestEveryCodeHasStatusAndTitle` covers the
 status and title tables; the Vitest proofs run through `npm --prefix web test` so
 `web/vitest.config.ts` is loaded. Nothing removed or weakened.
+
+Round 3, after the second verification (FAIL: the 32 KiB body cap from round 2 rejected valid
+client errors written in multi-byte characters, because the contract counts characters and the
+cap counts bytes): the cap is 160 KiB, above the largest valid body (every field at its character
+limit, every character as a 12-byte `\u` surrogate pair, ~156 KB), and
+`TestClientErrorBodyTooLarge` sends that body and a raw multi-byte one (both `204`) and a body one
+byte over the cap (`400`) - added as a proof of C14. The exact `Retry-After` moved to
+`TestRetryAfterIsRoundedUp`, with a fixed clock (3, 3, 2 and 1 s at 0, 0.5, 1.5 and 2.9 s after the
+burst), because the HTTP-level value depended on how fast the burst ran; the HTTP test keeps a
+1-3 s bound. Nothing removed or weakened.
