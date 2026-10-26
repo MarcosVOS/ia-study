@@ -60,3 +60,4 @@ Ordem = dependência. Cada item depende dos anteriores; voltar para ajustar um a
 - ERD e dicionário de dados ficam no mesmo arquivo de propósito: separados, divergem.
 - O `api-map.md` é o planejamento e o OpenAPI é o contrato (ADR-0002). Se o contrato for gerado do código, o mapa vira checklist da implementação; se for escrito antes, vira o esqueleto do `openapi.yaml`.
 - Uma tabela ainda vai aparecer durante a implementação, e isso é normal; o ADR-0003 é o que deixa isso barato.
+
