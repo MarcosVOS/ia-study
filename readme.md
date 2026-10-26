@@ -92,6 +92,20 @@ docker compose --profile app up -d --build --wait
 
 Para parar só os containers da aplicação: `docker compose --profile app rm -sf migrate api worker`.
 
+### Claude nos pull requests
+
+Dois workflows usam o Claude nos pull requests, pela action oficial `anthropics/claude-code-action`:
+
+- `.github/workflows/claude-code-review.yml`: quando um PR é aberto, reaberto ou sai de rascunho, o Claude revisa o diff com o plugin oficial `code-review` e comenta no PR, inclusive nas linhas. A review não é um check obrigatório.
+- `.github/workflows/claude.yml`: um comentário com `@claude` num PR, numa review, num comentário de linha ou numa issue faz o Claude atender o pedido do comentário. Por exemplo, `@claude revise este PR de novo` pede uma nova review.
+
+Os dois precisam de:
+
+1. o app do Claude instalado no repositório: https://github.com/apps/claude;
+2. o segredo `CLAUDE_CODE_OAUTH_TOKEN` no repositório (Settings → Secrets and variables → Actions), com o valor gerado por `claude setup-token`, que usa a sua assinatura do Claude.
+
+O comando `/install-github-app`, dentro do Claude Code, faz os dois passos.
+
 ### Atalhos com make
 
 O `Makefile` da raiz roda os mesmos comandos, carregando o `.env` sozinho. `make` lista os alvos:
