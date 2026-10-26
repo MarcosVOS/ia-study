@@ -1,10 +1,10 @@
 package http
 
 import (
-	"context"
 	"math"
 	"net"
 	nethttp "net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -16,6 +16,8 @@ const (
 	clientErrorRate  = rate.Limit(20.0 / 60.0)
 	clientErrorBurst = 20
 	maxTrackedIPs    = 10000
+	// A client error is at most ~13 KB of fields; anything larger is malformed.
+	maxClientErrorBody = 32 << 10
 )
 
 // ipLimiter is a token bucket per client IP, in memory. The IP is the connection's
@@ -59,22 +61,22 @@ func clientIP(r *nethttp.Request) string {
 	return host
 }
 
-// limitClientErrors answers 429 too_many_attempts with Retry-After above the limit.
-func limitClientErrors(l *ipLimiter) StrictMiddlewareFunc {
-	return func(next StrictHandlerFunc, operationID string) StrictHandlerFunc {
-		if operationID != "ReportClientError" {
-			return next
-		}
-		return func(ctx context.Context, w nethttp.ResponseWriter, r *nethttp.Request, req any) (any, error) {
-			ok, wait := l.allow(clientIP(r))
-			if ok {
-				return next(ctx, w, r, req)
+// limitClientErrors answers 429 too_many_attempts with Retry-After above the limit,
+// before the body is read, and caps the body size of POST /api/client_errors.
+func limitClientErrors(l *ipLimiter) MiddlewareFunc {
+	return func(next nethttp.Handler) nethttp.Handler {
+		return nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
+			if r.Pattern != "POST /api/client_errors" {
+				next.ServeHTTP(w, r)
+				return
 			}
-			seconds := int(math.Ceil(wait.Seconds()))
-			return ReportClientError429ApplicationProblemPlusJSONResponse{
-				Body:    newProblem(ctx, TooManyAttempts, "", nil),
-				Headers: ReportClientError429ResponseHeaders{RetryAfter: &seconds},
-			}, nil
-		}
+			if ok, wait := l.allow(clientIP(r)); !ok {
+				w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+				writeProblem(w, r, newProblem(r.Context(), TooManyAttempts, "", nil))
+				return
+			}
+			r.Body = nethttp.MaxBytesReader(w, r.Body, maxClientErrorBody)
+			next.ServeHTTP(w, r)
+		})
 	}
 }

@@ -35,8 +35,7 @@ func newPublicHandler(o Options, ssi StrictServerInterface) nethttp.Handler {
 		mux.HandleFunc("GET /api/docs", serveDocs)
 	}
 
-	limiter := newIPLimiter(clientErrorRate, clientErrorBurst)
-	strict := NewStrictHandlerWithOptions(ssi, []StrictMiddlewareFunc{limitClientErrors(limiter)}, StrictHTTPServerOptions{
+	strict := NewStrictHandlerWithOptions(ssi, nil, StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w nethttp.ResponseWriter, r *nethttp.Request, err error) {
 			writeProblem(w, r, newProblem(r.Context(), MalformedRequest, err.Error(), nil))
 		},
@@ -47,6 +46,8 @@ func newPublicHandler(o Options, ssi StrictServerInterface) nethttp.Handler {
 	HandlerWithOptions(strict, StdHTTPServerOptions{
 		BaseURL:    "/api",
 		BaseRouter: mux,
+		// Runs before the body is read, so malformed bodies count against the limit too.
+		Middlewares: []MiddlewareFunc{limitClientErrors(newIPLimiter(clientErrorRate, clientErrorBurst))},
 		ErrorHandlerFunc: func(w nethttp.ResponseWriter, r *nethttp.Request, err error) {
 			writeProblem(w, r, newProblem(r.Context(), MalformedRequest, err.Error(), nil))
 		},
