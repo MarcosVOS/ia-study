@@ -57,6 +57,7 @@ npm run dev
 - Front-end: http://localhost:5173
 - Saúde da API: http://localhost:8081/readyz e do worker: http://localhost:8082/readyz. Respondem `200` quando alcançam o PostgreSQL e o armazenamento de PDFs, e `503` dizendo qual dependência falhou.
 - E-mails capturados (Mailpit): http://localhost:8025
+- Contrato da API no Scalar (só no DEV, com `API_DOCS_ENABLED=true`): http://localhost:8080/api/docs
 
 Para parar as dependências, `docker compose down`; os dados ficam nos volumes. Para apagá-los também, `docker compose down -v`.
 
@@ -81,6 +82,7 @@ make api       # sobe a API
 make worker    # sobe o worker
 make web       # sobe o front-end
 make down      # para as dependências, mantendo os dados
+make generate  # regenera o código Go e os tipos TypeScript a partir do openapi.yaml
 ```
 
 ### Testes

@@ -83,3 +83,16 @@ func TestLoadOTLPEndpointIsOptional(t *testing.T) {
 		t.Fatalf("worker with the endpoint: %q, %v", w.OTLPEndpoint, err)
 	}
 }
+
+func TestLoadDocsEnabled(t *testing.T) {
+	for value, want := range map[string]bool{"true": true, "": false, "false": false, "  true ": true, "1": false} {
+		c, err := LoadAPI(env(apiVars, map[string]string{"API_DOCS_ENABLED": value}))
+		if err != nil || c.DocsEnabled != want {
+			t.Errorf("API_DOCS_ENABLED=%q: DocsEnabled %v, want %v (%v)", value, c.DocsEnabled, want, err)
+		}
+	}
+	c, _ := LoadAPI(env(apiVars, nil))
+	if c.DocsEnabled {
+		t.Error("API_DOCS_ENABLED unset: docs enabled")
+	}
+}

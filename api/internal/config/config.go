@@ -24,6 +24,8 @@ type API struct {
 	Storage     Storage
 	// OTLPEndpoint is optional: empty disables OTLP export (ADR-0015).
 	OTLPEndpoint string
+	// DocsEnabled serves the contract and the Scalar page; only "true" enables it (DEV).
+	DocsEnabled bool
 }
 
 // Worker is the configuration of the worker executable.
@@ -43,6 +45,7 @@ func LoadAPI(getenv func(string) string) (API, error) {
 		DatabaseURL:  r.get("DATABASE_URL"),
 		Storage:      r.storage(),
 		OTLPEndpoint: r.optional("OTEL_EXPORTER_OTLP_ENDPOINT"),
+		DocsEnabled:  r.optional("API_DOCS_ENABLED") == "true",
 	}
 	return c, r.err()
 }

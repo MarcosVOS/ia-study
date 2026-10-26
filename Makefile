@@ -4,7 +4,7 @@
 export
 
 .DEFAULT_GOAL := help
-.PHONY: help env up down dev api worker web build test test-dev
+.PHONY: help env up down dev api worker web generate check-generated build test test-dev
 
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -29,6 +29,13 @@ worker: env ## Run the worker
 
 web: ## Run the front-end dev server
 	cd web && npm install && npm run dev
+
+generate: ## Regenerate the Go server and the TypeScript types from openapi.yaml
+	go -C api generate ./...
+	cd web && npm run generate
+
+check-generated: ## Fail if the generated code does not match openapi.yaml
+	scripts/check-generated.sh
 
 build: ## Build the Go executables and the front-end
 	go -C api build ./...

@@ -177,3 +177,4 @@ LGPD completa fica fora do MVP (não-objetivo do PRD). Entra só o básico de se
 | --- | --------- | ------ | ------ |
 | RNF-25 | Navegadores suportados. | Últimas 2 versões de Chrome, Edge, Firefox e Safari | PRD (plataforma web), decisão |
 | RNF-26 | Largura de tela: todas as telas dos wireframes são usáveis sem rolagem horizontal. | A partir de 360 px | decisão |
+| RNF-27 | Limite de envios de erros do front-end (`POST /api/client_errors`) por IP. Acima dele, a rota responde `429` com `Retry-After`. | 20 por minuto, rajada de 20 | ADR-0015, decisão |

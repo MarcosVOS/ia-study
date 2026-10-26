@@ -46,11 +46,11 @@ func run() error {
 	defer pool.Close()
 	storage := s3.NewClient(cfg.Storage)
 
-	public, internal := handlers(tel, health.Checks{
+	public, internal := handlers(tel, cfg.DocsEnabled, health.Checks{
 		"postgres": pool.Ping,
 		"storage":  s3.BucketCheck(storage, cfg.Storage.Bucket),
 	})
-	tel.Logger().Info("api started", "http_addr", cfg.HTTPAddr, "health_addr", cfg.HealthAddr, "otlp_export", tel.Exporting())
+	tel.Logger().Info("api started", "http_addr", cfg.HTTPAddr, "health_addr", cfg.HealthAddr, "otlp_export", tel.Exporting(), "docs_enabled", cfg.DocsEnabled)
 	return serve([]*http.Server{
 		{Addr: cfg.HTTPAddr, Handler: public},
 		{Addr: cfg.HealthAddr, Handler: internal},
@@ -59,8 +59,9 @@ func run() error {
 
 // handlers builds the public handler, instrumented, and the health handler, which is
 // not: the probes run every few seconds and would bury the real requests.
-func handlers(tel *telemetry.Telemetry, checks health.Checks) (public, internal http.Handler) {
-	return tel.Middleware(httpin.NewPublicHandler()), health.NewHandler(checks)
+func handlers(tel *telemetry.Telemetry, docsEnabled bool, checks health.Checks) (public, internal http.Handler) {
+	return tel.Middleware(httpin.NewPublicHandler(httpin.Options{Logger: tel.Logger(), DocsEnabled: docsEnabled})),
+		health.NewHandler(checks)
 }
 
 // serve runs the servers until SIGINT or SIGTERM, or until one of them fails.

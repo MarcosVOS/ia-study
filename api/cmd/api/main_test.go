@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -28,7 +29,7 @@ func TestHealthNotInstrumented(t *testing.T) {
 	}
 	defer tel.Shutdown()
 	ok := func(context.Context) error { return nil }
-	public, internal := handlers(tel, health.Checks{"postgres": ok, "storage": ok})
+	public, internal := handlers(tel, false, health.Checks{"postgres": ok, "storage": ok})
 
 	signals := func() (nSpans, nPoints, nLines int) {
 		var rm metricdata.ResourceMetrics
@@ -57,5 +58,37 @@ func TestHealthNotInstrumented(t *testing.T) {
 	public.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/anything", nil))
 	if s, p, l := signals(); s != 1 || p != 1 || l != 1 {
 		t.Fatalf("public request: %d spans, %d metric points, %d log lines; want 1 each", s, p, l)
+	}
+}
+
+func TestProblemRequestIDMatchesTrace(t *testing.T) {
+	spans := tracetest.NewInMemoryExporter()
+	var stdout bytes.Buffer
+	tel, err := telemetry.New(context.Background(), telemetry.Options{Service: "api", Stdout: &stdout, SpanExporter: spans})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tel.Shutdown()
+	public, _ := handlers(tel, false, health.Checks{})
+	rec := httptest.NewRecorder()
+	public.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/nope", nil))
+	var problem struct {
+		Code      string `json:"code"`
+		RequestID string `json:"request_id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &problem); err != nil || problem.Code != "not_found" {
+		t.Fatalf("body %q: %v", rec.Body.String(), err)
+	}
+	if got := spans.GetSpans(); len(got) != 1 || got[0].SpanContext.TraceID().String() != problem.RequestID {
+		t.Fatalf("problem request_id %q, spans %v", problem.RequestID, got)
+	}
+	var access map[string]any
+	for _, line := range strings.Split(stdout.String(), "\n") {
+		if strings.Contains(line, `"msg":"http request"`) {
+			_ = json.Unmarshal([]byte(line), &access)
+		}
+	}
+	if access["request_id"] != problem.RequestID {
+		t.Fatalf("access log request_id %v, problem %q", access["request_id"], problem.RequestID)
 	}
 }

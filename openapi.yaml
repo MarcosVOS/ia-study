@@ -1,0 +1,132 @@
+openapi: 3.0.3
+info:
+  title: IA Study API
+  version: 0.4.0
+  description: |
+    Contract of the IA Study API (ADR-0002, ADR-0010). Routes are planned in
+    docs/api-map.md; errors follow ADR-0013 (Problem Details, RFC 9457).
+servers:
+  - url: /api
+paths:
+  /client_errors:
+    post:
+      operationId: reportClientError
+      summary: Record an unhandled JavaScript error from the front-end
+      description: |
+        Public and limited per IP (RNF-27). The error goes to the API log only
+        (ADR-0015). The body carries no data typed by the student.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientError"
+      responses:
+        "204":
+          description: Recorded.
+        "400":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          description: Too many reports from this IP.
+          headers:
+            Retry-After:
+              description: Seconds until a new report is accepted.
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  responses:
+    Problem:
+      description: Error, as Problem Details.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    ClientError:
+      type: object
+      required: [message, url]
+      properties:
+        message:
+          type: string
+          maxLength: 1000
+        url:
+          type: string
+          maxLength: 2000
+          description: Page URL without query string or fragment.
+        stack:
+          type: string
+          maxLength: 10000
+        request_id:
+          type: string
+          pattern: "^[0-9a-f]{32}$"
+          description: The X-Request-Id of the last API response the page received.
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details with the extensions of ADR-0013.
+      required: [type, title, status, code, request_id]
+      properties:
+        type:
+          type: string
+          example: /errors/validation_failed
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+          description: For logs and debugging; the front-end never shows it.
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldError"
+        request_id:
+          type: string
+          description: Trace id of the request, the same as in the logs (ADR-0015).
+    FieldError:
+      type: object
+      required: [field, code]
+      properties:
+        field:
+          type: string
+        code:
+          $ref: "#/components/schemas/FieldErrorCode"
+    ErrorCode:
+      type: string
+      enum:
+        - unauthenticated
+        - invalid_credentials
+        - not_found
+        - password_reset_invalid
+        - email_taken
+        - subject_name_taken
+        - document_name_taken
+        - quiz_in_progress
+        - quiz_preparation_running
+        - no_questions_to_retry
+        - quiz_not_in_progress
+        - answer_exists
+        - question_out_of_order
+        - report_exists
+        - file_too_large
+        - not_a_pdf
+        - validation_failed
+        - too_many_attempts
+        - invalid_cursor
+        - malformed_request
+        - internal_error
+    FieldErrorCode:
+      type: string
+      enum:
+        - required
+        - too_long
+        - invalid_format
+        - invalid_password
+        - invalid_option
