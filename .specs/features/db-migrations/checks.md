@@ -139,3 +139,7 @@ Cost: 11 Go tests, 8 shell proofs.
 ## Handoff
 
 - S1-S5 together ≈ 25k tokens (about 20 new or changed files - two migrations, the `migrations` package, `app/ports.go`, the `UnitOfWork` adapter and its tests, `NewPool`, `testsupport`, `sqlc.yaml`, `Makefile`, `readme.md`, `go.mod`, the shell proofs - ~80 KB, of which the River migration SQL is ~30 KB written once), under the 150k budget - one builder
+
+- **Boundary:** C1-C20 closed at `1fb4d33`; every proof green at that commit (`readme_clean_clone` and the front-end need Node.js 24, `source ~/.nvm/nvm.sh && nvm use 24`, as in item 0003)
+- **Settled mid-build:** Landing door 6 said "default options", but `otelpgx` v0.13 also traces connection acquire, which would make every `/readyz` ping a span (AC 14) - door 8 added with `WithDisableAcquireTracer`, recorded after the code rather than before it; C15 runs the ping on a pool whose connection is already open, the probe's real situation, because a cold pool records one `connect` span (not a query); `testsupport` also exports `EmptyPostgres` and `Migrations`, which the migration tests need to go down; the query span of C13 is asserted as a direct child of the parent, with pgx's `prepare` step nesting below it; `export_test.go` gives the tests SQL on the transaction, since `app.Tx` has no repository yet
+- **Abandoned:** keeping `postgres_test.go` in the internal package - it imports `testsupport`, which now imports the adapter, an import cycle

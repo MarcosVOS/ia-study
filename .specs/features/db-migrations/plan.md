@@ -41,8 +41,8 @@ Reuses the pgx pool and its `Ping` health check (item 0001), the OpenTelemetry t
 | --- | --- |
 | domain | new term: `UnitOfWork` - the port a use case asks for a transaction; lives in `app/`. Already named in ADR-0021 and `docs/architecture.md` |
 | stored data | nothing to migrate - the database is empty; the first migration creates the extension and the River tables |
-| `api/internal/adapters/out/postgres` | `NewPool` gains the query tracer; the `/readyz` ping of the `api` and the `worker` keeps using the same pool |
-| `Makefile` | gains `migrate` and `migrate-down`; `dev` runs `migrate` after `up` |
+| `api/internal/adapters/out/postgres` | `NewPool` gains the query tracer; the `/readyz` ping of the `api` and the `worker` keeps using the same pool; the existing `postgres_test.go` moves to the external `postgres_test` package (package clause and `postgres.NewPool` qualifier only), because `testsupport` now imports the adapter and an internal test would form an import cycle (changed during the build) |
+| `Makefile` | gains `migrate` and `migrate-down`; `dev` runs `migrate` after `up`; the `help` column widens to fit `migrate-down` |
 | `readme.md` | "Como rodar localmente" gains the migrate step and the two targets in "Atalhos com make" |
 | `api/go.mod` | gains `goose`, `river`, `riverpgxv5`, `otelpgx`; `goose`, `river` and `sqlc` CLIs pinned as Go `tool`s |
 | `api/cmd/worker/main.go` | the package comment says queues are consumed "from item 0004"; it changes to say the worker consumes them once the first job exists |
@@ -67,6 +67,8 @@ Reuses the pgx pool and its `Ping` health check (item 0001), the OpenTelemetry t
 | 5. Constraint translation in one place | the adapter is built with `map[string]error` from constraint name to domain error; `Do` returns `fmt.Errorf("%w: %w", domainErr, pgErr)` for a `*pgconn.PgError` whose `ConstraintName` is registered, and the original error otherwise; the map lives next to the adapter and is empty until the first domain constraint (item 0009) | translating in each repository - ADR-0021 rule 4 asks for one place; matching on the message text - changes with the PostgreSQL locale and version |
 | 6. Query spans | `otelpgx` as the pool's `ConnConfig.Tracer`, default options: the statement text is recorded, parameter values never are | a hand-written `pgx.QueryTracer` - same output, more code to keep; `otelpgx.WithIncludeQueryParameters` - would put student data in spans (ADR-0015) |
 | 7. Integration test base | `testsupport.Postgres(t) *pgxpool.Pool`: one container per call, image from `compose.yaml`, every migration of `migrations.FS` applied with goose, container removed at test cleanup | a shared container across packages - Go runs packages as separate processes, so sharing needs an external lifecycle; a mocked database - ADR-0017 forbids it |
+
+| 8. Connection acquire not traced (added during the build) | `otelpgx.NewTracer(otelpgx.WithDisableAcquireTracer())`; a new connection still records one `connect` span | the default acquire tracer - every `/readyz` ping every few seconds would record a span, contradicting AC 14 |
 
 - Nothing else in this change is hard to reverse
 
