@@ -159,6 +159,7 @@ Os `code` que esta API usa, para o enum do contrato (ADR-0013).
 | `validation_failed` | 422 | Todas com corpo; detalhes em `errors` (`invalid_password`, `invalid_option` e os de formato) |
 | `too_many_attempts` | 429 | Login, erros do front-end |
 | `invalid_cursor` | 400 | Listas paginadas |
+| `malformed_request` | 400 | Todas com corpo: JSON inválido ou de tipo diferente do contrato |
 | `internal_error` | 500 | Todas |
 
 ## Cobertura
