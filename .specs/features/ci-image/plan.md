@@ -57,8 +57,8 @@ exits, then `api` and `worker` start from the same image against the Compose net
 | process | tags carry the Release's opening sentence in the annotation body, and the release workflow creates the Release; `CLAUDE.md`'s tag and release rules change to say so (decided by the user) |
 | repository settings | `main` protected, merge commits only, branches deleted after merge - a change on GitHub, applied with the user's go-ahead |
 | `openapi.yaml` | `POST /client_errors` declares `security: []` (public by design, ADR-0015), so the linter's `security-defined` rule holds; generated code regenerated if it changes |
-| `web/` | gains ESLint (`npm run lint`); existing code is made to pass it without behaviour changes |
-| `api/` | gains `cmd/migrate` and `.golangci.yml`; any lint finding in existing code is fixed without behaviour changes |
+| `web/` | gains ESLint (`npm run lint`); one regex in `errors.test.ts` written `/\\n {4}\\S/` instead of four literal spaces (`no-regex-spaces`), same match |
+| `api/` | gains `cmd/migrate` and `.golangci.yml`; lint findings in existing code fixed without behaviour changes: `attribute.Value.Emit` (deprecated) replaced by `String` in `redact.go` and two tests, the unused test helper `without` removed from `config_test.go`; `go.mod` requires the go1.27.3 toolchain (door 12) |
 | `compose.yaml` | gains the profile `app` (`migrate`, `api`, `worker`); the default `docker compose up` is unchanged |
 | `readme.md` | documents the profile `app` and the CI checks |
 | domain | nothing |
@@ -87,6 +87,9 @@ exits, then `api` and `worker` start from the same image against the Compose net
 | 9. Contract linter | `npx @redocly/cli@2.71.0 lint openapi.yaml` with `redocly.yaml` extending `recommended`, `info-license` off (the product is not licensed) | Spectral - needs a ruleset written from scratch for the same result |
 | 10. Profile `app` | services `migrate`, `api`, `worker` from the image built by Compose (`build: api`), `profiles: [app]`, env from `.env` with `DATABASE_URL` and `S3_ENDPOINT` pointing at `postgres` and `seaweedfs`, addresses `0.0.0.0:<port>`, ports on `127.0.0.1` as in DEV (8080, 8081, 8082), health checks `curl -fsS http://127.0.0.1:<health>/readyz` | a second `.env` file - two places to keep in sync |
 
+| 11. Fail-safe path filter (added during the build) | every filtered job's `if:` is `!cancelled() && (needs.changes.result != 'success' \|\| needs.changes.outputs.<x> == 'true')`: when the filter job fails, every job runs | plain `needs.changes.outputs.<x> == 'true'` - a failing filter would skip every job, and skipped required checks count as passed |
+| 12. Minimum Go toolchain (added during the build) | `toolchain go1.27.3` in `api/go.mod`; the image builds on `golang:1.27.3-trixie` | staying on go1.27.2 - `govulncheck` reports GO-2026-6809 (`crypto/x509`) reachable from the code, fixed in 1.27.3 |
+| 13. Lint exclusions (added during the build) | `.golangci.yml`: the `std-error-handling` exclusion preset, and `errcheck` ignoring `(*telemetry.Telemetry).Shutdown`; `max-same-issues: 0` | fixing every deferred `Close` and `Shutdown` - noise at call sites where the error has nowhere to go |
 - Nothing else in this change is hard to reverse
 
 ## Criteria
