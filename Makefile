@@ -4,10 +4,10 @@
 export
 
 .DEFAULT_GOAL := help
-.PHONY: help env up down dev api worker web generate check-generated build test test-dev
+.PHONY: help env up down migrate migrate-down dev api worker web generate check-generated build test test-dev
 
 help: ## List the targets
-	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-13s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 env: ## Create .env from .env.example if it does not exist
 	@test -f .env || cp .env.example .env
@@ -18,7 +18,13 @@ up: env ## Start the dependencies and wait until they are healthy
 down: ## Stop the dependencies, keeping their data
 	docker compose down
 
-dev: up ## Start the dependencies, then the api, the worker and the front-end together (Ctrl-C stops all three)
+migrate: env ## Apply the pending migrations
+	go -C api tool goose -dir migrations postgres "$(DATABASE_URL)" up
+
+migrate-down: env ## Undo the last migration
+	go -C api tool goose -dir migrations postgres "$(DATABASE_URL)" down
+
+dev: up migrate ## Start the dependencies, apply the migrations, then the api, the worker and the front-end together (Ctrl-C stops all three)
 	@$(MAKE) --no-print-directory -j3 api worker web
 
 api: env ## Run the api

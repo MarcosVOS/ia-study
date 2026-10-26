@@ -1,4 +1,4 @@
-// Command worker will consume the job queues (ADR-0008, from item 0004). For now it
+// Command worker will consume the job queues (ADR-0008) once the first job exists. For now it
 // serves only the health probes on its internal address.
 package main
 

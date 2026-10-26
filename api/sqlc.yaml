@@ -1,0 +1,13 @@
+# sqlc (ADR-0009): typed Go from hand-written SQL. The schema is read from the goose
+# migrations. The first query, and with it make generate and the drift check, arrive
+# with item 0006.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: migrations
+    queries: internal/adapters/out/postgres/queries
+    gen:
+      go:
+        package: db
+        out: internal/adapters/out/postgres/db
+        sql_package: pgx/v5
