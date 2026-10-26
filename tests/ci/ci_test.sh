@@ -48,6 +48,11 @@ test_ci_job_names() {
 	done
 }
 
+test_ci_concurrency() {
+	[ "$(wf "$WF/ci.yml" "w['concurrency']")" = '{"group": "ci-${{ github.event.pull_request.number || github.ref }}", "cancel-in-progress": true}' ] ||
+		fail "ci.yml does not cancel superseded runs of the same pull request"
+}
+
 test_ci_path_filters() {
 	local filters
 	filters="$(wf "$WF/ci.yml" "__import__('yaml').safe_load([s for s in w['jobs']['changes']['steps'] if s.get('id') == 'filter'][0]['with']['filters'])")"
