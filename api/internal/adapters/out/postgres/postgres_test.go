@@ -1,4 +1,4 @@
-package postgres
+package postgres_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
+	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
 )
 
@@ -24,7 +25,7 @@ func TestPingReal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pool, err := NewPool(url)
+	pool, err := postgres.NewPool(url)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +38,7 @@ func TestPingReal(t *testing.T) {
 }
 
 func TestPingUnreachable(t *testing.T) {
-	pool, err := NewPool("postgres://iastudy:iastudy@127.0.0.1:1/iastudy?sslmode=disable")
+	pool, err := postgres.NewPool("postgres://iastudy:iastudy@127.0.0.1:1/iastudy?sslmode=disable")
 	if err != nil {
 		t.Fatalf("creating the pool must not need the server: %v", err)
 	}
