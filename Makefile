@@ -24,7 +24,8 @@ migrate: env ## Apply the pending migrations
 migrate-down: env ## Undo the last migration
 	go -C api tool goose -dir migrations postgres "$(DATABASE_URL)" down
 
-dev: up migrate ## Start the dependencies, apply the migrations, then the api, the worker and the front-end together (Ctrl-C stops all three)
+dev: up ## Start the dependencies, apply the migrations, then the api, the worker and the front-end together (Ctrl-C stops all three)
+	@$(MAKE) --no-print-directory migrate
 	@$(MAKE) --no-print-directory -j3 api worker web
 
 api: env ## Run the api
