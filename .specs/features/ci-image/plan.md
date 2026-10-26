@@ -55,6 +55,7 @@ exits, then `api` and `worker` start from the same image against the Compose net
 | --- | --- |
 | process | merging to `main` is only by pull request with the required checks green; `CLAUDE.md` loses the "until the GitHub remote exists, merge locally" clause (ADR-0019 consequence) |
 | process | tags carry the Release's opening sentence in the annotation body, and the release workflow creates the Release; `CLAUDE.md`'s tag and release rules change to say so (decided by the user) |
+| CI runs | a new push or title edit on a pull request cancels the run it supersedes (`concurrency` in `ci.yml`, added during the build at the user's request) |
 | repository settings | `main` protected, merge commits only, branches deleted after merge - a change on GitHub, applied with the user's go-ahead |
 | `openapi.yaml` | `POST /client_errors` declares `security: []` (public by design, ADR-0015), so the linter's `security-defined` rule holds; generated code regenerated if it changes |
 | `web/` | gains ESLint (`npm run lint`); one regex in `errors.test.ts` written `/\\n {4}\\S/` instead of four literal spaces (`no-regex-spaces`), same match |

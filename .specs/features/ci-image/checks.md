@@ -170,3 +170,9 @@ Cost: 3 Go tests, ~22 local shell proofs, 6 live proofs.
 - **Boundary:** C1-C2, C5, C7, C9-C13, C15-C22, C24-C27 green locally at `a631434`; the live proofs C3, C6 and C8 run on PR #6 and throwaway PRs from `feature/ci-image`; C4, C14 and C23 can only run after the merge (C4 needs the workflows on `main`, C14 the protection, C23 the v0.6.0 tag)
 - **Settled mid-build:** doors 11-13 added to the plan (fail-safe filter, go1.27.3 toolchain, lint exclusions), recorded after the code; `git-cliff` runs through `npx git-cliff@2.14.2` inside `scripts/release-notes.sh` instead of `orhun/git-cliff-action`, so the same script runs locally and in the workflow; the `app` probe of C5 imports `adapters/in/health`, because the postgres and s3 adapters (and their tests) import `app` and the import cycle stops the type check before `depguard`; `app_profile_up` empties the DEV database's `public` schema to prove `migrate` from empty (no domain table exists yet); `Título do PR` re-runs on `edited`, which re-runs the whole workflow - a title edit cannot skip a failing job
 - **Abandoned:** an `app` probe importing `adapters/out/postgres` or `adapters/out/s3` - import cycles in test packages
+
+After the first live run (C3, C6 and C8 green; PR #6 found the front-end job missing the root
+`.env` that `vite.config.ts` reads, fixed in `4b1ebb1`), two speed-ups asked by the user: `ci.yml`
+cancels a superseded run of the same pull request (`concurrency`, proven locally by
+`ci_concurrency`), and C6 and C8 wait only for the check they examine (`wait_check`) instead of
+every check of the throwaway pull request.

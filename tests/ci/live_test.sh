@@ -33,6 +33,22 @@ wait_checks() {
 	fail "checks of PR $1 did not finish in 30 minutes"
 }
 
+# wait_check <pr> <name>: waits until that one check finished (up to 30 min) and prints
+# its bucket; the rest of the checks keep running.
+wait_check() {
+	local i out b
+	for ((i = 0; i < 360; i++)); do
+		out="$(gh pr checks "$1" --json name,bucket,link 2>/dev/null || true)"
+		b="$(echo "${out:-[]}" | jq -r --arg n "$2" '[.[] | select(.name == $n)][0].bucket // "missing"')"
+		if [ "$b" != missing ] && [ "$b" != pending ]; then
+			echo "$out"
+			return 0
+		fi
+		sleep 5
+	done
+	fail "check '$2' of PR $1 did not finish in 30 minutes"
+}
+
 bucket() { echo "$1" | jq -r --arg n "$2" '[.[] | select(.name == $n)][0].bucket // "missing"'; }
 
 PR=""
@@ -90,7 +106,7 @@ test_docs_only_pr_skips() {
 test_domain_import_fails() {
 	throwaway_pr domain-import "test: throwaway domain import of an adapter" change_domain_import
 	local checks link run
-	checks="$(wait_checks "$PR")"
+	checks="$(wait_check "$PR" Go)"
 	[ "$(bucket "$checks" Go)" = fail ] || fail "'Go' is $(bucket "$checks" Go), want fail"
 	link="$(echo "$checks" | jq -r '[.[] | select(.name == "Go")][0].link')"
 	run="$(echo "$link" | sed -E 's|.*/runs/([0-9]+)/.*|\1|')"
@@ -100,7 +116,7 @@ test_domain_import_fails() {
 test_bad_title_fails() {
 	throwaway_pr bad-title "Update stuff" change_docs
 	local checks
-	checks="$(wait_checks "$PR")"
+	checks="$(wait_check "$PR" 'Título do PR')"
 	[ "$(bucket "$checks" 'Título do PR')" = fail ] || fail "'Título do PR' is $(bucket "$checks" 'Título do PR'), want fail"
 }
 
