@@ -30,4 +30,6 @@ commit_parsers = [
   { message = "^docs", group = "<!-- 6 -->Documentação" },
   { message = "^style", group = "<!-- 7 -->Estilo" },
   { message = "^chore", group = "<!-- 8 -->Tarefas" },
+  { message = "^perf", group = "<!-- 9 -->Desempenho" },
+  { message = "^revert", group = "<!-- 10 -->Reversões" },
 ]
