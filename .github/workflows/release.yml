@@ -1,0 +1,38 @@
+# Release (ADR-0019, CLAUDE.md): a pushed tag v* runs every CI job on the tagged commit
+# and, all green, creates the GitHub Release. The notes are the tag annotation's body
+# followed by the commits since the previous tag (scripts/release-notes.sh).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    with:
+      all: true
+
+  release:
+    name: Release
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # checkout may leave the tag lightweight; fetch the annotated tag objects.
+      - run: git fetch --force --tags origin
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+      - run: scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+        env:
+          GH_TOKEN: ${{ github.token }}

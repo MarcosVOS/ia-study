@@ -82,6 +82,16 @@ docker compose --profile observability up -d --wait
 
 No `.env`, preencha `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` e reinicie a API e o worker. O Grafana fica em http://localhost:3000; cada requisição tem um `request_id`, que liga o log ao trace. Com a variável vazia, nada é enviado.
 
+### A aplicação em containers (opcional)
+
+O profile `app` constrói a imagem da aplicação (ADR-0020) e roda a partir dela o `migrate`, que leva o banco à versão mais recente e termina, e depois a API e o worker. Serve para testar a imagem antes do deploy. Pare antes a API e o worker que rodam na máquina, porque as portas são as mesmas:
+
+```
+docker compose --profile app up -d --build --wait
+```
+
+Para parar só os containers da aplicação: `docker compose --profile app rm -sf migrate api worker`.
+
 ### Atalhos com make
 
 O `Makefile` da raiz roda os mesmos comandos, carregando o `.env` sozinho. `make` lista os alvos:
@@ -103,4 +113,7 @@ make generate     # regenera o código Go e os tipos TypeScript a partir do open
 ```
 go -C api test ./...                        # unidade e integração (precisa do Docker)
 tests/dev/dev_env_test.sh <teste>           # ambiente DEV; sem argumento, lista os testes
+tests/ci/ci_test.sh <teste>                 # CI, imagem e release, localmente; sem argumento, lista os testes
 ```
+
+Todo pull request para o `main` roda o CI (`.github/workflows/ci.yml`, ADR-0019): contrato, código gerado, Go, vulnerabilidades, testes Go, migrations, front-end, imagem e o título do PR. O merge só acontece com os checks obrigatórios verdes.

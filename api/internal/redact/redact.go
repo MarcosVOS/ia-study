@@ -66,7 +66,7 @@ func Attr(a slog.Attr) slog.Attr {
 
 // KeyValue applies the rule to a span attribute.
 func KeyValue(kv attribute.KeyValue) attribute.KeyValue {
-	if v, ok := value(string(kv.Key), kv.Value.Emit()); ok {
+	if v, ok := value(string(kv.Key), kv.Value.String()); ok {
 		return attribute.String(string(kv.Key), v)
 	}
 	return kv

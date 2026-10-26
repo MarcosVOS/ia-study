@@ -4,7 +4,7 @@ import { errorMessages, fieldMessages, toUserError } from './errors';
 
 function contractEnum(name: string): string[] {
 	const yaml = readFileSync(new URL('../../../../openapi.yaml', import.meta.url), 'utf8');
-	const block = yaml.split(`\n    ${name}:\n`)[1].split(/\n    \S/)[0];
+	const block = yaml.split(`\n    ${name}:\n`)[1].split(/\n {4}\S/)[0];
 	return [...block.matchAll(/^\s+- (\w+)$/gm)].map((m) => m[1]);
 }
 

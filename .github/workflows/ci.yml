@@ -1,0 +1,217 @@
+# CI (ADR-0019): the checks of every pull request to main. Each job is filtered by the
+# paths it verifies; a skipped job counts as passed for branch protection. If the path
+# filter itself fails, every job runs. The release workflow calls this one with
+# all: true, which runs every job.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+  workflow_call:
+    inputs:
+      all:
+        description: Run every job, ignoring the paths
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# A new push or title edit on the same pull request cancels the run it supersedes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Caminhos
+    runs-on: ubuntu-latest
+    outputs:
+      contract: ${{ inputs.all || steps.filter.outputs.contract == 'true' }}
+      generated: ${{ inputs.all || steps.filter.outputs.generated == 'true' }}
+      go: ${{ inputs.all || steps.filter.outputs.go == 'true' }}
+      vuln: ${{ inputs.all || steps.filter.outputs.vuln == 'true' }}
+      migrations: ${{ inputs.all || steps.filter.outputs.migrations == 'true' }}
+      web: ${{ inputs.all || steps.filter.outputs.web == 'true' }}
+      image: ${{ inputs.all || steps.filter.outputs.image == 'true' }}
+    steps:
+      - uses: dorny/paths-filter@v4
+        id: filter
+        if: ${{ !inputs.all }}
+        with:
+          filters: |
+            contract:
+              - openapi.yaml
+              - redocly.yaml
+              - '.github/workflows/**'
+            generated:
+              - openapi.yaml
+              - 'api/**'
+              - 'web/**'
+              - scripts/check-generated.sh
+              - '.github/workflows/**'
+            go:
+              - 'api/**'
+              - openapi.yaml
+              - compose.yaml
+              - '.github/workflows/**'
+            vuln:
+              - 'api/**'
+              - '.github/workflows/**'
+            migrations:
+              - 'api/migrations/**'
+              - compose.yaml
+              - Makefile
+              - '.github/workflows/**'
+            web:
+              - 'web/**'
+              - openapi.yaml
+              - '.github/workflows/**'
+            image:
+              - 'api/**'
+              - '.github/workflows/**'
+
+  contract:
+    name: Contrato
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.contract == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+      - run: npx --yes @redocly/cli@2.71.0 lint openapi.yaml
+
+  generated:
+    name: Código gerado
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.generated == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - run: make check-generated
+
+  go:
+    name: Go
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.go == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l api)"
+          if [ -n "$unformatted" ]; then echo "Not gofmt-formatted:"; echo "$unformatted"; exit 1; fi
+      - run: go -C api vet ./...
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          working-directory: api
+      - run: go -C api build ./cmd/api ./cmd/worker ./cmd/migrate
+
+  vuln:
+    name: Vulnerabilidades Go
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.vuln == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - run: go -C api run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+
+  tests:
+    name: Testes Go
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.go == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - run: go -C api test ./... -count=1
+
+  migrations:
+    name: Migrations
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.migrations == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - run: cp .env.example .env
+      - run: docker compose up -d --wait postgres
+      - run: make migrate
+      - run: make migrate-down
+
+  web:
+    name: Front-end
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.web == 'true') }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # vite.config.ts reads the API address from the root .env.
+      - run: cp ../.env.example ../.env
+      - run: npm ci
+      - run: npm run check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  image:
+    name: Imagem
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.image == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: api
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  title:
+    name: Título do PR
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/check-pr-title.sh
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}

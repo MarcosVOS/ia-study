@@ -277,9 +277,9 @@ func TestSpanExportRedacts(t *testing.T) {
 	}
 	got := map[string]string{}
 	for _, kv := range spans[0].Attributes {
-		got[string(kv.Key)] = kv.Value.Emit()
+		got[string(kv.Key)] = kv.Value.String()
 		for _, v := range values {
-			if strings.Contains(kv.Value.Emit(), v) {
+			if strings.Contains(kv.Value.String(), v) {
 				t.Errorf("attribute %s leaks %q", kv.Key, v)
 			}
 		}
