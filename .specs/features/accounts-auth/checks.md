@@ -82,6 +82,7 @@ Proof: `go -C api test ./internal/adapters/in/http -run '^TestCreateSession/too_
 
 **C19** - `Retry-After` is the whole seconds, rounded up, until the oldest of the last five failures is 15 minutes old: failures aged 10 min, 9, 8, 7 and 6 give a value in `[300, 301]` (AC 13)
 Proof: `go -C api test ./internal/app/account -run '^TestLogIn/retry_after$'`
+Proof: `go -C api test ./internal/adapters/in/http -run '^TestCreateSession/too_many_attempts$'` (added after verification: the exact header, rounded up, at the boundary)
 
 **C20** - `" Ana@X.com "` logs into `ana@x.com`, and failures under both spellings count against one limit (AC 14)
 Proof: `go -C api test ./internal/app/account -run '^TestLogIn/normalized_email$'`
