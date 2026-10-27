@@ -3,6 +3,7 @@ package migrations_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"io/fs"
 	"testing"
 	"testing/fstest"
@@ -42,6 +43,21 @@ func objects(t *testing.T, url string) (unaccent, riverJob bool, riverTables int
 		t.Fatal(err)
 	}
 	return
+}
+
+func tableExists(t *testing.T, url, table string) bool {
+	t.Helper()
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	var ok bool
+	if err := conn.QueryRow(ctx, `SELECT to_regclass('public.' || $1) IS NOT NULL`, table).Scan(&ok); err != nil {
+		t.Fatal(err)
+	}
+	return ok
 }
 
 func version(t *testing.T, url string) int64 {
@@ -89,10 +105,12 @@ func TestDownOneThenUp(t *testing.T) {
 	if got := version(t, url); got != latest-1 {
 		t.Fatalf("version after down = %d, want %d", got, latest-1)
 	}
-	// The last migration is the River one; the earlier one's extension stays.
-	unaccent, riverJob, riverTables := objects(t, url)
-	if !unaccent || riverJob || riverTables != 0 {
-		t.Fatalf("after down: unaccent=%v river_job=%v river tables=%d; want true, false, 0", unaccent, riverJob, riverTables)
+	// The last migration is the accounts one; the earlier ones' objects stay.
+	if users := tableExists(t, url, "users"); users {
+		t.Fatal("after down: users still exists, want the last migration undone")
+	}
+	if unaccent, riverJob, _ := objects(t, url); !unaccent || !riverJob {
+		t.Fatalf("after down: unaccent=%v river_job=%v, want the earlier migrations kept", unaccent, riverJob)
 	}
 	if _, err := p.Up(ctx); err != nil {
 		t.Fatalf("up after down: %v", err)
@@ -100,8 +118,8 @@ func TestDownOneThenUp(t *testing.T) {
 	if got := version(t, url); got != latest {
 		t.Fatalf("version after up again = %d, want %d", got, latest)
 	}
-	if unaccent, riverJob, _ := objects(t, url); !unaccent || !riverJob {
-		t.Fatalf("after up again: unaccent=%v river_job=%v, want both", unaccent, riverJob)
+	if unaccent, riverJob, _ := objects(t, url); !unaccent || !riverJob || !tableExists(t, url, "users") {
+		t.Fatalf("after up again: unaccent=%v river_job=%v users=%v, want all", unaccent, riverJob, tableExists(t, url, "users"))
 	}
 }
 
@@ -128,7 +146,9 @@ func TestDownToZero(t *testing.T) {
 
 func TestFailingMigrationStopsAtLastGood(t *testing.T) {
 	url := testsupport.EmptyPostgres(t)
-	broken := fstest.MapFS{"00003_broken.sql": {Data: []byte("-- +goose Up\nSELECT * FROM no_such_table;\n\n-- +goose Down\nSELECT 1;\n")}}
+	// The broken migration comes right after the last real one.
+	name := fmt.Sprintf("%05d_broken.sql", fileCount(t)+1)
+	broken := fstest.MapFS{name: {Data: []byte("-- +goose Up\nSELECT * FROM no_such_table;\n\n-- +goose Down\nSELECT 1;\n")}}
 	files, err := fs.Glob(migrations.FS, "*.sql")
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +170,7 @@ func TestFailingMigrationStopsAtLastGood(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := p.Up(context.Background()); err == nil {
-		t.Fatal("up with a failing third migration returned nil, want an error")
+		t.Fatal("up with a failing last migration returned nil, want an error")
 	}
 	if got, want := version(t, url), fileCount(t); got != want {
 		t.Fatalf("version after the failure = %d, want %d (the last good migration)", got, want)

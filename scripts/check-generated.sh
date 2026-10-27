@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Fails when the code generated from openapi.yaml is stale (ADR-0010). Generates into a
-# temporary directory and compares; the working tree is not touched.
+# Fails when the code generated from openapi.yaml (ADR-0010) or by sqlc from the
+# queries and migrations (ADR-0009) is stale. Generates into a temporary directory, or
+# lets sqlc diff, and compares; the working tree is not touched.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp="$(mktemp -d)"
@@ -14,6 +15,7 @@ go -C "$ROOT/api" tool oapi-codegen -config "$tmp/oapi-codegen.yaml" "$ROOT/open
 stale=()
 cmp -s "$tmp/api.gen.go" "$ROOT/api/internal/adapters/in/http/api.gen.go" || stale+=("api/internal/adapters/in/http/api.gen.go")
 cmp -s "$tmp/schema.d.ts" "$ROOT/web/src/lib/api/schema.d.ts" || stale+=("web/src/lib/api/schema.d.ts")
+go -C "$ROOT/api" tool sqlc diff -f sqlc.yaml >/dev/null || stale+=("api/internal/adapters/out/postgres/db")
 if [ ${#stale[@]} -gt 0 ]; then
 	echo "Generated code is stale; run 'make generate':" >&2
 	printf '  %s\n' "${stale[@]}" >&2

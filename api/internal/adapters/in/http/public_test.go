@@ -163,13 +163,15 @@ func checkProblem(t *testing.T, label string, r response, status int, code Error
 	}
 }
 
-type failing struct{}
+// failing and panicking override only ReportClientError; the embedded interface
+// satisfies the other routes, which these tests never call.
+type failing struct{ StrictServerInterface }
 
 func (failing) ReportClientError(context.Context, ReportClientErrorRequestObject) (ReportClientErrorResponseObject, error) {
 	return nil, errors.New("database password=hunter2 rejected")
 }
 
-type panicking struct{}
+type panicking struct{ StrictServerInterface }
 
 func (panicking) ReportClientError(context.Context, ReportClientErrorRequestObject) (ReportClientErrorResponseObject, error) {
 	panic("nil map write in secret module")
@@ -394,7 +396,7 @@ func TestEveryCodeHasStatusAndTitle(t *testing.T) {
 	codes := []ErrorCode{Unauthenticated, InvalidCredentials, NotFound, PasswordResetInvalid, EmailTaken,
 		SubjectNameTaken, DocumentNameTaken, QuizInProgress, QuizPreparationRunning, NoQuestionsToRetry,
 		QuizNotInProgress, AnswerExists, QuestionOutOfOrder, ReportExists, FileTooLarge, NotAPdf,
-		ValidationFailed, TooManyAttempts, InvalidCursor, MalformedRequest, InternalError}
+		ValidationFailed, TooManyAttempts, InvalidCursor, MalformedRequest, InternalError, CrossOriginRequest}
 	for _, c := range codes {
 		if !c.Valid() {
 			t.Errorf("%s is not a contract code", c)

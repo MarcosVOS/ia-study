@@ -43,6 +43,18 @@ Toda tela depois do login tem o mesmo cabeçalho: o nome do produto, que leva a 
 +--------------------------------------------------------------+
 ```
 
+## Convenções de interface
+
+Valem para todas as telas e modais e não são repetidas neles.
+
+- **Uma ação principal por tela.** O botão da ação que o aluno mais provavelmente quer fica em destaque (nos desenhos, `[[Assim]]`); as outras ações são botões comuns ou links.
+- **Botões dizem o que fazem.** Verbo e objeto ("Apagar PDF", "Encerrar sessão"), nunca "OK" ou "Sim". Em modais de confirmação, "Cancelar" fica à esquerda e a ação destrutiva à direita, com o foco inicial em "Cancelar".
+- **Teclado.** O primeiro campo de cada formulário já vem com o foco; Enter envia o formulário; Esc fecha o modal, como "Cancelar".
+- **Campos de senha.** Têm "Mostrar" para ver o que foi digitado e aceitam o preenchimento do gerenciador de senhas do navegador.
+- **Confirmação de sucesso.** Uma ação que fecha um modal e muda pouco na tela (criar, renomear, apagar, reportar) mostra um aviso curto no rodapé ("Disciplina criada", "Questão reportada"), que some sozinho.
+- **Ações destrutivas fora do caminho.** Apagar disciplina e apagar PDF ficam num menu "⋯", longe das ações de estudo, para não serem clicadas por engano.
+- **Tela estreita.** As telas funcionam na largura de um celular: as colunas viram linhas e os botões de ação ocupam a largura toda.
+
 ## Fluxo de navegação
 
 ```mermaid
@@ -83,8 +95,11 @@ flowchart TD
     T09 -.->|questão com problema| M06([M-06 Reportar questão])
     T09 -.->|encerrar| M05
     M05 -->|confirmado| T06
+    M05 -->|confirmado, vindo de M-04| T07
     T10 -.->|refazer as que errei| M07
     T10 -->|voltar à disciplina| T06
+    T10 -->|ver respostas| T12
+    T10 -->|sem erros: nova sessão| T07
 
     T06 -->|histórico| T11[T-11 Histórico]
     T11 -->|abrir sessão| T12[T-12 Detalhe da sessão]
@@ -117,12 +132,16 @@ As listas de T-05, T-06 e T-11 carregam por páginas (ADR-0014): ao chegar ao fi
 ```
 +--------------------------------------+
 | Criar conta                          |
+| Guarde suas disciplinas e seu        |
+| histórico.                           |
 |                                      |
-| E-mail  [__________________________] |
-| Senha   [__________________________] |
-|         pelo menos 8 caracteres      |
+| E-mail                               |
+| [__________________________________] |
+| Senha                                |
+| [__________________________][Mostrar]|
+| pelo menos 8 caracteres              |
 |                                      |
-| [Criar conta]                        |
+| [[        Criar conta            ]]  |
 |                                      |
 | Já tem conta? Entrar                 |
 +--------------------------------------+
@@ -132,7 +151,7 @@ As listas de T-05, T-06 e T-11 carregam por páginas (ADR-0014): ao chegar ao fi
 | ------ | ------------- |
 | Carregando | Botão desabilitado enquanto a conta é criada. |
 | Vazio | — |
-| Erro | E-mail inválido ou senha curta: erro no campo. E-mail já em uso: mensagem com o atalho "Recuperar senha" (T-03). |
+| Erro | E-mail inválido ou senha curta: erro no campo, mostrado ao sair do campo ou ao enviar; o erro some assim que o campo é corrigido. "pelo menos 8 caracteres" fica sempre visível, para o aluno não descobrir a regra pelo erro. E-mail já em uso: mensagem com o atalho "Recuperar senha" (T-03), que leva o e-mail já preenchido. |
 | Sucesso | Vai para T-05, já logado. |
 
 ### T-02 Login
@@ -141,21 +160,24 @@ As listas de T-05, T-06 e T-11 carregam por páginas (ADR-0014): ao chegar ao fi
 +--------------------------------------+
 | Entrar                               |
 |                                      |
-| E-mail  [__________________________] |
-| Senha   [__________________________] |
+| E-mail                               |
+| [__________________________________] |
+| Senha                Esqueci a senha |
+| [__________________________][Mostrar]|
 |                                      |
-| [Entrar]                             |
+| [[           Entrar              ]]  |
 |                                      |
-| Esqueci a senha                      |
 | Não tem conta? Criar conta           |
 +--------------------------------------+
 ```
+
+"Esqueci a senha" fica junto do campo de senha, onde o aluno percebe que não lembra dela, e leva o e-mail digitado para T-03.
 
 | Estado | O que aparece |
 | ------ | ------------- |
 | Carregando | Botão desabilitado enquanto confere e-mail e senha. |
 | Vazio | — |
-| Erro | "E-mail ou senha inválidos", sem dizer qual dos dois. Limite de tentativas atingido: "muitas tentativas, tente de novo em 15 minutos". |
+| Erro | "E-mail ou senha inválidos", sem dizer qual dos dois, acima do formulário; o e-mail continua preenchido e a senha é apagada. Limite de tentativas atingido: "muitas tentativas, tente de novo em 15 minutos" e o atalho "Esqueci a senha". |
 | Sucesso | Vai para T-05, ou para a tela que o aluno tentou abrir antes do login. |
 
 T-02 é também o destino do logout (US-03), da exclusão de conta (US-05) e de qualquer tela aberta sem login.
@@ -165,10 +187,28 @@ T-02 é também o destino do logout (US-03), da exclusão de conta (US-05) e de 
 ```
 +--------------------------------------+
 | Recuperar senha                      |
+| Enviamos um link para criar uma      |
+| senha nova.                          |
 |                                      |
-| E-mail  [__________________________] |
+| E-mail                               |
+| [__________________________________] |
 |                                      |
-| [Enviar link]                        |
+| [[         Enviar link           ]]  |
+|                                      |
+| Voltar ao login                      |
++--------------------------------------+
+
+Depois de enviar
++--------------------------------------+
+| Confira seu e-mail                   |
+|                                      |
+| Se aluno@exemplo.com estiver         |
+| cadastrado, enviamos um link. Ele    |
+| vale por 1 hora e só pode ser usado  |
+| uma vez.                             |
+|                                      |
+| Não chegou? Veja o spam ou           |
+| [Enviar de novo]                     |
 |                                      |
 | Voltar ao login                      |
 +--------------------------------------+
@@ -179,7 +219,7 @@ T-02 é também o destino do logout (US-03), da exclusão de conta (US-05) e de 
 | Carregando | Botão desabilitado enquanto o pedido é enviado. |
 | Vazio | — |
 | Erro | E-mail em formato inválido: erro no campo. |
-| Sucesso | "Se o e-mail estiver cadastrado, enviamos um link", exista a conta ou não. |
+| Sucesso | O formulário dá lugar a "Confira seu e-mail": "se o e-mail estiver cadastrado, enviamos um link", exista a conta ou não, com o e-mail digitado (para o aluno ver se errou), a validade do link, "Enviar de novo" e "Voltar ao login". |
 
 ### T-04 Nova senha
 
@@ -189,12 +229,15 @@ Aberta pelo link do e-mail.
 +--------------------------------------+
 | Nova senha                           |
 |                                      |
-| Senha   [__________________________] |
-|         pelo menos 8 caracteres      |
+| Senha nova                           |
+| [__________________________][Mostrar]|
+| pelo menos 8 caracteres              |
 |                                      |
-| [Salvar senha]                       |
+| [[     Salvar e entrar           ]]  |
 +--------------------------------------+
 ```
+
+Um campo só, com "Mostrar", no lugar de "repita a senha": o aluno confere o que digitou sem digitar duas vezes.
 
 | Estado | O que aparece |
 | ------ | ------------- |
@@ -238,9 +281,12 @@ Aberta pelo link do e-mail.
 | questões, sessões, respostas e       |
 | reportes.                            |
 |                                      |
-| Senha   [__________________________] |
+| Não pode ser desfeito.               |
 |                                      |
-| [Cancelar]          [Excluir conta]  |
+| Digite sua senha para confirmar      |
+| [__________________________][Mostrar]|
+|                                      |
+| [Cancelar]   [Excluir conta de vez]  |
 +--------------------------------------+
 ```
 
@@ -248,7 +294,7 @@ Aberta pelo link do e-mail.
 | ------ | ------------- |
 | Carregando | Botão desabilitado enquanto a conta é excluída. |
 | Vazio | — |
-| Erro | Senha errada: erro no campo, nada é apagado. |
+| Erro | Sem senha: "Excluir conta de vez" desabilitado. Senha errada: erro no campo, nada é apagado. |
 | Sucesso | Vai para T-02. |
 
 ## Disciplinas
@@ -261,21 +307,42 @@ Aberta pelo link do e-mail.
 +--------------------------------------------------------------+
 | IA Study                                     [Conta] [Sair]  |
 +--------------------------------------------------------------+
-| Disciplinas                              [+ Nova disciplina] |
-| [Buscar_____________________________]                        |
+| Disciplinas                            [[+ Nova disciplina]] |
+| [Buscar disciplina__________________]                        |
 |                                                              |
-| Banco de Dados                 3 PDFs                      > |
-| Gestão e Qualidade de Software 5 PDFs  sessão em andamento > |
-| Redes de Computadores          0 PDFs                      > |
+| +----------------------------------------------------------+ |
+| | Gestão e Qualidade de Software                         > | |
+| | 5 PDFs · ● sessão em andamento                           | |
+| +----------------------------------------------------------+ |
+| | Banco de Dados                                         > | |
+| | 3 PDFs                                                   | |
+| +----------------------------------------------------------+ |
+| | Redes de Computadores                                  > | |
+| | Nenhum PDF ainda                                         | |
+| +----------------------------------------------------------+ |
++--------------------------------------------------------------+
+
+Sem disciplinas
++--------------------------------------------------------------+
+| Disciplinas                                                  |
+|                                                              |
+|            Comece em três passos                             |
+|            1. Crie uma disciplina                            |
+|            2. Envie os PDFs da matéria                       |
+|            3. Pratique com questões tiradas deles            |
+|                                                              |
+|            [[+ Criar primeira disciplina]]                   |
 +--------------------------------------------------------------+
 ```
+
+A linha inteira é clicável, não só o ">". A marca "sessão em andamento" se destaca do resto da linha, para o aluno achar onde parou.
 
 | Estado | O que aparece |
 | ------ | ------------- |
 | Carregando | Lista com linhas de espera. |
-| Vazio | Sem disciplinas: "Crie sua primeira disciplina" e o botão "+ Nova disciplina". Busca sem resultado: "Nada encontrado para 'termo'". |
+| Vazio | Sem disciplinas: os três passos e o botão "+ Criar primeira disciplina"; a busca não aparece. Busca sem resultado: "Nada encontrado para 'termo'" e "Limpar busca". |
 | Erro | Falha ao carregar: "não foi possível carregar" e "Tentar de novo". |
-| Sucesso | As disciplinas, cada uma com o número de PDFs prontos e a marca "sessão em andamento" quando houver. Abrir uma leva a T-06. |
+| Sucesso | As disciplinas, cada uma com o número de PDFs prontos ("Nenhum PDF ainda" quando é zero) e a marca "sessão em andamento" quando houver. Abrir uma leva a T-06. |
 
 ### M-01 Nome da disciplina
 
@@ -296,7 +363,7 @@ O mesmo modal cria (T-05) e renomeia (T-06). Ao renomear, o campo vem com o nome
 | Carregando | Botão desabilitado enquanto salva. |
 | Vazio | — |
 | Erro | Nome vazio, só com espaços ou com mais de 100 caracteres: erro no campo. Nome já existe: "já existe uma disciplina com esse nome". |
-| Sucesso | Fecha o modal; a disciplina aparece na lista (criar) ou com o nome novo (renomear). |
+| Sucesso | Criar: fecha o modal e a disciplina aparece na lista, destacada por um instante, com o aviso "Disciplina criada". Renomear: fecha o modal e T-06 mostra o nome novo. |
 
 ### T-06 Disciplina
 
@@ -307,41 +374,68 @@ O centro do estudo de uma disciplina: a sessão em andamento, as ações de prat
 | IA Study                                     [Conta] [Sair]  |
 +--------------------------------------------------------------+
 | < Disciplinas                                                |
-| Gestão e Qualidade de Software        [Renomear] [Apagar]    |
+| Gestão e Qualidade de Software                           [⋯] |
 |                                                              |
 | +----------------------------------------------------------+ |
-| | Sessão em andamento: faltam 6 de 10 questões             | |
-| | [Retomar]                                     [Encerrar] | |
+| | Sessão em andamento · nova                               | |
+| | ████████░░░░░░░░  4 de 10 respondidas, faltam 6          | |
+| | [[Retomar]]                            Encerrar sessão   | |
 | +----------------------------------------------------------+ |
 |                                                              |
-| [Nova sessão]   [Refazer as que errei (12)]   Histórico >    |
+| Praticar                                                     |
+| [Nova sessão]   [Refazer as que errei (12)]                  |
+| Histórico de sessões >                                       |
 |                                                              |
-| PDFs                                          [Enviar PDF]   |
-| [Buscar_____________________________]                        |
-| aula-01-introducao.pdf          24 páginas      [Apagar]     |
-| aula-02-qualidade.pdf           31 páginas      [Apagar]     |
-| aula-03-metricas.pdf            processando...               |
-| aula-04-testes.pdf     recusado: PDF escaneado    [Fechar]   |
-| enviando aula-05-riscos.pdf     ███████░░░ 70%               |
+| PDFs (5)                                       [Enviar PDFs] |
+| [Buscar PDF_________________________]                        |
+| +- - - - - - - - - - - - - - - - - - - - - - - - - - - - -+ |
+| |  Solte os PDFs aqui. Só PDFs com texto selecionável.     | |
+| +- - - - - - - - - - - - - - - - - - - - - - - - - - - - -+ |
+| ! aula-04-testes.pdf                               [Fechar]  |
+|   Recusado: PDF escaneado. Só PDFs com texto selecionável.   |
+| enviando aula-05-riscos.pdf      ███████░░░ 70%              |
+| aula-01-introducao.pdf           24 páginas             [⋯]  |
+| aula-02-qualidade.pdf            31 páginas             [⋯]  |
+| aula-03-metricas.pdf             processando...              |
++--------------------------------------------------------------+
+```
+
+Sem sessão em andamento, "Nova sessão" passa a ser a ação principal (`[[Nova sessão]]`). Com sessão em andamento, a principal é "Retomar", e "Nova sessão" continua visível (abre M-04).
+
+Envios em curso e PDFs recusados ficam no topo da lista, fora da ordem alfabética, para o aluno ver o que precisa da atenção dele sem rolar.
+
+```
+Sem PDFs
++--------------------------------------------------------------+
+| < Disciplinas                                                |
+| Gestão e Qualidade de Software                           [⋯] |
+|                                                              |
+| +- - - - - - - - - - - - - - - - - - - - - - - - - - - - -+ |
+| |            Envie o primeiro PDF da disciplina            | |
+| |   As questões são tiradas dele. Arraste os arquivos      | |
+| |   para cá ou                                             | |
+| |                   [[Escolher PDFs]]                      | |
+| |   Só PDFs com texto selecionável (não escaneados).       | |
+| +- - - - - - - - - - - - - - - - - - - - - - - - - - - - -+ |
 +--------------------------------------------------------------+
 ```
 
 | Estado | O que aparece |
 | ------ | ------------- |
-| Carregando | Linhas de espera no bloco da sessão e na lista de PDFs. Um PDF sendo enviado aparece na lista com o progresso; depois do envio, fica "processando" até ficar pronto ou ser recusado. "Enviar PDF" continua disponível. Sessão sendo preparada: o bloco da sessão mostra "preparando a sessão" com o atalho para T-08, e "Nova sessão" e "Refazer as que errei" abrem M-04. |
-| Vazio | Sem PDFs: "Envie o primeiro PDF" e o botão "Enviar PDF"; "Nova sessão" leva a T-07, que avisa que precisa de um PDF. Sem sessão em andamento nem sendo preparada: o bloco da sessão não aparece. Sem questões a refazer: "Refazer as que errei" desabilitado, com "nenhuma questão a refazer". Busca sem resultado: "Nada encontrado para 'termo'". |
+| Carregando | Linhas de espera no bloco da sessão e na lista de PDFs. Um PDF sendo enviado aparece na lista com o progresso; depois do envio, fica "processando" até ficar pronto ou ser recusado. "Enviar PDFs" continua disponível. Sessão sendo preparada: o bloco da sessão mostra "preparando a sessão" com o atalho para T-08, e "Nova sessão" e "Refazer as que errei" abrem M-04. |
+| Vazio | Sem PDFs: só a área "Envie o primeiro PDF", com "Escolher PDFs" e o aviso de que PDFs escaneados não servem; o bloco "Praticar" e a busca não aparecem, porque ainda não há o que praticar (T-07 continua avisando que precisa de um PDF, se aberta pelo endereço). Sem sessão em andamento nem sendo preparada: o bloco da sessão não aparece. Sem questões a refazer: "Refazer as que errei" desabilitado, com "nenhuma questão a refazer". Busca sem resultado: "Nada encontrado para 'termo'" e "Limpar busca". |
 | Erro | Falha ao carregar: "não foi possível carregar" e "Tentar de novo". Preparação terminada sem sessão depois que o aluno saiu de T-08: o bloco da sessão mostra o resultado com as mesmas saídas de T-08 ("Tentar de novo" na falha; as três saídas no material esgotado) e um botão "Fechar" que some com o aviso. PDF recusado no envio (não é PDF, acima do limite de tamanho, nome repetido): a linha do envio some e uma mensagem diz o motivo. PDF recusado no processamento (escaneado, corrompido, protegido por senha, acima do limite de páginas, não pôde ser processado): a linha fica com "recusado" e o motivo, e "Fechar" a tira da lista. Envio interrompido: a linha some, "o envio falhou, tente de novo". |
 | Sucesso | A sessão em andamento (com quantas questões faltam), as ações e os PDFs com nome e número de páginas. Um PDF pronto mostra o número de páginas e já está disponível para uma sessão. |
 
 Ações:
 
 - "Retomar" leva a T-09, na primeira questão sem resposta.
-- "Encerrar" abre M-05.
+- "Encerrar sessão" abre M-05.
 - "Nova sessão" leva a T-07; com uma sessão em andamento, abre M-04.
 - "Refazer as que errei" abre M-07; com uma sessão em andamento, abre M-04.
-- "Histórico" leva a T-11.
-- "Renomear" abre M-01; "Apagar" (da disciplina) abre M-02; "Apagar" (de um PDF) abre M-03.
-- "Enviar PDF" abre o seletor de arquivos do navegador, para um PDF por vez.
+- "Histórico de sessões" leva a T-11.
+- O menu "⋯" da disciplina tem "Renomear" (M-01) e "Apagar disciplina" (M-02); o menu "⋯" de um PDF tem "Apagar PDF" (M-03).
+- "Enviar PDFs" abre o seletor de arquivos do navegador, que aceita vários PDFs de uma vez; arrastar arquivos para a área tracejada faz o mesmo. Cada arquivo é um envio próprio, com sua linha de progresso e sua recusa.
 
 ### M-02 Apagar disciplina
 
@@ -352,8 +446,12 @@ Ações:
 |                                      |
 | Vão sumir 5 PDFs e 8 sessões, com    |
 | as questões, respostas e reportes.   |
+| Não pode ser desfeito.               |
 |                                      |
-| [Cancelar]                  [Apagar] |
+| Para só corrigir o nome, use         |
+| Renomear.                            |
+|                                      |
+| [Cancelar]     [Apagar disciplina]   |
 +--------------------------------------+
 ```
 
@@ -372,9 +470,9 @@ Ações:
 |                                      |
 | Somem as questões geradas dele e as  |
 | respostas a elas, que saem do        |
-| histórico.                           |
+| histórico. Não pode ser desfeito.    |
 |                                      |
-| [Cancelar]                  [Apagar] |
+| [Cancelar]            [Apagar PDF]   |
 +--------------------------------------+
 ```
 
@@ -398,7 +496,9 @@ Aparece em "Nova sessão" e em "Refazer as que errei" quando a disciplina já te
 | Faltam 6 de 10 questões. Retome ou   |
 | encerre antes de criar outra.        |
 |                                      |
-| [Cancelar]   [Encerrar]   [Retomar]  |
+| [[        Retomar sessão         ]]  |
+| [Encerrar e criar outra]             |
+| Cancelar                             |
 +--------------------------------------+
 ```
 
@@ -407,7 +507,7 @@ Aparece em "Nova sessão" e em "Refazer as que errei" quando a disciplina já te
 | Carregando | — |
 | Vazio | — |
 | Erro | — |
-| Sucesso | "Retomar" leva a T-09; "Encerrar" abre M-05. Depois de encerrar, o aluno volta a T-06 e pode criar a sessão. |
+| Sucesso | "Retomar sessão" leva a T-09; "Encerrar e criar outra" abre M-05. Confirmado o encerramento, o aluno segue para o que tinha pedido (T-07 para "Nova sessão", M-07 para "Refazer as que errei"), sem precisar clicar de novo em T-06. |
 
 ### T-07 Nova sessão
 
@@ -418,22 +518,25 @@ Aparece em "Nova sessão" e em "Refazer as que errei" quando a disciplina já te
 | < Gestão e Qualidade de Software                             |
 | Nova sessão                                                  |
 |                                                              |
-| PDFs                                                         |
-| [x] aula-01-introducao.pdf                                   |
-| [x] aula-02-qualidade.pdf                                    |
-| [x] aula-03-metricas.pdf                                     |
+| De quais PDFs?                        Desmarcar todos        |
+| [x] aula-01-introducao.pdf                       24 páginas  |
+| [x] aula-02-qualidade.pdf                        31 páginas  |
+| [x] aula-03-metricas.pdf                         18 páginas  |
+| 3 de 3 PDFs                                                  |
 |                                                              |
-| Quantidade   ( ) 5   (•) 10   ( ) 20                         |
+| Quantas questões?    [ 5 ] [■10■] [ 20 ]                     |
 |                                                              |
-| [Cancelar]                                    [Criar sessão] |
+| Cancelar                              [[Criar sessão (10)]]  |
 +--------------------------------------------------------------+
 ```
+
+"Desmarcar todos" vira "Marcar todos" quando nenhum está marcado. O botão mostra a quantidade escolhida, para o aluno confirmar o que vai receber.
 
 | Estado | O que aparece |
 | ------ | ------------- |
 | Carregando | Lista de PDFs com linhas de espera. |
 | Vazio | Disciplina sem PDF pronto: "Envie um PDF antes de criar uma sessão" e o atalho para T-06; se houver PDF processando, "espere o processamento terminar". |
-| Erro | Nenhum PDF marcado: "Criar sessão" desabilitado. Falha ao carregar: "não foi possível carregar" e "Tentar de novo". |
+| Erro | Nenhum PDF marcado: "Criar sessão" desabilitado, com "marque pelo menos um PDF" ao lado. Falha ao carregar: "não foi possível carregar" e "Tentar de novo". |
 | Sucesso | Todos os PDFs prontos marcados e quantidade 10; PDFs processando ou recusados não aparecem. "Criar sessão" leva a T-08. |
 
 ### T-08 Preparando a sessão
@@ -444,18 +547,36 @@ Aparece em "Nova sessão" e em "Refazer as que errei" quando a disciplina já te
 +--------------------------------------------------------------+
 | < Gestão e Qualidade de Software                             |
 |                                                              |
-|                 Preparando a sessão...                       |
+|                          ◌                                   |
+|              Preparando 10 questões                          |
+|        a partir de 3 PDFs. Leva alguns segundos.             |
+|                                                              |
 |        Você pode sair desta tela; a sessão aparece           |
 |        em andamento na disciplina quando ficar pronta.       |
+|                                                              |
+|                 [Voltar à disciplina]                        |
++--------------------------------------------------------------+
+
+Nenhuma questão inédita
++--------------------------------------------------------------+
+| < Gestão e Qualidade de Software                             |
+|                                                              |
+|        Você já respondeu tudo o que estes PDFs rendem        |
+|                                                              |
+|        [[Refazer as que errei (12)]]                         |
+|        [Escolher outros PDFs]                                |
+|        [Enviar mais material]                                |
 +--------------------------------------------------------------+
 ```
+
+As três saídas vêm em ordem de utilidade: refazer os erros é o que mais ajuda quem esgotou o material. Sem questões a refazer, essa saída fica desabilitada com "nenhuma questão a refazer", e "Enviar mais material" passa a ser a principal.
 
 | Estado | O que aparece |
 | ------ | ------------- |
 | Carregando | "Preparando a sessão" enquanto as questões são geradas. Sair da tela não interrompe a preparação; o resultado aparece depois em T-06. |
 | Vazio | Nenhuma questão inédita (material esgotado): a sessão não é criada, e aparecem três saídas: "Refazer as que errei" (M-07), "Escolher outros PDFs" (T-07) e "Enviar mais material" (T-06). |
 | Erro | Falha na geração: a sessão não é criada, "não foi possível preparar a sessão" e "Tentar de novo". |
-| Sucesso | Vai para T-09, na primeira questão. Com menos questões inéditas que as pedidas, T-09 abre com o aviso "a sessão tem 4 questões: o material não rendeu mais questões inéditas". |
+| Sucesso | Vai para T-09, na primeira questão, sozinha, sem o aluno clicar. Com menos questões inéditas que as pedidas, T-09 abre com o aviso "a sessão tem 4 questões: o material não rendeu mais questões inéditas", que o aluno fecha. |
 
 ### T-09 Questão
 
@@ -466,49 +587,78 @@ Antes de responder
 +--------------------------------------------------------------+
 | IA Study                                     [Conta] [Sair]  |
 +--------------------------------------------------------------+
-| < Gestão e Qualidade de Software                  [Encerrar] |
+| < Gestão e Qualidade de Software (progresso salvo)       [⋯] |
 | Questão 3 de 10                                              |
+| ██████░░░░░░░░░░░░░░                                         |
 |                                                              |
 | Qual característica da ISO/IEC 25010 trata da facilidade     |
 | de modificar o software?                                     |
 |                                                              |
-| ( ) A. Usabilidade                                           |
-| ( ) B. Manutenibilidade                                      |
-| ( ) C. Portabilidade                                         |
-| ( ) D. Confiabilidade                                        |
+| +----------------------------------------------------------+ |
+| | A  Usabilidade                                           | |
+| +----------------------------------------------------------+ |
+| |▌B  Manutenibilidade                          (escolhida) | |
+| +----------------------------------------------------------+ |
+| | C  Portabilidade                                         | |
+| +----------------------------------------------------------+ |
+| | D  Confiabilidade                                        | |
+| +----------------------------------------------------------+ |
 |                                                              |
-| Questão com problema                          [Confirmar]    |
+|                                            [[Confirmar]]     |
++--------------------------------------------------------------+
+
+Depois de um acerto
++--------------------------------------------------------------+
+| Questão 3 de 10                                              |
+| ██████░░░░░░░░░░░░░░                                         |
+|                                                              |
+| | A  Usabilidade                                           | |
+| |✓ B  Manutenibilidade                     Você acertou    | |
+| | C  Portabilidade                                         | |
+| | D  Confiabilidade                                        | |
+|                                                              |
+|                                            [[Próxima →]]     |
 +--------------------------------------------------------------+
 
 Depois de um erro
 +--------------------------------------------------------------+
 | Questão 3 de 10                                              |
+| ██████░░░░░░░░░░░░░░                                         |
 |                                                              |
-| (x) A. Usabilidade                      sua resposta: erro   |
-| ( ) B. Manutenibilidade                 gabarito             |
-| ( ) C. Portabilidade                                         |
-| ( ) D. Confiabilidade                                        |
+| |✗ A  Usabilidade                          Sua resposta    | |
+| |✓ B  Manutenibilidade                     Resposta certa  | |
+| | C  Portabilidade                                         | |
+| | D  Confiabilidade                                        | |
 |                                                              |
-| Explicação                                                   |
-| A manutenibilidade reúne modificabilidade, testabilidade...  |
-| Citação: aula-02-qualidade.pdf, página 14          |
+| +----------------------------------------------------------+ |
+| | Por que é B                                              | |
+| | A manutenibilidade reúne modificabilidade,               | |
+| | testabilidade...                                         | |
+| | Fonte: aula-02-qualidade.pdf, página 14                  | |
+| +----------------------------------------------------------+ |
 |                                                              |
-| Questão com problema                          [Próxima]      |
+|                                            [[Próxima →]]     |
 +--------------------------------------------------------------+
 ```
+
+A alternativa inteira é clicável, não só o círculo. Certo e errado não dependem só da cor: levam ✓ ou ✗ e o texto ao lado. Depois da resposta, o foco vai para "Próxima", e Enter avança.
+
+Teclado: 1 a 4 (ou A a D) escolhem a alternativa, Enter confirma e, depois, avança.
+
+O menu "⋯" tem "Questão com problema" (M-06) e "Encerrar sessão" (M-05), longe de "Confirmar" e "Próxima", para não serem clicados por engano no ritmo das respostas.
 
 | Estado | O que aparece |
 | ------ | ------------- |
 | Carregando | Busca a questão; depois de "Confirmar", botão desabilitado enquanto a resposta é gravada. |
 | Vazio | — |
 | Erro | Nenhuma alternativa escolhida: "Confirmar" desabilitado. Falha ao gravar a resposta: "não foi possível gravar a resposta" e "Tentar de novo", com a alternativa escolhida mantida. |
-| Sucesso | Acerto: "você acertou" e "Próxima". Erro: a resposta marcada como erro, o gabarito, a explicação com a citação (PDF e página) e "Próxima". A resposta não pode mais ser trocada. Na última questão, "Próxima" vira "Ver resultado" e leva a T-10. |
+| Sucesso | Acerto: "Você acertou" e "Próxima", sem explicação. Erro: a resposta marcada como erro, a resposta certa, a explicação com a fonte (PDF e página) e "Próxima". As alternativas ficam travadas: a resposta não pode mais ser trocada. Na última questão, "Próxima" vira "Ver resultado" e leva a T-10. |
 
 Ações:
 
-- "Questão com problema" abre M-06, antes ou depois de responder.
-- "Encerrar" abre M-05.
-- Sair da tela sem encerrar deixa a sessão em andamento (US-16).
+- "Questão com problema", no menu "⋯", abre M-06, antes ou depois de responder.
+- "Encerrar sessão", no menu "⋯", abre M-05.
+- "< Gestão e Qualidade de Software" volta a T-06 sem encerrar: a sessão fica em andamento (US-16), e "(progresso salvo)" diz isso ao aluno antes de ele sair.
 
 ### M-06 Reportar questão
 
@@ -520,10 +670,11 @@ Ações:
 | ( ) Fora do material                 |
 | ( ) Confusa                          |
 |                                      |
-| A questão não volta a aparecer. O    |
+| A questão sai da sessão e do         |
+| histórico e não volta a aparecer. O  |
 | reporte não pode ser desfeito.       |
 |                                      |
-| [Cancelar]                [Reportar] |
+| [Cancelar]      [Reportar e pular]   |
 +--------------------------------------+
 ```
 
@@ -532,7 +683,7 @@ Ações:
 | Carregando | Botão desabilitado enquanto o reporte é gravado. |
 | Vazio | — |
 | Erro | Nenhum motivo escolhido: "Reportar" desabilitado. Falha ao gravar: "não foi possível reportar" e "Tentar de novo". |
-| Sucesso | T-09 segue para a próxima questão; se era a última sem resposta, vai para T-10. |
+| Sucesso | Aviso "Questão reportada" e T-09 segue para a próxima questão; se era a última sem resposta, vai para T-10. |
 
 ### M-05 Encerrar sessão
 
@@ -544,18 +695,21 @@ Ações:
 | ficam no histórico; as 6 questões    |
 | sem resposta voltam a ser inéditas.  |
 |                                      |
-| [Cancelar]                [Encerrar] |
+| Para parar e continuar depois, não   |
+| precisa encerrar: só saia da tela.   |
+|                                      |
+| [Cancelar]      [Encerrar sessão]    |
 +--------------------------------------+
 ```
 
-Sem nenhuma resposta, o texto diz que a sessão vai ser apagada.
+Sem nenhuma resposta, o texto diz que a sessão vai ser apagada. A linha "só saia da tela" evita que o aluno encerre a sessão quando só queria uma pausa.
 
 | Estado | O que aparece |
 | ------ | ------------- |
 | Carregando | Botão desabilitado enquanto encerra. |
 | Vazio | — |
 | Erro | Falha ao encerrar: "não foi possível encerrar" e "Tentar de novo". |
-| Sucesso | Vai para T-06, sem o bloco da sessão em andamento. |
+| Sucesso | Vai para T-06, sem o bloco da sessão em andamento, com o aviso "Sessão encerrada". Aberto por M-04, segue para o que o aluno tinha pedido (T-07 ou M-07). |
 
 ### T-10 Resultado
 
@@ -566,9 +720,14 @@ Sem nenhuma resposta, o texto diz que a sessão vai ser apagada.
 | < Gestão e Qualidade de Software                             |
 | Sessão concluída                                             |
 |                                                              |
-| 7 acertos de 9 questões respondidas                          |
+|                 7 de 9                                       |
+|                 acertos                                      |
 |                                                              |
-| [Refazer as que errei]                [Voltar à disciplina]  |
+|   ✓ 7 acertos    ✗ 2 erros    1 reportada (não conta)        |
+|                                                              |
+| [[Refazer as que errei]]                                     |
+| [Ver respostas]                                              |
+| Voltar à disciplina                                          |
 +--------------------------------------------------------------+
 ```
 
@@ -577,7 +736,7 @@ Sem nenhuma resposta, o texto diz que a sessão vai ser apagada.
 | Carregando | Busca o resultado. |
 | Vazio | — |
 | Erro | Falha ao carregar: "não foi possível carregar" e "Tentar de novo". |
-| Sucesso | Acertos sobre questões respondidas (questões reportadas não contam). "Refazer as que errei" (M-07) só aparece se houve erro. |
+| Sucesso | Acertos sobre questões respondidas (questões reportadas não contam), com acertos, erros e reportadas separados. Com erro, a ação principal é "Refazer as que errei" (M-07). Sem erro, "Refazer as que errei" não aparece, a tela diz "Você acertou todas" e a ação principal é "Nova sessão" (T-07). "Ver respostas" leva a T-12 desta sessão. |
 
 ## Histórico e refazer
 
@@ -588,10 +747,11 @@ Sem nenhuma resposta, o texto diz que a sessão vai ser apagada.
 | Refazer as que errei                 |
 |                                      |
 | Você tem 12 questões a refazer.      |
+| Ao acertar, a questão sai da lista.  |
 |                                      |
-| Quantidade   ( ) 5   (•) 10   ( ) 20 |
+| Quantas?   [ 5 ] [■10■] [ 20 ]       |
 |                                      |
-| [Cancelar]                 [Começar] |
+| [Cancelar]            [[Começar]]    |
 +--------------------------------------+
 ```
 
@@ -611,11 +771,20 @@ Sem nenhuma resposta, o texto diz que a sessão vai ser apagada.
 | < Gestão e Qualidade de Software                             |
 | Histórico                                                    |
 |                                                              |
-| 24/10/2026  nova     em andamento   3 de 4               >   |
-| 23/10/2026  refazer  concluída      5 de 6               >   |
-| 22/10/2026  nova     concluída      7 de 9               >   |
+| +----------------------------------------------------------+ |
+| | 24/10/2026 · Nova · ● em andamento           [[Retomar]] | |
+| | 3 acertos de 4 respondidas                               | |
+| +----------------------------------------------------------+ |
+| | 23/10/2026 · Refazer · concluída                       > | |
+| | 5 acertos de 6 respondidas                               | |
+| +----------------------------------------------------------+ |
+| | 22/10/2026 · Nova · concluída                          > | |
+| | 7 acertos de 9 respondidas                               | |
+| +----------------------------------------------------------+ |
 +--------------------------------------------------------------+
 ```
+
+A linha inteira abre T-12; a sessão em andamento tem também "Retomar", à vista, sem precisar abrir o detalhe.
 
 | Estado | O que aparece |
 | ------ | ------------- |
@@ -631,18 +800,21 @@ Sem nenhuma resposta, o texto diz que a sessão vai ser apagada.
 | IA Study                                     [Conta] [Sair]  |
 +--------------------------------------------------------------+
 | < Histórico                                                  |
-| Sessão de 22/10/2026 · nova · 7 de 9                         |
+| Sessão de 22/10/2026 · Nova · 7 acertos de 9                 |
 |                                                              |
-| 1. Qual característica da ISO/IEC 25010...           erro    |
-|    Sua resposta: A. Usabilidade                              |
-|    Gabarito: B. Manutenibilidade                             |
-|    Explicação: A manutenibilidade reúne...                   |
-|    Citação: aula-02-qualidade.pdf, página 14       |
+| ✗ 1. Qual característica da ISO/IEC 25010 trata da           |
+|      facilidade de modificar o software?                     |
+|      Sua resposta: A. Usabilidade                            |
+|      Resposta certa: B. Manutenibilidade                     |
+|      Por quê: A manutenibilidade reúne...                    |
+|      Fonte: aula-02-qualidade.pdf, página 14                 |
 |                                                              |
-| 2. O que mede a complexidade ciclomática?            acerto  |
-|    ...                                                       |
+| ✓ 2. O que mede a complexidade ciclomática?                  |
+|      Sua resposta: C. Caminhos independentes        [Ver ▾]  |
 +--------------------------------------------------------------+
 ```
+
+Erros vêm abertos, com a explicação à vista; acertos vêm fechados, com "Ver" para abrir a explicação. Assim o aluno revisa primeiro o que errou sem rolar por tudo. "<" volta à tela de onde o aluno veio: T-11, ou T-10 se abriu por "Ver respostas".
 
 | Estado | O que aparece |
 | ------ | ------------- |
@@ -661,19 +833,19 @@ O caminho de cada story do MVP pelas telas. As setas são as ações; os estados
 | US-02 Fazer login | T-02, T-05 | T-02 → "Entrar" → T-05 (ou a tela que o aluno tentou abrir). |
 | US-03 Fazer logout | qualquer tela, T-13, T-02 | Cabeçalho ou T-13 → "Sair" → T-02. |
 | US-04 Recuperar senha | T-02, T-03, T-04, T-05 | T-02 → "Esqueci a senha" → T-03 → "Enviar link" → link no e-mail → T-04 → "Salvar senha" → T-05. Link inválido → "Pedir outro link" → T-03. |
-| US-05 Excluir conta | T-13, M-08, T-02 | Cabeçalho → "Conta" → T-13 → "Excluir conta" → M-08 → "Excluir conta" → T-02. |
+| US-05 Excluir conta | T-13, M-08, T-02 | Cabeçalho → "Conta" → T-13 → "Excluir conta" → M-08 → senha → "Excluir conta de vez" → T-02. |
 | US-06 Criar disciplina | T-05, M-01 | T-05 → "+ Nova disciplina" → M-01 → "Salvar" → T-05. |
 | US-07 Listar e buscar disciplinas | T-05 | T-05 → digitar no campo de busca. |
 | US-08 Renomear disciplina | T-06, M-01 | T-06 → "Renomear" → M-01 → "Salvar" → T-06. |
-| US-09 Apagar disciplina | T-06, M-02, T-05 | T-06 → "Apagar" → M-02 → "Apagar" → T-05. |
-| US-10 Enviar PDF | T-06 | T-06 → "Enviar PDF" → seletor de arquivos → progresso na lista → "processando" → PDF pronto (ou recusado, com "Fechar"). |
+| US-09 Apagar disciplina | T-06, M-02, T-05 | T-06 → "⋯" → "Apagar disciplina" → M-02 → "Apagar disciplina" → T-05. |
+| US-10 Enviar PDF | T-06 | T-06 → "Enviar PDFs" (ou arrastar os arquivos) → seletor de arquivos → progresso na lista → "processando" → PDF pronto (ou recusado, com "Fechar"). |
 | US-11 Listar e buscar PDFs | T-05, T-06 | T-05 → abrir disciplina → T-06 → digitar no campo de busca. |
-| US-12 Apagar PDF | T-06, M-03 | T-06 → "Apagar" no PDF → M-03 → "Apagar" → T-06. |
+| US-12 Apagar PDF | T-06, M-03 | T-06 → "⋯" no PDF → "Apagar PDF" → M-03 → "Apagar PDF" → T-06. |
 | US-13 Criar sessão | T-06, M-04, T-07, T-08, T-09 | T-06 → "Nova sessão" → T-07 → "Criar sessão" → T-08 → T-09. Sessão em andamento → M-04. Nenhuma inédita → três saídas em T-08. |
 | US-14 Responder questão | T-09, T-10 | T-09 → alternativa → "Confirmar" → "Próxima" → T-09 … → "Ver resultado" → T-10. |
 | US-15 Ver explicação | T-09 | T-09 → "Confirmar" com erro → explicação e citação na mesma tela. |
 | US-16 Retomar sessão | T-06, T-09 | T-06 → "Retomar" → T-09 na primeira questão sem resposta. Também por M-04 e T-11. |
-| US-17 Encerrar sessão | T-06 ou T-09, M-05, T-06 | T-06 ou T-09 → "Encerrar" → M-05 → "Encerrar" → T-06. Também por M-04. |
-| US-18 Reportar questão | T-09, M-06 | T-09 → "Questão com problema" → M-06 → "Reportar" → T-09 na próxima, ou T-10. |
-| US-19 Ver histórico | T-06, T-11, T-12 | T-06 → "Histórico" → T-11 → abrir sessão → T-12. |
+| US-17 Encerrar sessão | T-06 ou T-09, M-05, T-06 | T-06 ou T-09 ("⋯") → "Encerrar sessão" → M-05 → "Encerrar sessão" → T-06. Também por M-04. |
+| US-18 Reportar questão | T-09, M-06 | T-09 → "⋯" → "Questão com problema" → M-06 → "Reportar e pular" → T-09 na próxima, ou T-10. |
+| US-19 Ver histórico | T-06, T-11, T-12 | T-06 → "Histórico de sessões" → T-11 → abrir sessão → T-12. Também T-10 → "Ver respostas" → T-12. |
 | US-20 Refazer as que errei | T-06 ou T-10, M-07, T-09 | T-06 ou T-10 → "Refazer as que errei" → M-07 → "Começar" → T-09, e segue como US-14 a US-18. Sessão em andamento → M-04. |

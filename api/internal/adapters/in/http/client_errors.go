@@ -5,12 +5,18 @@ import (
 	"log/slog"
 	"regexp"
 	"unicode/utf8"
+
+	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 )
 
 var requestIDFormat = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // server implements the routes of openapi.yaml.
-type server struct{ logger *slog.Logger }
+type server struct {
+	logger         *slog.Logger
+	accounts       *account.Service
+	insecureCookie bool
+}
 
 var _ StrictServerInterface = (*server)(nil)
 

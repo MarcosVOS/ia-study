@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/styles/app.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import { onMount } from 'svelte';
 	import { installCapture } from '#lib/api/capture.js';

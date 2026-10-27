@@ -23,7 +23,8 @@ export const errorMessages: Record<ErrorCode, string> = {
 	too_many_attempts: 'Muitas tentativas. Tente de novo em alguns minutos.',
 	invalid_cursor: 'Não foi possível carregar mais itens. Recarregue a página.',
 	malformed_request: 'Não foi possível enviar os dados. Recarregue a página e tente de novo.',
-	internal_error: 'Algo deu errado. Tente de novo em instantes.'
+	internal_error: 'Algo deu errado. Tente de novo em instantes.',
+	cross_origin_request: 'Não foi possível enviar. Recarregue a página e tente de novo.'
 };
 
 export const fieldMessages: Record<FieldErrorCode, string> = {
@@ -31,7 +32,8 @@ export const fieldMessages: Record<FieldErrorCode, string> = {
 	too_long: 'Texto longo demais.',
 	invalid_format: 'Formato inválido.',
 	invalid_password: 'A senha não atende aos requisitos.',
-	invalid_option: 'Escolha uma das opções.'
+	invalid_option: 'Escolha uma das opções.',
+	too_short: 'Texto curto demais.'
 };
 
 export interface UserError {

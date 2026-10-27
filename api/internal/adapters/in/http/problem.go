@@ -12,7 +12,7 @@ const internalErrorDetail = "An unexpected error occurred."
 
 // errorStatus and errorTitle are fixed per code (ADR-0013).
 var errorStatus = map[ErrorCode]int{
-	Unauthenticated: 401, InvalidCredentials: 401,
+	Unauthenticated: 401, InvalidCredentials: 401, CrossOriginRequest: 403,
 	NotFound: 404, PasswordResetInvalid: 404,
 	EmailTaken: 409, SubjectNameTaken: 409, DocumentNameTaken: 409, QuizInProgress: 409,
 	QuizPreparationRunning: 409, NoQuestionsToRetry: 409, QuizNotInProgress: 409,
@@ -24,6 +24,7 @@ var errorStatus = map[ErrorCode]int{
 var errorTitle = map[ErrorCode]string{
 	Unauthenticated:        "Authentication required",
 	InvalidCredentials:     "Invalid email or password",
+	CrossOriginRequest:     "Cross-origin request refused",
 	NotFound:               "Not found",
 	PasswordResetInvalid:   "Password reset link is invalid or expired",
 	EmailTaken:             "Email already in use",
