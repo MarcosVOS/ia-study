@@ -7,6 +7,8 @@ info:
     docs/api-map.md; errors follow ADR-0013 (Problem Details, RFC 9457).
 servers:
   - url: /api
+security:
+  - session: []
 paths:
   /client_errors:
     post:
@@ -40,8 +42,126 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /users:
+    post:
+      operationId: createUser
+      security: []
+      summary: Create an account and log in
+      description: |
+        Creates the student and a login session (US-01). The email is stored trimmed and
+        in lowercase; the password only as an Argon2id hash (ADR-0006).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+      responses:
+        "201":
+          $ref: "#/components/responses/LoggedIn"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+  /sessions:
+    post:
+      operationId: createSession
+      security: []
+      summary: Log in
+      description: |
+        Creates a login session (US-02). After 5 failures of the email in 15 minutes,
+        answers 429 without checking the password (RNF-19).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+      responses:
+        "201":
+          $ref: "#/components/responses/LoggedIn"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          description: Too many failed logins for this email.
+          headers:
+            Retry-After:
+              description: Seconds until a login of this email is checked again.
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /sessions/current:
+    delete:
+      operationId: deleteCurrentSession
+      security: []
+      summary: Log out
+      description: |
+        Deletes the login session of the cookie, if any, and clears the cookie (US-03).
+        Public, so it answers 204 even without a valid login session.
+      parameters:
+        - name: session
+          in: cookie
+          required: false
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Logged out; the cookie is cleared.
+          headers:
+            Set-Cookie:
+              description: The session cookie with Max-Age=0.
+              schema:
+                type: string
+        "403":
+          $ref: "#/components/responses/Problem"
+  /users/me:
+    get:
+      operationId: getMe
+      summary: The logged-in student
+      responses:
+        "200":
+          description: The student of the login session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Problem"
 components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: session
+      description: |
+        The login session cookie (ADR-0006). Without a valid one, every operation not
+        marked `security: []` answers 401 unauthenticated. A session last used over an
+        hour ago is touched, and the cookie is sent again with a new Max-Age.
   responses:
+    LoggedIn:
+      description: Logged in.
+      headers:
+        Set-Cookie:
+          description: The session cookie (HttpOnly, SameSite=Lax, Path=/api, 30 days).
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/User"
     Problem:
       description: Error, as Problem Details.
       content:
@@ -49,6 +169,23 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
   schemas:
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+    User:
+      type: object
+      required: [id, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
     ClientError:
       type: object
       required: [message, url]
@@ -123,6 +260,7 @@ components:
         - invalid_cursor
         - malformed_request
         - internal_error
+        - cross_origin_request
     FieldErrorCode:
       type: string
       enum:
@@ -131,3 +269,4 @@ components:
         - invalid_format
         - invalid_password
         - invalid_option
+        - too_short

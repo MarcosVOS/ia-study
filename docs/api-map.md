@@ -142,6 +142,7 @@ Os `code` que esta API usa, para o enum do contrato (ADR-0013).
 | ------ | ------ | ----- |
 | `unauthenticated` | 401 | Todas as não públicas |
 | `invalid_credentials` | 401 | Login |
+| `cross_origin_request` | 403 | Todo `POST`, `PATCH` e `DELETE` vindo de outra origem, públicas incluídas |
 | `not_found` | 404 | Todas com id |
 | `password_reset_invalid` | 404 | Conferir link, redefinir senha |
 | `email_taken` | 409 | Criar conta |
@@ -156,7 +157,7 @@ Os `code` que esta API usa, para o enum do contrato (ADR-0013).
 | `report_exists` | 409 | Reportar |
 | `file_too_large` | 413 | Enviar PDF |
 | `not_a_pdf` | 415 | Enviar PDF |
-| `validation_failed` | 422 | Todas com corpo; detalhes em `errors` (`invalid_password`, `invalid_option` e os de formato) |
+| `validation_failed` | 422 | Todas com corpo; detalhes em `errors` (`required`, `invalid_format`, `too_short`, `too_long`, `invalid_password`, `invalid_option`) |
 | `too_many_attempts` | 429 | Login, erros do front-end |
 | `invalid_cursor` | 400 | Listas paginadas |
 | `malformed_request` | 400 | Todas com corpo: JSON inválido ou de tipo diferente do contrato |

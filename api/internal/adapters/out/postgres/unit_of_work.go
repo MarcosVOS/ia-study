@@ -12,11 +12,14 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app"
+	"github.com/MarcosVOS/ia-study/api/internal/domain/user"
 )
 
 // Constraints maps each domain constraint's name to the domain error its violation
 // means (ADR-0021, rule 4). Each item that adds a constraint adds its entry.
-var Constraints = map[string]error{}
+var Constraints = map[string]error{
+	"users_email_key": user.ErrEmailTaken,
+}
 
 var _ app.UnitOfWork = (*UnitOfWork)(nil)
 

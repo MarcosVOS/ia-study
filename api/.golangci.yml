@@ -29,8 +29,10 @@ linters:
             - github.com/MarcosVOS/ia-study/api/internal/domain
         app:
           list-mode: strict
+          # Use cases are tested against the real adapters (ADR-0021, rule 3).
           files:
             - "**/internal/app/**"
+            - "!$test"
           allow:
             - $gostd
             - github.com/MarcosVOS/ia-study/api/internal/app

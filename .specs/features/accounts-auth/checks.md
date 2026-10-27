@@ -246,3 +246,4 @@ reach them.
 
 - S1 = 30k, enters the contract, domain, app, adapters and migrations; S2 = 40k total; S3 = 55k; S4 = 61k; S5 = 65k; S6 enters `web` at 83k total, under the 150k budget - one builder
 - Mechanism: one builder (fits the budget)
+- Closed: C1 to C32 (API, slices S1 to S5)

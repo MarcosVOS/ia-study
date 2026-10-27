@@ -6,3 +6,7 @@ generate:
   strict-server: true
   models: true
   embedded-spec: true
+compatibility:
+  # Puts SessionScopes in the context of every operation the contract secures, which is
+  # how the authentication middleware knows it needs a login session (door 5).
+  enable-auth-scopes-on-context: true

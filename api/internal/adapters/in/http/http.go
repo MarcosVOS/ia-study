@@ -10,6 +10,8 @@ import (
 	"runtime/debug"
 
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 )
 
 // Options configures the public handler.
@@ -17,12 +19,19 @@ type Options struct {
 	Logger *slog.Logger
 	// DocsEnabled serves /api/openapi.json and the Scalar page at /api/docs (DEV only).
 	DocsEnabled bool
+	Accounts    *account.Service
+	// InsecureCookie leaves Secure off the session cookie (API_INSECURE_COOKIE, DEV).
+	InsecureCookie bool
 }
 
 // NewPublicHandler serves the public API on API_HTTP_ADDR. The health probes are
 // never served here (ADR-0015).
 func NewPublicHandler(o Options) nethttp.Handler {
-	return newPublicHandler(o, &server{logger: o.Logger})
+	return newPublicHandler(o, newServer(o))
+}
+
+func newServer(o Options) *server {
+	return &server{logger: o.Logger, accounts: o.Accounts, insecureCookie: o.InsecureCookie}
 }
 
 func newPublicHandler(o Options, ssi StrictServerInterface) nethttp.Handler {
@@ -47,12 +56,21 @@ func newPublicHandler(o Options, ssi StrictServerInterface) nethttp.Handler {
 		BaseURL:    "/api",
 		BaseRouter: mux,
 		// Runs before the body is read, so malformed bodies count against the limit too.
-		Middlewares: []MiddlewareFunc{limitClientErrors(newIPLimiter(clientErrorRate, clientErrorBurst))},
+		Middlewares: []MiddlewareFunc{
+			authenticate(newServer(o), o.Logger),
+			limitClientErrors(newIPLimiter(clientErrorRate, clientErrorBurst)),
+		},
 		ErrorHandlerFunc: func(w nethttp.ResponseWriter, r *nethttp.Request, err error) {
 			writeProblem(w, r, newProblem(r.Context(), MalformedRequest, err.Error(), nil))
 		},
 	})
-	return requestIDHeader(recoverPanics(o.Logger, mux))
+	// Refuses POST, PATCH and DELETE from another origin (door 6); requests with neither
+	// Sec-Fetch-Site nor Origin, which browsers always send, pass.
+	cop := nethttp.NewCrossOriginProtection()
+	cop.SetDenyHandler(nethttp.HandlerFunc(func(w nethttp.ResponseWriter, r *nethttp.Request) {
+		writeProblem(w, r, newProblem(r.Context(), CrossOriginRequest, "", nil))
+	}))
+	return requestIDHeader(recoverPanics(o.Logger, cop.Handler(mux)))
 }
 
 // requestIDHeader exposes the request_id (the trace id) to the browser, which sends it

@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/health"
+	httpin "github.com/MarcosVOS/ia-study/api/internal/adapters/in/http"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 )
 
@@ -29,7 +30,7 @@ func TestHealthNotInstrumented(t *testing.T) {
 	}
 	defer tel.Shutdown()
 	ok := func(context.Context) error { return nil }
-	public, internal := handlers(tel, false, health.Checks{"postgres": ok, "storage": ok})
+	public, internal := handlers(tel, httpin.Options{}, health.Checks{"postgres": ok, "storage": ok})
 
 	signals := func() (nSpans, nPoints, nLines int) {
 		var rm metricdata.ResourceMetrics
@@ -69,7 +70,7 @@ func TestProblemRequestIDMatchesTrace(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tel.Shutdown()
-	public, _ := handlers(tel, false, health.Checks{})
+	public, _ := handlers(tel, httpin.Options{}, health.Checks{})
 	rec := httptest.NewRecorder()
 	public.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/nope", nil))
 	var problem struct {

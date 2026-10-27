@@ -36,8 +36,8 @@ describe('toUserError', () => {
 	it('covers every code of the contract', () => {
 		const codes = contractEnum('ErrorCode');
 		const fieldCodes = contractEnum('FieldErrorCode');
-		expect(codes).toHaveLength(21);
-		expect(fieldCodes).toHaveLength(5);
+		expect(codes).toHaveLength(22);
+		expect(fieldCodes).toHaveLength(6);
 		expect(Object.keys(errorMessages).sort()).toEqual([...codes].sort());
 		expect(Object.keys(fieldMessages).sort()).toEqual([...fieldCodes].sort());
 		for (const m of [...Object.values(errorMessages), ...Object.values(fieldMessages)]) {

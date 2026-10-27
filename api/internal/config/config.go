@@ -26,6 +26,9 @@ type API struct {
 	OTLPEndpoint string
 	// DocsEnabled serves the contract and the Scalar page; only "true" enables it (DEV).
 	DocsEnabled bool
+	// InsecureCookie leaves Secure off the session cookie, for plain HTTP; only "true"
+	// does it (DEV). Anything else keeps Secure, so a forgotten variable is safe.
+	InsecureCookie bool
 }
 
 // Worker is the configuration of the worker executable.
@@ -40,12 +43,13 @@ type Worker struct {
 func LoadAPI(getenv func(string) string) (API, error) {
 	r := reader{getenv: getenv}
 	c := API{
-		HTTPAddr:     r.get("API_HTTP_ADDR"),
-		HealthAddr:   r.get("API_HEALTH_ADDR"),
-		DatabaseURL:  r.get("DATABASE_URL"),
-		Storage:      r.storage(),
-		OTLPEndpoint: r.optional("OTEL_EXPORTER_OTLP_ENDPOINT"),
-		DocsEnabled:  r.optional("API_DOCS_ENABLED") == "true",
+		HTTPAddr:       r.get("API_HTTP_ADDR"),
+		HealthAddr:     r.get("API_HEALTH_ADDR"),
+		DatabaseURL:    r.get("DATABASE_URL"),
+		Storage:        r.storage(),
+		OTLPEndpoint:   r.optional("OTEL_EXPORTER_OTLP_ENDPOINT"),
+		DocsEnabled:    r.optional("API_DOCS_ENABLED") == "true",
+		InsecureCookie: r.optional("API_INSECURE_COOKIE") == "true",
 	}
 	return c, r.err()
 }

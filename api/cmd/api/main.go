@@ -13,8 +13,10 @@ import (
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/health"
 	httpin "github.com/MarcosVOS/ia-study/api/internal/adapters/in/http"
+	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/argon2"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/s3"
+	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/config"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 )
@@ -45,8 +47,18 @@ func run() error {
 	}
 	defer pool.Close()
 	storage := s3.NewClient(cfg.Storage)
+	uow, err := postgres.NewUnitOfWork(pool, postgres.Constraints)
+	if err != nil {
+		return err
+	}
+	accounts, err := account.New(uow, argon2.Passwords{})
+	if err != nil {
+		return err
+	}
 
-	public, internal := handlers(tel, cfg.DocsEnabled, health.Checks{
+	public, internal := handlers(tel, httpin.Options{
+		DocsEnabled: cfg.DocsEnabled, Accounts: accounts, InsecureCookie: cfg.InsecureCookie,
+	}, health.Checks{
 		"postgres": pool.Ping,
 		"storage":  s3.BucketCheck(storage, cfg.Storage.Bucket),
 	})
@@ -59,9 +71,9 @@ func run() error {
 
 // handlers builds the public handler, instrumented, and the health handler, which is
 // not: the probes run every few seconds and would bury the real requests.
-func handlers(tel *telemetry.Telemetry, docsEnabled bool, checks health.Checks) (public, internal http.Handler) {
-	return tel.Middleware(httpin.NewPublicHandler(httpin.Options{Logger: tel.Logger(), DocsEnabled: docsEnabled})),
-		health.NewHandler(checks)
+func handlers(tel *telemetry.Telemetry, o httpin.Options, checks health.Checks) (public, internal http.Handler) {
+	o.Logger = tel.Logger()
+	return tel.Middleware(httpin.NewPublicHandler(o)), health.NewHandler(checks)
 }
 
 // serve runs the servers until SIGINT or SIGTERM, or until one of them fails.

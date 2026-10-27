@@ -25,10 +25,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an account and log in
+         * @description Creates the student and a login session (US-01). The email is stored trimmed and
+         *     in lowercase; the password only as an Argon2id hash (ADR-0006).
+         */
+        post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log in
+         * @description Creates a login session (US-02). After 5 failures of the email in 15 minutes,
+         *     answers 429 without checking the password (RNF-19).
+         */
+        post: operations["createSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Log out
+         * @description Deletes the login session of the cookie, if any, and clears the cookie (US-03).
+         *     Public, so it answers 204 even without a valid login session.
+         */
+        delete: operations["deleteCurrentSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The logged-in student */
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Credentials: {
+            email: string;
+            password: string;
+        };
+        User: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+        };
         ClientError: {
             message: string;
             /** @description Page URL without query string or fragment. */
@@ -55,11 +144,22 @@ export interface components {
             code: components["schemas"]["FieldErrorCode"];
         };
         /** @enum {string} */
-        ErrorCode: "unauthenticated" | "invalid_credentials" | "not_found" | "password_reset_invalid" | "email_taken" | "subject_name_taken" | "document_name_taken" | "quiz_in_progress" | "quiz_preparation_running" | "no_questions_to_retry" | "quiz_not_in_progress" | "answer_exists" | "question_out_of_order" | "report_exists" | "file_too_large" | "not_a_pdf" | "validation_failed" | "too_many_attempts" | "invalid_cursor" | "malformed_request" | "internal_error";
+        ErrorCode: "unauthenticated" | "invalid_credentials" | "not_found" | "password_reset_invalid" | "email_taken" | "subject_name_taken" | "document_name_taken" | "quiz_in_progress" | "quiz_preparation_running" | "no_questions_to_retry" | "quiz_not_in_progress" | "answer_exists" | "question_out_of_order" | "report_exists" | "file_too_large" | "not_a_pdf" | "validation_failed" | "too_many_attempts" | "invalid_cursor" | "malformed_request" | "internal_error" | "cross_origin_request";
         /** @enum {string} */
-        FieldErrorCode: "required" | "too_long" | "invalid_format" | "invalid_password" | "invalid_option";
+        FieldErrorCode: "required" | "too_long" | "invalid_format" | "invalid_password" | "invalid_option" | "too_short";
     };
     responses: {
+        /** @description Logged in. */
+        LoggedIn: {
+            headers: {
+                /** @description The session cookie (HttpOnly, SameSite=Lax, Path=/api, 30 days). */
+                "Set-Cookie"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["User"];
+            };
+        };
         /** @description Error, as Problem Details. */
         Problem: {
             headers: {
@@ -110,6 +210,101 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    createUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Credentials"];
+            };
+        };
+        responses: {
+            201: components["responses"]["LoggedIn"];
+            400: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    createSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Credentials"];
+            };
+        };
+        responses: {
+            201: components["responses"]["LoggedIn"];
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            /** @description Too many failed logins for this email. */
+            429: {
+                headers: {
+                    /** @description Seconds until a login of this email is checked again. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteCurrentSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                session?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Logged out; the cookie is cleared. */
+            204: {
+                headers: {
+                    /** @description The session cookie with Max-Age=0. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Problem"];
+        };
+    };
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The student of the login session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            401: components["responses"]["Problem"];
         };
     };
 }

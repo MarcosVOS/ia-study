@@ -94,3 +94,19 @@ func TestLoadDocsEnabled(t *testing.T) {
 		t.Error("API_DOCS_ENABLED unset: docs enabled")
 	}
 }
+
+func TestInsecureCookie(t *testing.T) {
+	for value, want := range map[string]bool{"true": true, "": false, "false": false, "TRUE": false, "1": false, "yes": false} {
+		c, err := LoadAPI(env(apiVars, map[string]string{"API_INSECURE_COOKIE": value}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.InsecureCookie != want {
+			t.Errorf("API_INSECURE_COOKIE=%q: InsecureCookie %v, want %v", value, c.InsecureCookie, want)
+		}
+	}
+	c, err := LoadAPI(env(apiVars, nil))
+	if err != nil || c.InsecureCookie {
+		t.Errorf("API_INSECURE_COOKIE unset: InsecureCookie %v, err %v; want false", c.InsecureCookie, err)
+	}
+}
