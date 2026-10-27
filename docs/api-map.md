@@ -41,7 +41,7 @@ A senha errada na exclusão é `422` e não `401`: o `401` leva o front-end ao l
 | M-01 em T-05 | "Salvar" | `POST` | `/api/subjects` | `{ name }` | `201 Subject`. `422` (vazio, só espaços, mais de 100). `409 subject_name_taken` | US-06 |
 | T-06, T-07, T-08, T-10, M-02, M-04, M-07 | Abrir; evento `document.updated` ou `quiz_preparation.updated`; depois de cada ação na disciplina | `GET` | `/api/subjects/{subject_id}` | — | `200 Subject` | US-08 a US-13, US-16, US-20 |
 | M-01 em T-06 | "Salvar" | `PATCH` | `/api/subjects/{subject_id}` | `{ name }` | `200 Subject`. `422`. `409 subject_name_taken` | US-08 |
-| M-02 | "Apagar" | `DELETE` | `/api/subjects/{subject_id}` | — | `204` | US-09 |
+| M-02 | "Apagar disciplina" | `DELETE` | `/api/subjects/{subject_id}` | — | `204` | US-09 |
 
 `GET /api/subjects/{subject_id}` é a rota da disciplina para todas as telas que mostram alguma parte dela: o nome, as contagens de M-02, o bloco da sessão em andamento ou da preparação (T-06, M-04, T-08), a quantidade de questões a refazer (T-06, M-07) e a escolha da preparação que falhou ("Tentar de novo"). Os eventos do [canal](#canal-de-eventos) só dizem que algo mudou; a tela relê esta rota.
 
@@ -50,9 +50,9 @@ A senha errada na exclusão é `422` e não `401`: o `401` leva o front-end ao l
 | Tela | Gatilho | Método | Rota | Envia | Recebe | Story |
 | ---- | ------- | ------ | ---- | ----- | ------ | ----- |
 | T-06, T-07 | Abrir, buscar, rolar até o fim | `GET` | `/api/subjects/{subject_id}/documents?q=&cursor=&limit=` | — | `200` lista paginada de `Document`, em todos os estados, ordem por nome. T-07 carrega todas as páginas e mostra só os prontos; se não houver pronto, um `processing` na lista dá o aviso "espere o processamento terminar" | US-11, US-13 |
-| T-06 | "Enviar PDF" | `POST` | `/api/subjects/{subject_id}/documents` | `multipart/form-data`: `file` | `201 Document` (`processing`). `415 not_a_pdf`. `413 file_too_large`. `409 document_name_taken`. O progresso do envio é do navegador | US-10 |
+| T-06 | "Enviar PDFs" (um envio por arquivo) | `POST` | `/api/subjects/{subject_id}/documents` | `multipart/form-data`: `file` | `201 Document` (`processing`). `415 not_a_pdf`. `413 file_too_large`. `409 document_name_taken`. O progresso do envio é do navegador | US-10 |
 | T-06 | Evento `document.updated` | `GET` | `/api/documents/{document_id}` | — | `200 Document`, pronto ou recusado. `404` se foi apagado | US-10 |
-| M-03; "Fechar" de um recusado em T-06 | "Apagar"; "Fechar" | `DELETE` | `/api/documents/{document_id}` | — | `204`. A tela relê a disciplina, cujo bloco da sessão pode ter mudado | US-10, US-12 |
+| M-03; "Fechar" de um recusado em T-06 | "Apagar PDF"; "Fechar" | `DELETE` | `/api/documents/{document_id}` | — | `204`. A tela relê a disciplina, cujo bloco da sessão pode ter mudado | US-10, US-12 |
 
 O nome do PDF é o nome do arquivo enviado (`docs/data-model.md`); o envio não tem campo de nome.
 
@@ -66,8 +66,8 @@ O nome do PDF é o nome do arquivo enviado (`docs/data-model.md`); o envio não 
 | M-07 | "Começar" | `POST` | `/api/subjects/{subject_id}/quizzes` | `{ kind: "retry", requested_count }` | `201 Quiz`. `409 quiz_in_progress` ou `409 quiz_preparation_running`. `409 no_questions_to_retry`. `422` | US-20 |
 | T-09, T-10, T-12; "Retomar" em T-06, M-04, T-11 | Abrir | `GET` | `/api/quizzes/{quiz_id}` | — | `200 Quiz`, com todas as questões (até 20, sem paginação, ADR-0014) | US-14, US-16, US-19 |
 | T-09 | "Confirmar" | `POST` | `/api/quiz_questions/{quiz_question_id}/answer` | `{ option_id }` | `201 AnswerResult`. `409 quiz_not_in_progress`. `409 answer_exists`. `409 question_out_of_order`. `422` com `invalid_option` em `errors` | US-14, US-15 |
-| M-06 | "Reportar" | `POST` | `/api/quiz_questions/{quiz_question_id}/report` | `{ reason }` | `201 { quiz_status }`. `409 quiz_not_in_progress`. `409 report_exists`. `422` (motivo fora da lista) | US-18 |
-| M-05 | "Encerrar" | `PATCH` | `/api/quizzes/{quiz_id}` | `{ status: "completed" }` | `204`, também quando a sessão sem resposta é apagada. `409 quiz_not_in_progress` | US-17 |
+| M-06 | "Reportar e pular" | `POST` | `/api/quiz_questions/{quiz_question_id}/report` | `{ reason }` | `201 { quiz_status }`. `409 quiz_not_in_progress`. `409 report_exists`. `422` (motivo fora da lista) | US-18 |
+| M-05 | "Encerrar sessão" | `PATCH` | `/api/quizzes/{quiz_id}` | `{ status: "completed" }` | `204`, também quando a sessão sem resposta é apagada. `409 quiz_not_in_progress` | US-17 |
 
 Uma sessão do tipo `new` nunca é criada por `POST /api/subjects/{subject_id}/quizzes`: ela nasce da preparação, no worker. A rota só aceita `kind: "retry"`, e o campo existe para o contrato dizer isso.
 
