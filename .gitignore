@@ -1,3 +1,4 @@
 .env
 api/.bin/
 __pycache__/
+.archify/
