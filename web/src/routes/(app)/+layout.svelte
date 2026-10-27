@@ -4,6 +4,9 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { api } from '#lib/api/client.js';
+	import alertCircle from '#lib/assets/icons/alert-circle.svg';
+	import bookOpen from '#lib/assets/icons/book-open.svg';
+	import logOutIcon from '#lib/assets/icons/log-out.svg';
 	import { loadPage } from '#lib/navigation.js';
 	import type { LayoutProps } from './$types';
 
@@ -34,12 +37,70 @@
 </script>
 
 {#if status === 'ready'}
-	<header>
-		<a href={resolve('/(app)')}>IA Study</a>
-		<button type="button" onclick={logOut}>Sair</button>
+	<header class="app-header">
+		<a class="logo" href={resolve('/(app)')}>
+			<span class="mark"><img src={bookOpen} alt="" width="18" height="18" /></span>
+			<span class="heading-h2">IA Study</span>
+		</a>
+		<button class="button button-ghost" type="button" onclick={logOut}>
+			<img src={logOutIcon} alt="" width="20" height="20" />
+			Sair
+		</button>
 	</header>
-	<main>{@render children()}</main>
+	<main class="content">{@render children()}</main>
 {:else if status === 'failed'}
-	<p role="alert">Não foi possível carregar. Tente de novo.</p>
-	<button type="button" onclick={load}>Tentar de novo</button>
+	<main class="content failed">
+		<p class="alert alert-danger" role="alert"><img src={alertCircle} alt="" width="18" height="18" /><span>Não foi possível carregar. Tente de novo.</span></p>
+		<button class="button button-primary" type="button" onclick={load}>Tentar de novo</button>
+	</main>
 {/if}
+
+<style>
+	.app-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: var(--space-3) var(--space-10);
+		background: var(--color-bg-surface);
+		border-bottom: 1px solid var(--color-border-default);
+	}
+	.logo {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		color: var(--color-text-primary);
+		font: inherit;
+	}
+	.logo:hover {
+		text-decoration: none;
+	}
+	.mark {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		border-radius: var(--radius-sm);
+		background: var(--color-bg-accent);
+	}
+	.content {
+		width: 880px;
+		max-width: 100%;
+		margin: 0 auto;
+		padding: var(--space-10) 0 80px;
+	}
+	.failed {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-4);
+	}
+	@media (max-width: 960px) {
+		.app-header {
+			padding: var(--space-3) var(--space-4);
+		}
+		.content {
+			padding: var(--space-6) var(--space-4) var(--space-16);
+		}
+	}
+</style>

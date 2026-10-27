@@ -1,0 +1,286 @@
+/*
+ * The IA Study design system, from the Figma file "IA Study — Design System & Telas":
+ * tokens keep the names the file gives for web (codeSyntax), so a value is found by
+ * searching either side. Light theme only, as the screens are drawn.
+ */
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/newsreader';
+
+:root {
+	/* Primitives */
+	--color-paper-0: #ffffff;
+	--color-paper-50: #faf8f4;
+	--color-paper-100: #f3f0e9;
+	--color-paper-200: #e6e1d6;
+	--color-paper-300: #cfc8ba;
+	--color-paper-400: #aca596;
+	--color-paper-500: #8c8577;
+	--color-paper-600: #6b655a;
+	--color-paper-700: #4a463f;
+	--color-paper-900: #1c1b18;
+	--color-ink-50: #eef1fb;
+	--color-ink-100: #dce3f7;
+	--color-ink-600: #2b47b0;
+	--color-ink-700: #22398c;
+	--color-ink-800: #1a2c6b;
+	--color-red-50: #fbedeb;
+	--color-red-600: #b3392b;
+	--color-highlight-200: #f6e39a;
+
+	/* Semantic colours (Color · Light) */
+	--color-bg-canvas: var(--color-paper-50);
+	--color-bg-surface: var(--color-paper-0);
+	--color-bg-accent: var(--color-ink-600);
+	--color-bg-accent-strong: var(--color-ink-700);
+	--color-bg-accent-pressed: var(--color-ink-800);
+	--color-bg-accent-subtle: var(--color-ink-50);
+	--color-bg-accent-subtle-hover: var(--color-ink-100);
+	--color-bg-danger-subtle: var(--color-red-50);
+	--color-bg-highlight: var(--color-highlight-200);
+	--color-text-primary: var(--color-paper-900);
+	--color-text-secondary: var(--color-paper-700);
+	--color-text-muted: var(--color-paper-600);
+	--color-text-on-accent: var(--color-paper-0);
+	--color-text-accent: var(--color-ink-600);
+	--color-text-danger: var(--color-red-600);
+	--color-border-default: var(--color-paper-200);
+	--color-border-input: var(--color-paper-500);
+	--color-border-accent: var(--color-ink-600);
+	--color-border-danger: var(--color-red-600);
+
+	/* Dimension */
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 20px;
+	--space-6: 24px;
+	--space-8: 32px;
+	--space-10: 40px;
+	--space-16: 64px;
+	--radius-xs: 4px;
+	--radius-sm: 6px;
+	--radius-md: 10px;
+	--radius-lg: 16px;
+	--radius-full: 999px;
+	--size-control-md: 40px;
+
+	/* Motion */
+	--duration-fast: 150ms;
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+	/* Effect styles */
+	--focus-ring: 0 0 0 2px var(--color-paper-0), 0 0 0 4px var(--color-ink-600);
+
+	/* Text styles: family, weight, size/line height, letter spacing */
+	--font-serif: 'Newsreader Variable', Georgia, serif;
+	--font-sans: 'Geist Variable', system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--color-bg-canvas);
+	color: var(--color-text-primary);
+	font: 400 15px/24px var(--font-sans);
+	-webkit-font-smoothing: antialiased;
+}
+
+h1,
+p {
+	margin: 0;
+}
+
+/* Text styles */
+.display-l {
+	font: 600 40px/46px var(--font-serif);
+	letter-spacing: -1px;
+}
+.heading-h1,
+h1 {
+	font: 600 32px/38px var(--font-serif);
+	letter-spacing: -0.5px;
+}
+.heading-h2 {
+	font: 600 24px/30px var(--font-serif);
+	letter-spacing: -0.25px;
+}
+.body-m {
+	font: 400 15px/24px var(--font-sans);
+}
+.body-s {
+	font: 400 13px/20px var(--font-sans);
+}
+.label-m {
+	font: 500 14px/20px var(--font-sans);
+}
+.label-s {
+	font: 500 12px/16px var(--font-sans);
+	letter-spacing: 0.4px;
+}
+
+a {
+	color: var(--color-text-accent);
+	font: 500 14px/20px var(--font-sans);
+	text-decoration: none;
+	border-radius: var(--radius-xs);
+}
+a:hover {
+	text-decoration: underline;
+}
+:focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
+}
+
+/* Button: Primary and Ghost */
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	height: var(--size-control-md);
+	padding: 0 var(--space-4);
+	border: 0;
+	border-radius: var(--radius-md);
+	font: 500 14px/20px var(--font-sans);
+	cursor: pointer;
+	transition: background-color var(--duration-fast) var(--ease-out);
+}
+.button-primary {
+	background: var(--color-bg-accent);
+	color: var(--color-text-on-accent);
+}
+.button-primary:hover:not(:disabled) {
+	background: var(--color-bg-accent-strong);
+}
+.button-primary:active:not(:disabled) {
+	background: var(--color-bg-accent-pressed);
+}
+.button-ghost {
+	background: transparent;
+	color: var(--color-text-accent);
+}
+.button-ghost:hover:not(:disabled) {
+	background: var(--color-bg-accent-subtle);
+}
+.button-ghost:active:not(:disabled) {
+	background: var(--color-bg-accent-subtle-hover);
+}
+.button:disabled {
+	cursor: default;
+	opacity: 0.45;
+}
+/* Loading keeps full colour; the spinner says why it does not respond. */
+.button[aria-busy='true'] {
+	opacity: 1;
+}
+.button[aria-busy='true'] .spinner {
+	animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.button[aria-busy='true'] .spinner {
+		animation: none;
+	}
+}
+
+/* TextField: Default, Filled, Focus, Error */
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.field-label-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+.field-label {
+	color: var(--color-text-primary);
+	font: 500 14px/20px var(--font-sans);
+}
+.field-control {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	height: 44px;
+	padding: 0 var(--space-3);
+	background: var(--color-bg-surface);
+	border: 1px solid var(--color-border-input);
+	border-radius: var(--radius-md);
+	transition:
+		border-color var(--duration-fast) var(--ease-out),
+		box-shadow var(--duration-fast) var(--ease-out);
+}
+.field-control:focus-within {
+	border-color: var(--color-border-accent);
+	box-shadow:
+		inset 0 0 0 0.5px var(--color-border-accent),
+		var(--focus-ring);
+}
+.field-control:has(input[aria-invalid='true']) {
+	border-color: var(--color-border-danger);
+}
+.field-control input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	padding: 0;
+	background: transparent;
+	color: var(--color-text-primary);
+	font: 400 15px/24px var(--font-sans);
+	outline: none;
+}
+.field-control input::placeholder {
+	color: var(--color-text-muted);
+}
+.field-control input:focus-visible {
+	box-shadow: none;
+}
+.field-action {
+	border: 0;
+	padding: 0;
+	background: transparent;
+	color: var(--color-text-accent);
+	font: 500 14px/20px var(--font-sans);
+	cursor: pointer;
+	border-radius: var(--radius-xs);
+}
+.field-helper {
+	color: var(--color-text-muted);
+	font: 400 13px/20px var(--font-sans);
+}
+.field-error {
+	color: var(--color-text-danger);
+	font: 400 13px/20px var(--font-sans);
+}
+
+/* Alert: Danger */
+.alert {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	padding: var(--space-3) var(--space-4);
+	border-radius: var(--radius-md);
+	color: var(--color-text-primary);
+	font: 400 13px/20px var(--font-sans);
+}
+.alert-danger {
+	background: var(--color-bg-danger-subtle);
+}
+.alert img {
+	flex: none;
+}
+.alert a {
+	font: 500 13px/20px var(--font-sans);
+}
