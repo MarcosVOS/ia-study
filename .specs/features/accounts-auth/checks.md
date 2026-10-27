@@ -36,7 +36,7 @@ Proof: `go -C api test ./internal/domain/user -run '^TestNormalizeEmail$'`
 Proof: `go -C api test ./internal/adapters/in/http -run '^TestCreateUser/normalized_email$'`
 
 **C6** - `users.password_hash` matches `^\$argon2id\$v=19\$m=19456,t=2,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$`, verifies the original password, rejects another, and two hashes of the same password differ (AC 3, door 7)
-Proof: `go -C api test ./internal/domain/user -run '^TestPasswordHash$'`
+Proof: `go -C api test ./internal/adapters/out/argon2 -run '^TestPasswordHash$'`
 Proof: `go -C api test ./internal/app/account -run '^TestSignUp/stores_argon2id_hash$'`
 
 **C7** - An email whose normalised form already has an account (`ANA@x.com ` after `ana@x.com`) answers `409 email_taken` and leaves one user and one session (AC 4)
@@ -213,7 +213,7 @@ build runs under.
 
 | Code | Required proofs | Coverage expectation |
 | --- | --- | --- |
-| Decides, pure (`domain/user`: email and password rules, hash format, return-to rule) | one unit test at its own layer | one asserted case per row and per bound edge |
+| Decides, pure (`domain/user`: email and password rules; `adapters/out/argon2`: hash format; `web/src/lib/auth`: return-to rule) | one unit test at its own layer | one asserted case per row and per bound edge |
 | Decides, against the database (`app/account`: login limit, session lookup) | one integration test against PostgreSQL 18 **and** one crossing the HTTP boundary | one asserted case per row of the table at the use case; the boundary proves the status and headers once per outcome |
 | Entry point that decides nothing (HTTP handlers of the four routes) | one at the boundary | accepted input, each rejected input, each error path |
 | Screen | one Vitest + `jsdom` test per screen | one asserted case per state in `docs/wireframes.md` |

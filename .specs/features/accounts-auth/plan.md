@@ -32,8 +32,9 @@ Go's own cross-origin protection instead of a hand-written `Origin` check.
    its token through the `account` use cases, refuses with `401 unauthenticated` or puts the
    `user_id` in the context; touches `last_used_at` when it is over an hour old
 3. `POST /api/users` -> `account` use case (new capability in `app/`, per ADR-0021) - validates
-   with `domain/user` (new aggregate package), hashes with Argon2id (door 7) outside the
-   transaction, then in one `UnitOfWork.Do` inserts `users` and `sessions` (door 1); a violation
+   with `domain/user` (new aggregate package), hashes through the `Passwords` port with
+   `adapters/out/argon2` (door 7; an adapter, because `domain/` and `app/` import only the
+   standard library) outside the transaction, then in one `UnitOfWork.Do` inserts `users` and `sessions` (door 1); a violation
    of the unique email becomes `email_taken` through `postgres.Constraints` (exists)
 4. `POST /api/sessions` -> `account` - counts `login_attempts` of the email in the last 15
    minutes, verifies the password (against a fixed hash when there is no account), then either
@@ -53,6 +54,7 @@ Go's own cross-origin protection instead of a hand-written `Origin` check.
 | stored data | nothing to migrate - the three tables are new and empty |
 | `openapi.yaml` | gains a cookie security scheme applied globally, so every operation is authenticated unless it says `security: []`; `POST /api/client_errors` already says it and stays public; gains `ErrorCode` `cross_origin_request` and `FieldErrorCode` `too_short` (door 2); `docs/api-map.md` error table follows |
 | `api/internal/adapters/out/postgres` | `Constraints` gains its first entry, the unique email; `sqlc` gets its first queries, which brings `make generate` and the drift check the `sqlc.yaml` comment promises for this item |
+| `api/.golangci.yml` | the `app` depguard rule stops applying to `_test.go` files, because ADR-0021 rule 3 tests use cases against the real PostgreSQL adapter (changed during the build) |
 | `api/internal/config` and `.env.example` | gain `API_INSECURE_COOKIE` (door 3); DEV sets it to `true` |
 | `docs/data-model.md` | nothing - `users`, `sessions` and `login_attempts` are already in the ERD and the dictionary and are built as written |
 | `web/src/routes` | the root page moves into `(app)/` as T-05; `(public)/entrar` and `(public)/criar-conta` are created; the client-error capture stays in the root layout |
@@ -249,12 +251,12 @@ The student does all of the above through the screens (US-01 to US-03, RF-05).
 | API `GET /api/users/me` | error shape and codes | AC 16, AC 17 |
 | all four routes | who may call | AC 16, AC 21, AC 22 |
 | `POST /api/sessions` | rate limit | AC 12, AC 13 |
-| `POST /api/users` | rate limit | existing - the per-IP limit on `4xx` responses of item 0003 (`limitClientErrors`) |
+| `POST /api/users` | rate limit | n/a - no limit in this item: the per-IP limiter of item 0003 covers only `POST /api/client_errors`, and sign-up reveals nothing RF-02 does not already reveal; a limit waits for the hosting decision (0025), which settles which client IP can be trusted (corrected during the build) |
 | all four routes | versioning | n/a - the API has one consumer, the product's own front-end (ADR-0002) |
 | all four routes | response shape | door 4 |
 
 ## Sources
 
 - `docs/backlog/0006-criar-conta-login-e-logout.md` - the item and its "Pronto quando"
-- ADR-0006, `docs/sequence-diagrams.md#contas`, `docs/api-map.md#contas`, `docs/data-model.md` - binding shape of sessions, routes and tables
+- ADR-0006, `docs/sequence-diagrams.md#contas`, `docs/api-map.md#contas`, `docs/data-model.md` - the shape of sessions, routes and tables
 - `docs/wireframes.md` (T-01, T-02) and `docs/user-stories.md` (US-01 to US-03) - screens and acceptance criteria
