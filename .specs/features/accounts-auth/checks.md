@@ -57,6 +57,7 @@ Proof: `go -C api test ./internal/adapters/in/http -run '^TestCreateUser/malform
 **C12** - Two concurrent sign-ups with the same email: exactly one `201` and one `409 email_taken`, one row in `users` and one in `sessions`; the violation of `users_email_key` is registered in `postgres.Constraints` (AC 7)
 Proof: `go -C api test ./internal/app/account -run '^TestSignUp/concurrent_same_email$'`
 Proof: `go -C api test ./internal/adapters/out/postgres -run '^TestConstraints/users_email_key$'`
+Proof: `go -C api test ./internal/adapters/in/http -run '^TestCreateUser/concurrent_same_email$'` (added after verification: the statuses crossed at the boundary)
 
 ### S2 - Login · ~4 files · ~40 KB · ~10k
 

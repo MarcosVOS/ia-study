@@ -51,6 +51,10 @@ describe('T-01 Criar conta', () => {
 			problem(422, 'validation_failed', [
 				{ field: 'email', code: 'required' },
 				{ field: 'password', code: 'too_long' }
+			]),
+			problem(422, 'validation_failed', [
+				{ field: 'email', code: 'too_long' },
+				{ field: 'password', code: 'required' }
 			])
 		);
 		render(Page);
@@ -62,6 +66,10 @@ describe('T-01 Criar conta', () => {
 		await submit('', 'x'.repeat(129));
 		await waitFor(() => expect(description(emailInput())).toContain('Preencha este campo.'));
 		expect(description(passwordInput())).toContain('A senha pode ter até 128 caracteres.');
+
+		await submit(`${'a'.repeat(250)}@x.com`, '');
+		await waitFor(() => expect(description(passwordInput())).toContain('Preencha este campo.'));
+		expect(description(emailInput())).toContain('Informe um e-mail válido.');
 		expect(goto).not.toHaveBeenCalled();
 	});
 

@@ -11,7 +11,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -209,6 +211,34 @@ func TestCreateUser(t *testing.T) {
 		}
 	})
 
+	t.Run("concurrent_same_email", func(t *testing.T) {
+		codes := make([]int, 2)
+		var wg sync.WaitGroup
+		for i := range codes {
+			wg.Go(func() {
+				req := httptest.NewRequest("POST", "/api/users", strings.NewReader(credentials("race@x.com", "12345678")))
+				req.Header.Set("Content-Type", "application/json")
+				rec := httptest.NewRecorder()
+				h.h.ServeHTTP(rec, req)
+				codes[i] = rec.Code
+				if rec.Code == 409 && !strings.Contains(rec.Body.String(), `"code":"email_taken"`) {
+					codes[i] = -1
+				}
+			})
+		}
+		wg.Wait()
+		slices.Sort(codes)
+		if !slices.Equal(codes, []int{201, 409}) {
+			t.Fatalf("statuses %v, want one 201 and one 409 email_taken", codes)
+		}
+		if n := h.count(t, `SELECT count(*) FROM users WHERE email = 'race@x.com'`); n != 1 {
+			t.Errorf("users: %d, want 1", n)
+		}
+		if n := h.count(t, `SELECT count(*) FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.email = 'race@x.com'`); n != 1 {
+			t.Errorf("sessions: %d, want 1", n)
+		}
+	})
+
 	t.Run("validation_failed", func(t *testing.T) {
 		before := h.count(t, `SELECT count(*) FROM users`)
 		r := h.send(t, "POST", "/api/users", credentials("not-an-email", "short"), "", nil)
@@ -294,6 +324,19 @@ func TestCreateSession(t *testing.T) {
 		}
 		if n := failures("block@x.com"); n != 5 {
 			t.Errorf("failures: %d, want 5 (none recorded while blocked)", n)
+		}
+
+		// The exact value, rounded up: the oldest of five failures leaves the window in
+		// 299.9 s minus the request's own time, so the header is 300 (299 if rounded
+		// down). Timestamps come from the clock the api reads, not the database's.
+		start := time.Now()
+		for _, ago := range []time.Duration{10 * time.Minute, 9 * time.Minute, 8 * time.Minute, 7 * time.Minute, 6 * time.Minute} {
+			h.exec(t, `INSERT INTO login_attempts (email, attempted_at) VALUES ('exact@x.com', $1)`, start.Add(-ago-100*time.Millisecond))
+		}
+		r = h.send(t, "POST", "/api/sessions", credentials("exact@x.com", "12345678"), "", nil)
+		checkProblem(t, "aged failures", r, 429, TooManyAttempts)
+		if r.header.Get("Retry-After") != "300" {
+			t.Errorf("Retry-After %q, want 300 (about 299.9 s rounded up)", r.header.Get("Retry-After"))
 		}
 	})
 
@@ -459,7 +502,9 @@ func TestCrossOrigin(t *testing.T) {
 		{"POST foreign Origin", "POST", "/api/users", credentials("cross@x.com", "12345678"), foreign},
 		{"POST login cross-site", "POST", "/api/sessions", credentials("cross@x.com", "12345678"), crossSite},
 		{"DELETE cross-site", "DELETE", "/api/sessions/current", "", crossSite},
+		{"DELETE foreign Origin", "DELETE", "/api/sessions/current", "", foreign},
 		{"PATCH cross-site", "PATCH", "/api/users/me", "{}", crossSite},
+		{"PATCH foreign Origin", "PATCH", "/api/users/me", "{}", foreign},
 	}
 	for _, c := range refused {
 		r := h.send(t, c.method, c.path, c.body, "", c.header)
