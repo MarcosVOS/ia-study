@@ -4,7 +4,10 @@
 export
 
 .DEFAULT_GOAL := help
-.PHONY: help env up down migrate migrate-down dev api worker web generate check-generated build test test-dev
+# The front-end's dev server port, fixed in web/vite.config.ts.
+WEB_PORT := 5173
+
+.PHONY: help env up down stop migrate migrate-down dev api worker web generate check-generated build test test-dev
 
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-13s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -17,6 +20,18 @@ up: env ## Start the dependencies and wait until they are healthy
 
 down: ## Stop the dependencies, keeping their data
 	docker compose down
+
+stop: env ## Stop every compose service (all profiles, data is kept), then whatever still listens on the api, worker and front-end ports
+	docker compose --profile '*' down
+	@for port in $(lastword $(subst :, ,$(API_HTTP_ADDR))) $(lastword $(subst :, ,$(API_HEALTH_ADDR))) \
+		$(lastword $(subst :, ,$(WORKER_HEALTH_ADDR))) $(WEB_PORT); do \
+		for pid in $$(lsof -nP -t -iTCP:$$port -sTCP:LISTEN); do \
+			name="$$(ps -o comm= -p $$pid)"; \
+			case "$$name" in *docker*|*vpnkit*) echo "port $$port: skipping $$name (pid $$pid)"; continue;; esac; \
+			echo "port $$port: stopping $${name##*/} (pid $$pid)"; \
+			kill $$pid 2>/dev/null || true; \
+		done; \
+	done
 
 migrate: env ## Apply the pending migrations
 	go -C api tool goose -dir migrations postgres "$(DATABASE_URL)" up

@@ -119,6 +119,7 @@ make api          # sobe a API
 make worker       # sobe o worker
 make web          # sobe o front-end
 make down         # para as dependências, mantendo os dados
+make stop         # para todos os containers (qualquer profile, mantendo os dados) e o que estiver nas portas da API, do worker e do front-end
 make generate     # regenera o código Go e os tipos TypeScript a partir do openapi.yaml
 ```
 
