@@ -591,6 +591,44 @@ test_readme_migrate_documented() {
 	echo "$section" | grep -qE '^make migrate-down +#' || fail "Atalhos com make lacks make migrate-down"
 }
 
+# ---- item 0007: password reset ----------------------------------------------
+
+# The api enqueues, the worker sends, and the email lands in Mailpit (AC 11).
+test_exec_password_reset_mail() {
+	load_env
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	start_go api
+	start_go worker
+	local p
+	for p in api worker; do wait_code "$(health_url $p)/readyz" 200 20; done
+	local email="reset-$(date +%s)-$RANDOM@x.com"
+	[ "$(http_code "http://${API_HTTP_ADDR}/api/users" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\",\"password\":\"12345678\"}")" = 201 ] || fail "sign up"
+	[ "$(http_code "http://${API_HTTP_ADDR}/api/password_resets" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\"}")" = 202 ] || fail "ask for a link"
+	local i id=""
+	for ((i = 0; i < 40; i++)); do
+		id="$(curl -s --max-time 5 "http://localhost:8025/api/v1/search?query=to:$email" | jq -r '.messages[0].ID // empty')"
+		[ -n "$id" ] && break
+		sleep 0.25
+	done
+	[ -n "$id" ] || fail "no message to $email in Mailpit within 10 s"
+	local msg
+	msg="$(curl -s --max-time 5 "http://localhost:8025/api/v1/message/$id")"
+	[ "$(echo "$msg" | jq -r .Subject)" = "Redefinir sua senha do IA Study" ] || fail "subject: $(echo "$msg" | jq -r .Subject)"
+	echo "$msg" | jq -r .Text | grep -q '^http://localhost:5173/nova-senha#token=' || fail "no link in the text"
+}
+
+# The app profile's worker sends through the mailpit service (door 4).
+test_compose_app_worker_mail() {
+	local worker
+	worker="$(awk '/^  worker:/{f=1; next} /^  [a-z]/{f=0} f' compose.yaml)"
+	echo "$worker" | grep -qE '^      SMTP_ADDR: mailpit:1025$' || fail "the app worker does not set SMTP_ADDR=mailpit:1025"
+	echo "$worker" | grep -qE '^      mailpit:$' || fail "the app worker does not depend on mailpit"
+	docker compose --profile app config --quiet || fail "compose.yaml does not parse"
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"

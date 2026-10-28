@@ -71,7 +71,7 @@ Proof: `go -C api test ./internal/app/account -run '^TestSendPasswordResetEmail/
 Proof: `go -C api test ./internal/adapters/out/smtp -run '^TestSend$'`
 
 **C15** - With `make dev` running, `POST /api/password_resets` for an existing account puts one message in Mailpit within 10 seconds, with the subject of door 5 and a link starting with `http://localhost:5173/nova-senha#token=` (AC 11)
-Proof: `tests/dev/dev_env_test.sh test_exec_password_reset_mail`
+Proof: `tests/dev/dev_env_test.sh exec_password_reset_mail`
 
 **C16** - `LoadWorker` reads `WORKER_QUEUES`, `SMTP_ADDR`, `SMTP_FROM` and `WEB_BASE_URL`, and with any one of them unset returns an error naming it; `WORKER_QUEUES` table-driven: `email=4` -> `{email: 4}`; `email=4,documents=2` -> both; empty, `email`, `email=0`, `email=x` and `email=4,email=2` -> error (doors 3, 4)
 Proof: `go -C api test ./internal/config -run '^TestLoadWorker$'`
@@ -81,8 +81,8 @@ Proof: `go -C api test ./internal/config -run '^TestWorkerQueues$'`
 Proof: `go -C api test ./internal/adapters/in/jobs -run '^TestClientConfig$'`
 
 **C18** - `.env.example` holds `WORKER_QUEUES=email=4`, `SMTP_ADDR=localhost:1025`, `SMTP_FROM` and `WEB_BASE_URL=http://localhost:5173`, and the compose `app` profile's worker sets `SMTP_ADDR=mailpit:1025` (door 4, Impact)
-Proof: `tests/dev/dev_env_test.sh test_repo_env_example_matches`
-Proof: `tests/dev/dev_env_test.sh test_compose_app_worker_mail`
+Proof: `tests/dev/dev_env_test.sh repo_env_example_matches`
+Proof: `tests/dev/dev_env_test.sh compose_app_worker_mail`
 
 ### S3 - Open the link · ~4 files · ~40 KB · ~10k
 
@@ -175,7 +175,7 @@ Proof: `npm --prefix web run lint`
 Proof: `npm --prefix web run check`
 
 **C45** - Each state of T-03 and T-04, screenshot in DEV at 1440 × 900, matches its frame (`8:283`, `31:1240`, `8:335`, `8:377`) in layout, spacing, typography, colour and icons, and the states with no frame (loading, field error, load failure) follow the nearest drawn state; every difference is listed (AC 37)
-Proof: `tests/dev/dev_env_test.sh test_web_password_reset_screens` (captures the screenshots; the comparison with the frames is the Verifier's binding-source step at profile `ui`)
+Proof: `tests/dev/dev_env_test.sh web_password_reset_screens` (captures the screenshots; the comparison with the frames is the Verifier's binding-source step at profile `ui`)
 
 **C46** - The links on T-01 and T-02 to `/esqueci-a-senha` render T-03 and not the not-found page (Impact)
 Proof: `npm --prefix web test -- 'src/routes/(public)/entrar/page.test.ts' -t 'links to password recovery'`
@@ -185,7 +185,7 @@ Proof: `go -C api test ./internal/adapters/in/http -run '^TestErrorCodesComplete
 Proof: `grep -q 'password_reset_request' docs/sequence-diagrams.md && grep -q '/api/password_resets/redemption' docs/api-map.md`
 
 **C48** - The package comment of `cmd/worker` no longer says it will consume the queues "once the first job exists", and the worker starts the River client with the queues of `WORKER_QUEUES` alongside the health probes (Impact)
-Proof: `tests/dev/dev_env_test.sh test_exec_health_ok`
+Proof: `tests/dev/dev_env_test.sh exec_health_ok`
 Proof: `! grep -q 'once the first job exists' api/cmd/worker/main.go`
 
 ## Coverage
@@ -259,4 +259,4 @@ be proven only by the boundary path that happens to reach them.
 - S1 = 38k, enters migrations, contract, domain, app, the postgres adapter and HTTP; S2 enters config, the jobs and smtp adapters and the DEV tests at 61k total; S3 = 71k; S4 = 86k; S5 = 96k; S6 enters `web` at 111k total, under the 150k budget - one builder
 - Arithmetic: files the build reads or edits today, `wc -c` = 151 KB (~38k), plus the new files and tests estimated at ~290 KB (~73k)
 - Mechanism: one builder (fits the budget)
-- Closed: C1 to C13, C19 to C27
+- Closed: C1 to C14, C16 to C29; C15 and C48's DEV proofs wait for the DEV ports (the user's own stack holds them)
