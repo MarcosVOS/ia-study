@@ -259,3 +259,4 @@ be proven only by the boundary path that happens to reach them.
 - S1 = 38k, enters migrations, contract, domain, app, the postgres adapter and HTTP; S2 enters config, the jobs and smtp adapters and the DEV tests at 61k total; S3 = 71k; S4 = 86k; S5 = 96k; S6 enters `web` at 111k total, under the 150k budget - one builder
 - Arithmetic: files the build reads or edits today, `wc -c` = 151 KB (~38k), plus the new files and tests estimated at ~290 KB (~73k)
 - Mechanism: one builder (fits the budget)
+- Closed: C1
