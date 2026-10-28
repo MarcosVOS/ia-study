@@ -121,19 +121,23 @@ sequenceDiagram
 
     Note over F,SMTP: Pedir o link (T-03)
     F->>API: POST pedir recuperação (e-mail)
-    API->>DB: lê users pelo e-mail
-    opt conta existe
-        API->>DB: lê password_resets do aluno criados na última hora
-        opt menos de 3 (RNF-20)
-            API->>DB: BEGIN
-            API->>DB: grava password_resets (user_id, sem token ainda)
-            API->>DB: cria job na fila email (password_reset_id)
-            API->>DB: COMMIT
-        end
-    end
+    API->>DB: cria job password_reset_request na fila email (e-mail normalizado)
+    Note over API: não lê nenhuma tabela: com ou sem conta, os mesmos comandos, e o tempo não revela a conta
     API-->>F: 202, sempre a mesma resposta (RF-06)
 
-    W->>DB: pega o job da fila email
+    W->>DB: pega o job password_reset_request
+    W->>DB: BEGIN
+    W->>DB: lê e trava users pelo e-mail
+    opt conta existe
+        W->>DB: conta password_resets do aluno criados na última hora
+        opt menos de 3 (RNF-20)
+            W->>DB: grava password_resets (user_id, sem token ainda)
+            W->>DB: cria job password_reset_email na fila email (password_reset_id)
+        end
+    end
+    W->>DB: COMMIT
+
+    W->>DB: pega o job password_reset_email
     Note over W: gera o token de 256 bits
     W->>DB: grava password_resets.token_hash e expires_at = agora + 1 h (RNF-21)
     W->>SMTP: envia o e-mail com o link e o token
@@ -159,14 +163,14 @@ sequenceDiagram
         API-->>F: 404, link não vale mais
     end
     API->>DB: grava users.password_hash
-    API->>DB: grava password_resets.used_at
+    API->>DB: grava used_at em todos os password_resets não usados do aluno
     API->>DB: apaga todas as sessions do aluno (RF-07)
     API->>DB: grava sessions (nova, para entrar já logado)
     API->>DB: COMMIT
     API-->>F: 201, cookie da sessão de login nova, vai para T-05
 ```
 
-Duas abas com o mesmo link: a trava na linha do link faz a segunda ver `used_at` gravado e responder 404.
+Duas abas com o mesmo link: a trava na linha do link faz a segunda ver `used_at` gravado e responder 404. Dois pedidos da mesma conta ao mesmo tempo: a trava na linha de `users` faz o segundo job contar o link do primeiro, e o limite de 3 por hora se mantém.
 
 ### Excluir conta (US-05)
 

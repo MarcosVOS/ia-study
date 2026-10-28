@@ -78,8 +78,7 @@
 	<div class="field">
 		<div class="field-label-row">
 			<label class="field-label" for="password">Senha</label>
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- T-03 is item 0007; the route does not exist yet -->
-			<a href="/esqueci-a-senha">Esqueci a senha</a>
+			<a href={resolve('/(public)/esqueci-a-senha')}>Esqueci a senha</a>
 		</div>
 		<div class="field-control">
 			<input

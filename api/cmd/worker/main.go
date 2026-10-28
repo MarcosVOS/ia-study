@@ -1,5 +1,5 @@
-// Command worker will consume the job queues (ADR-0008) once the first job exists. For now it
-// serves only the health probes on its internal address.
+// Command worker consumes the job queues of WORKER_QUEUES (ADR-0008) and serves the health
+// probes on its internal address.
 package main
 
 import (
@@ -13,8 +13,11 @@ import (
 	"time"
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/health"
+	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/jobs"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/s3"
+	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/smtp"
+	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/config"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 )
@@ -45,6 +48,22 @@ func run() error {
 	}
 	defer pool.Close()
 	storage := s3.NewClient(cfg.Storage)
+	uow, err := postgres.NewUnitOfWork(pool, postgres.Constraints)
+	if err != nil {
+		return err
+	}
+	mailer, err := smtp.New(cfg.SMTPAddr, cfg.SMTPFrom)
+	if err != nil {
+		return err
+	}
+	queue, err := jobs.NewClient(pool, jobs.Options{
+		Queues: cfg.Queues,
+		Resets: account.NewResets(uow, mailer, cfg.WebBaseURL),
+		Logger: tel.Logger(),
+	})
+	if err != nil {
+		return err
+	}
 
 	srv := &http.Server{Addr: cfg.HealthAddr, Handler: health.NewHandler(health.Checks{
 		"postgres": pool.Ping,
@@ -61,12 +80,30 @@ func run() error {
 			errs <- fmt.Errorf("listen on %s: %w", srv.Addr, err)
 		}
 	}()
+	// The worker starts without the database, like the api (readyz reports it); the queues
+	// start once it answers.
+	go func() {
+		for {
+			err := queue.Start(ctx)
+			if err == nil {
+				tel.Logger().Info("queues started", "queues", fmt.Sprint(cfg.Queues))
+				return
+			}
+			tel.Logger().Warn("queues not started, retrying", "error", err.Error())
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(2 * time.Second):
+			}
+		}
+	}()
 	select {
 	case <-ctx.Done():
 	case err = <-errs:
 	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	_ = queue.Stop(shutdown)
 	_ = srv.Shutdown(shutdown)
 	return err
 }

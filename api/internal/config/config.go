@@ -3,7 +3,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -37,6 +39,14 @@ type Worker struct {
 	DatabaseURL  string
 	Storage      Storage
 	OTLPEndpoint string
+	// Queues maps each job queue the worker serves to its slots, from WORKER_QUEUES
+	// (`<queue>=<slots>`, comma-separated).
+	Queues map[string]int
+	// SMTPAddr and SMTPFrom are the mail server and the sender (Mailpit in DEV).
+	SMTPAddr string
+	SMTPFrom string
+	// WebBaseURL is the front-end's origin, for the links in emails.
+	WebBaseURL string
 }
 
 // LoadAPI reads the api configuration with getenv, usually os.Getenv.
@@ -62,8 +72,39 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 		DatabaseURL:  r.get("DATABASE_URL"),
 		Storage:      r.storage(),
 		OTLPEndpoint: r.optional("OTEL_EXPORTER_OTLP_ENDPOINT"),
+		SMTPAddr:     r.get("SMTP_ADDR"),
+		SMTPFrom:     r.get("SMTP_FROM"),
+		WebBaseURL:   r.get("WEB_BASE_URL"),
 	}
-	return c, r.err()
+	if err := r.err(); err != nil {
+		return c, err
+	}
+	queues, err := parseQueues(r.get("WORKER_QUEUES"))
+	if err != nil {
+		return c, err
+	}
+	c.Queues = queues
+	return c, nil
+}
+
+// parseQueues reads `<queue>=<slots>,...`; each queue once, with at least one slot.
+func parseQueues(s string) (map[string]int, error) {
+	if s == "" {
+		return nil, errors.New("missing required environment variables: WORKER_QUEUES")
+	}
+	queues := map[string]int{}
+	for item := range strings.SplitSeq(s, ",") {
+		name, slots, ok := strings.Cut(strings.TrimSpace(item), "=")
+		n, err := strconv.Atoi(slots)
+		if !ok || name == "" || err != nil || n < 1 {
+			return nil, fmt.Errorf("WORKER_QUEUES: %q is not <queue>=<slots> with at least 1 slot", item)
+		}
+		if _, dup := queues[name]; dup {
+			return nil, fmt.Errorf("WORKER_QUEUES: queue %q appears twice", name)
+		}
+		queues[name] = n
+	}
+	return queues, nil
 }
 
 type reader struct {

@@ -84,4 +84,11 @@ describe('T-02 Login', () => {
 			unmount();
 		}
 	});
+
+	it('links to password recovery', () => {
+		render(Page);
+		expect(screen.getByRole('link', { name: 'Esqueci a senha' }).getAttribute('href')).toBe('/esqueci-a-senha');
+		// The route renders T-03 rather than the not-found page (item 0007).
+		expect(Object.keys(import.meta.glob('../esqueci-a-senha/+page.svelte'))).toHaveLength(1);
+	});
 });

@@ -10,7 +10,7 @@ O ERD mostra só as chaves. Todas as colunas, com tipo, nulabilidade, regra e or
 - **Ids:** toda tabela de entidade tem `id uuid`, UUIDv7 gerado no Go (ADR-0012). Só a tabela de ligação `quiz_preparation_documents` e a `login_attempts`, que não são entidades, fogem disso.
 - **Posse:** toda chave estrangeira da cadeia de posse é `ON DELETE CASCADE`, seguindo os losangos cheios do modelo de domínio. As referências sem posse (setas no modelo de domínio) também apagam em cascata quando apagar o alvo apaga a dona, como se explica em cada tabela.
 - **Datas:** `timestamptz`.
-- **Fila:** as tabelas do River (`river_job` e as auxiliares) são criadas pela migration do próprio River (ADR-0009). Este documento as cita, mas não as redesenha.
+- **Fila:** as tabelas do River (`river_job` e as auxiliares) são criadas pela migration do próprio River (ADR-0009). Este documento as cita, mas não as redesenha. Os `args` do job `password_reset_request` guardam o e-mail em claro, também quando ele não tem conta; o job concluído fica 7 dias e depois é apagado (ADR-0008, regra 6).
 
 ## ERD
 

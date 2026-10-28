@@ -484,9 +484,35 @@ func TestPublicOperations(t *testing.T) {
 		}
 	}
 	slices.Sort(public)
-	want := []string{"DELETE /sessions/current", "POST /client_errors", "POST /sessions", "POST /users"}
+	want := []string{
+		"DELETE /sessions/current", "POST /client_errors",
+		"POST /password_resets", "POST /password_resets/redemption", "POST /password_resets/verification",
+		"POST /sessions", "POST /users",
+	}
 	if !slices.Equal(public, want) {
 		t.Fatalf("public operations %v, want %v", public, want)
+	}
+
+	// The statuses of the password reset routes, as the plan's Surface lists them (item 0007).
+	statuses := map[string][]string{
+		"/password_resets":              {"202", "400", "403", "422"},
+		"/password_resets/verification": {"204", "400", "403", "404"},
+		"/password_resets/redemption":   {"201", "400", "403", "404", "422"},
+	}
+	for path, wantCodes := range statuses {
+		item := spec.Paths.Find(path)
+		if item == nil || item.Post == nil {
+			t.Errorf("POST %s missing from the contract", path)
+			continue
+		}
+		var got []string
+		for code := range item.Post.Responses.Map() {
+			got = append(got, code)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, wantCodes) {
+			t.Errorf("POST %s statuses %v, want %v", path, got, wantCodes)
+		}
 	}
 }
 
@@ -523,6 +549,31 @@ func TestCrossOrigin(t *testing.T) {
 	if r := h.send(t, "GET", "/api/users/me", "", "", crossSite); r.code != 401 {
 		t.Errorf("cross-site GET: status %d, want it to pass to the route (401)", r.code)
 	}
+
+	// The password reset routes (item 0007): refused before they enqueue, verify or redeem.
+	t.Run("password_resets", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		h.signUp(t, "ana@x.com", "12345678")
+		token := h.resetLink(t, "ana@x.com", "1 hour")
+		before := h.passwordHash(t, "ana@x.com")
+		sessions := h.count(t, `SELECT count(*) FROM sessions`)
+		for path, body := range map[string]string{
+			"/api/password_resets":              emailBody("ana@x.com"),
+			"/api/password_resets/verification": tokenBody(token),
+			"/api/password_resets/redemption":   redemptionBody(token, "nova-senha"),
+		} {
+			checkProblem(t, path, h.send(t, "POST", path, body, "", crossSite), 403, CrossOriginRequest)
+		}
+		if n := h.count(t, `SELECT count(*) FROM river_job`); n != 0 {
+			t.Errorf("river_job rows %d, want 0", n)
+		}
+		if h.passwordHash(t, "ana@x.com") != before || h.count(t, `SELECT count(*) FROM password_resets WHERE used_at IS NOT NULL`) != 0 {
+			t.Error("a refused redemption changed the password or used the link")
+		}
+		if n := h.count(t, `SELECT count(*) FROM sessions`); n != sessions {
+			t.Errorf("sessions %d, want %d", n, sessions)
+		}
+	})
 }
 
 func TestErrorCodesComplete(t *testing.T) {

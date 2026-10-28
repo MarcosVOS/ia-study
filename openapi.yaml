@@ -140,6 +140,87 @@ paths:
                 $ref: "#/components/schemas/User"
         "401":
           $ref: "#/components/responses/Problem"
+  /password_resets:
+    post:
+      operationId: createPasswordReset
+      security: []
+      summary: Ask for a password reset link
+      description: |
+        Enqueues the request and answers 202 whether the email has an account or not
+        (US-04). The worker sends the link, at most 3 per account per hour (RNF-20).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+      responses:
+        "202":
+          description: Accepted; a link is sent if the email has an account.
+        "400":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+  /password_resets/verification:
+    post:
+      operationId: verifyPasswordReset
+      security: []
+      summary: Check a password reset link
+      description: |
+        Answers 204 when the link's token is unused and unexpired, and 404
+        password_reset_invalid otherwise (RNF-21). Changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetToken"
+      responses:
+        "204":
+          description: The link is valid.
+        "400":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+  /password_resets/redemption:
+    post:
+      operationId: redeemPasswordReset
+      security: []
+      summary: Set a new password with a password reset link
+      description: |
+        Stores the new password, uses the link, ends every login session of the student
+        and logs in with a new one (US-04, RF-07).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token:
+                  type: string
+                password:
+                  type: string
+      responses:
+        "201":
+          $ref: "#/components/responses/LoggedIn"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     session:
@@ -176,6 +257,12 @@ components:
         email:
           type: string
         password:
+          type: string
+    PasswordResetToken:
+      type: object
+      required: [token]
+      properties:
+        token:
           type: string
     User:
       type: object

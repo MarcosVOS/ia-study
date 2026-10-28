@@ -30,3 +30,33 @@ INSERT INTO login_attempts (email, attempted_at) VALUES ($1, $2);
 
 -- name: ClearFailures :exec
 DELETE FROM login_attempts WHERE email = $1;
+
+-- name: LockUserByEmail :one
+SELECT id, email FROM users WHERE email = $1 FOR UPDATE;
+
+-- name: SetPassword :exec
+UPDATE users SET password_hash = $2 WHERE id = $1;
+
+-- name: DeleteUserSessions :exec
+DELETE FROM sessions WHERE user_id = $1;
+
+-- name: CountPasswordResets :one
+SELECT count(*) FROM password_resets WHERE user_id = $1 AND created_at > $2;
+
+-- name: CreatePasswordReset :exec
+INSERT INTO password_resets (id, user_id) VALUES ($1, $2);
+
+-- name: PasswordResetEmail :one
+SELECT u.email FROM password_resets r JOIN users u ON u.id = r.user_id WHERE r.id = $1;
+
+-- name: SetPasswordResetToken :exec
+UPDATE password_resets SET token_hash = $2, expires_at = $3 WHERE id = $1;
+
+-- name: FindPasswordReset :one
+SELECT id, user_id, expires_at, used_at FROM password_resets WHERE token_hash = $1;
+
+-- name: LockPasswordReset :one
+SELECT id, user_id, expires_at, used_at FROM password_resets WHERE token_hash = $1 FOR UPDATE;
+
+-- name: UsePasswordResets :exec
+UPDATE password_resets SET used_at = $2 WHERE user_id = $1 AND used_at IS NULL;

@@ -30,6 +30,8 @@
 	/* Semantic colours (Color · Light) */
 	--color-bg-canvas: var(--color-paper-50);
 	--color-bg-surface: var(--color-paper-0);
+	--color-bg-surface-hover: var(--color-paper-100);
+	--color-bg-surface-pressed: var(--color-paper-200);
 	--color-bg-accent: var(--color-ink-600);
 	--color-bg-accent-strong: var(--color-ink-700);
 	--color-bg-accent-pressed: var(--color-ink-800);
@@ -44,6 +46,7 @@
 	--color-text-accent: var(--color-ink-600);
 	--color-text-danger: var(--color-red-600);
 	--color-border-default: var(--color-paper-200);
+	--color-border-strong: var(--color-paper-300);
 	--color-border-input: var(--color-paper-500);
 	--color-border-accent: var(--color-ink-600);
 	--color-border-danger: var(--color-red-600);
@@ -138,7 +141,7 @@ a:hover {
 	box-shadow: var(--focus-ring);
 }
 
-/* Button: Primary and Ghost */
+/* Button: Primary, Secondary and Ghost */
 .button {
 	display: inline-flex;
 	align-items: center;
@@ -161,6 +164,24 @@ a:hover {
 }
 .button-primary:active:not(:disabled) {
 	background: var(--color-bg-accent-pressed);
+}
+.button-secondary {
+	background: var(--color-bg-surface);
+	color: var(--color-text-primary);
+	box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+.button-secondary:hover:not(:disabled) {
+	background: var(--color-bg-surface-hover);
+}
+.button-secondary:active:not(:disabled) {
+	background: var(--color-bg-surface-pressed);
+	box-shadow: inset 0 0 0 1px var(--color-border-input);
+}
+/* Its border is a box-shadow too, which would hide the global focus ring. */
+.button-secondary:focus-visible {
+	box-shadow:
+		inset 0 0 0 1px var(--color-border-strong),
+		var(--focus-ring);
 }
 .button-ghost {
 	background: transparent;

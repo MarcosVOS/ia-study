@@ -3,17 +3,22 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/app"
+	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
 )
 
@@ -21,7 +26,8 @@ type testJob struct {
 	N int `json:"n"`
 }
 
-func (testJob) Kind() string { return "test_job" }
+func (testJob) Kind() string  { return "test_job" }
+func (testJob) Queue() string { return "test" }
 
 func newUnitOfWork(t *testing.T, pool *pgxpool.Pool, constraints map[string]error) *postgres.UnitOfWork {
 	t.Helper()
@@ -287,4 +293,50 @@ func names(exp *tracetest.InMemoryExporter) []string {
 		out = append(out, s.Name)
 	}
 	return out
+}
+
+// Every job is inserted in its kind's queue, with 3 attempts and the trace context of the
+// span that enqueued it (item 0007, door 3).
+func TestEnqueue(t *testing.T) {
+	t.Run("insert_options", func(t *testing.T) {
+		pool := testsupport.Postgres(t)
+		_, tp := spans(t)
+		prev := otel.GetTextMapPropagator()
+		otel.SetTextMapPropagator(propagation.TraceContext{})
+		t.Cleanup(func() { otel.SetTextMapPropagator(prev) })
+
+		ctx, span := tp.Tracer("test").Start(context.Background(), "request")
+		sc := span.SpanContext()
+		wantParent := "00-" + sc.TraceID().String() + "-" + sc.SpanID().String() + "-01"
+		err := newUnitOfWork(t, pool, nil).Do(ctx, func(ctx context.Context, tx app.Tx) error {
+			if err := tx.Jobs().Enqueue(ctx, account.PasswordResetRequest{Email: "ana@x.com"}); err != nil {
+				return err
+			}
+			return tx.Jobs().Enqueue(ctx, account.PasswordResetEmail{PasswordResetID: uuid.NewV7()})
+		})
+		span.End()
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := pool.Query(context.Background(), `SELECT kind, queue, max_attempts, metadata->>'traceparent' FROM river_job ORDER BY kind`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for rows.Next() {
+			var kind, queue, parent string
+			var attempts int
+			if err := rows.Scan(&kind, &queue, &attempts, &parent); err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, fmt.Sprintf("%s %s %d %s", kind, queue, attempts, parent))
+		}
+		want := []string{
+			"password_reset_email email 3 " + wantParent,
+			"password_reset_request email 3 " + wantParent,
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("jobs:\n got %v\nwant %v", got, want)
+		}
+	})
 }

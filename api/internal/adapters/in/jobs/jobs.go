@@ -1,0 +1,102 @@
+// Package jobs runs the job queues of the worker on River (ADR-0008): the workers of each
+// job kind, the queues and their slots, the retention of finished jobs, and the trace that
+// crosses from the request that enqueued a job to its run (ADR-0015).
+package jobs
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/riverqueue/river/rivertype"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+)
+
+// Retention keeps completed, cancelled and discarded jobs (ADR-0008, rule 6).
+const Retention = 7 * 24 * time.Hour
+
+// Options is what the worker runs with.
+type Options struct {
+	// Queues maps each queue to its slots (WORKER_QUEUES).
+	Queues map[string]int
+	Resets *account.Resets
+	Logger *slog.Logger
+}
+
+// Config is the River configuration of the worker.
+func Config(o Options) *river.Config {
+	queues := make(map[string]river.QueueConfig, len(o.Queues))
+	for name, slots := range o.Queues {
+		queues[name] = river.QueueConfig{MaxWorkers: slots}
+	}
+	workers := river.NewWorkers()
+	river.AddWorker(workers, &passwordResetRequest{resets: o.Resets})
+	river.AddWorker(workers, &passwordResetEmail{resets: o.Resets})
+	return &river.Config{
+		Queues:                      queues,
+		Workers:                     workers,
+		CompletedJobRetentionPeriod: Retention,
+		CancelledJobRetentionPeriod: Retention,
+		DiscardedJobRetentionPeriod: Retention,
+		Middleware:                  []rivertype.Middleware{river.WorkerMiddlewareFunc(traced)},
+		Logger:                      o.Logger,
+	}
+}
+
+// NewClient builds the worker's River client on pool; Start runs it.
+func NewClient(pool *pgxpool.Pool, o Options) (*river.Client[pgx.Tx], error) {
+	return river.NewClient(riverpgxv5.New(pool), Config(o))
+}
+
+// traced runs a job inside a span named after its kind, whose parent is the span that
+// enqueued it, read from the traceparent in the job's metadata.
+func traced(ctx context.Context, job *rivertype.JobRow, doInner func(context.Context) error) error {
+	carrier := propagation.MapCarrier{}
+	_ = json.Unmarshal(job.Metadata, &carrier)
+	ctx = otel.GetTextMapPropagator().Extract(ctx, carrier)
+	ctx, span := otel.Tracer("jobs").Start(ctx, job.Kind, trace.WithSpanKind(trace.SpanKindConsumer),
+		trace.WithAttributes(
+			attribute.String("job.kind", job.Kind),
+			attribute.String("job.queue", job.Queue),
+			attribute.String("job.id", strconv.FormatInt(job.ID, 10)),
+			attribute.Int("job.attempt", job.Attempt),
+		))
+	defer span.End()
+	err := doInner(ctx)
+	if err != nil {
+		span.SetStatus(codes.Error, "job failed")
+	}
+	return err
+}
+
+type passwordResetRequest struct {
+	river.WorkerDefaults[account.PasswordResetRequest]
+	resets *account.Resets
+}
+
+func (w *passwordResetRequest) Work(ctx context.Context, job *river.Job[account.PasswordResetRequest]) error {
+	// Masked on export by the redact package, like every "email" attribute.
+	trace.SpanFromContext(ctx).SetAttributes(attribute.String("email", job.Args.Email))
+	return w.resets.RunRequest(ctx, job.Args.Email)
+}
+
+type passwordResetEmail struct {
+	river.WorkerDefaults[account.PasswordResetEmail]
+	resets *account.Resets
+}
+
+func (w *passwordResetEmail) Work(ctx context.Context, job *river.Job[account.PasswordResetEmail]) error {
+	return w.resets.SendEmail(ctx, job.Args.PasswordResetID)
+}

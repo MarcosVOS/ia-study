@@ -591,6 +591,112 @@ test_readme_migrate_documented() {
 	echo "$section" | grep -qE '^make migrate-down +#' || fail "Atalhos com make lacks make migrate-down"
 }
 
+# ---- item 0007: password reset ----------------------------------------------
+
+# The api enqueues, the worker sends, and the email lands in Mailpit (AC 11).
+test_exec_password_reset_mail() {
+	load_env
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	start_go api
+	start_go worker
+	local p
+	for p in api worker; do wait_code "$(health_url $p)/readyz" 200 20; done
+	local email="reset-$(date +%s)-$RANDOM@x.com" code
+	code="$(http_code "http://${API_HTTP_ADDR}/api/users" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\",\"password\":\"12345678\"}")"
+	[ "$code" = 201 ] || fail "sign up answered $code"
+	code="$(http_code "http://${API_HTTP_ADDR}/api/password_resets" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\"}")"
+	[ "$code" = 202 ] || fail "ask for a link answered $code"
+	local i id=""
+	for ((i = 0; i < 40; i++)); do
+		id="$(curl -s --max-time 5 "http://localhost:8025/api/v1/search?query=to:$email" | jq -r '.messages[0].ID // empty')"
+		[ -n "$id" ] && break
+		sleep 0.25
+	done
+	[ -n "$id" ] || fail "no message to $email in Mailpit within 10 s"
+	local msg
+	msg="$(curl -s --max-time 5 "http://localhost:8025/api/v1/message/$id")"
+	[ "$(echo "$msg" | jq -r .Subject)" = "Redefinir sua senha do IA Study" ] || fail "subject: $(echo "$msg" | jq -r .Subject)"
+	echo "$msg" | jq -r .Text | grep -q '^http://localhost:5173/nova-senha#token=' || fail "no link in the text"
+}
+
+# The DEV values of the worker's queue and mail variables (door 4).
+test_repo_env_example_password_reset() {
+	local want
+	for want in 'WORKER_QUEUES=email=4' 'SMTP_ADDR=localhost:1025' \
+		'SMTP_FROM=nao-responda@iastudy.local' 'WEB_BASE_URL=http://localhost:5173'; do
+		grep -qxF -- "$want" .env.example || fail ".env.example lacks the line '$want'"
+	done
+}
+
+# The app profile's worker sends through the mailpit service (door 4).
+test_compose_app_worker_mail() {
+	local worker
+	worker="$(awk '/^  worker:/{f=1; next} /^  [a-z]/{f=0} f' compose.yaml)"
+	echo "$worker" | grep -qE '^      SMTP_ADDR: mailpit:1025$' || fail "the app worker does not set SMTP_ADDR=mailpit:1025"
+	echo "$worker" | grep -qE '^      mailpit:$' || fail "the app worker does not depend on mailpit"
+	docker compose --profile app config --quiet || fail "compose.yaml does not parse"
+}
+
+# Screenshots of every state of T-03 and T-04 at 1440 x 900, to compare with their Figma
+# frames (8:283, 31:1240, 8:335, 8:377). Writes them to $SHOTS (default /tmp/ia-study-shots).
+test_web_password_reset_screens() {
+	load_env
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	start_go api
+	start_go worker
+	start_vite
+	trap 'cleanup; stop_vite' EXIT
+	local p
+	for p in api worker; do wait_code "$(health_url $p)/readyz" 200 20; done
+	wait_code "http://localhost:5173/esqueci-a-senha" 200 30
+	local dir="${SHOTS:-/tmp/ia-study-shots}" web="http://localhost:5173"
+	mkdir -p "$dir"
+	local email="shots-$(date +%s)-$RANDOM@x.com" code
+	code="$(http_code "http://${API_HTTP_ADDR}/api/users" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\",\"password\":\"12345678\"}")"
+	[ "$code" = 201 ] || fail "sign up answered $code"
+	local fill="const i = document.querySelector('#email'); i.value = '$email'; i.dispatchEvent(new Event('input', {bubbles: true}));"
+	node tests/dev/screenshot.mjs "$dir/T-03-form.png" "$web/esqueci-a-senha" || fail "T-03 form"
+	node tests/dev/screenshot.mjs "$dir/T-03-field-error.png" "$web/esqueci-a-senha" \
+		"const i = document.querySelector('#email'); i.value = 'a@b'; i.dispatchEvent(new Event('input', {bubbles: true})); document.querySelector('button[type=submit]').click();" || fail "T-03 field error"
+	node tests/dev/screenshot.mjs "$dir/T-03-sent.png" "$web/esqueci-a-senha" \
+		"$fill document.querySelector('button[type=submit]').click();" || fail "T-03 sent"
+	local i id=""
+	for ((i = 0; i < 40; i++)); do
+		id="$(curl -s --max-time 5 "http://localhost:8025/api/v1/search?query=to:$email" | jq -r '.messages[0].ID // empty')"
+		[ -n "$id" ] && break
+		sleep 0.25
+	done
+	[ -n "$id" ] || fail "no message to $email in Mailpit"
+	local link
+	link="$(curl -s --max-time 5 "http://localhost:8025/api/v1/message/$id" | jq -r .Text | grep -o 'http://localhost:5173/nova-senha#token=[A-Za-z0-9_-]*' | head -1)"
+	node tests/dev/screenshot.mjs "$dir/T-04-form.png" "$link" || fail "T-04 form"
+	node tests/dev/screenshot.mjs "$dir/T-04-field-error.png" "$link" \
+		"const i = document.querySelector('#password'); i.value = '1234567'; i.dispatchEvent(new Event('input', {bubbles: true})); document.querySelector('button[type=submit]').click();" || fail "T-04 field error"
+	node tests/dev/screenshot.mjs "$dir/T-04-invalid.png" "$web/nova-senha" || fail "T-04 invalid link"
+	# The states with no frame of their own, held by a fetch that never answers or fails.
+	local hold="window.fetch = () => new Promise(() => {});"
+	local hold_save="const f = window.fetch; window.fetch = (i, o) => String(i.url || i).includes('redemption') ? new Promise(() => {}) : f(i, o);"
+	local fail_fetch="window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));"
+	node tests/dev/screenshot.mjs "$dir/T-03-loading.png" "$web/esqueci-a-senha" \
+		"$fill document.querySelector('button[type=submit]').click();" "$hold" || fail "T-03 loading"
+	node tests/dev/screenshot.mjs "$dir/T-04-verifying.png" "$link" "" "$hold" || fail "T-04 verifying"
+	node tests/dev/screenshot.mjs "$dir/T-04-load-failure.png" "$link" "" "$fail_fetch" || fail "T-04 load failure"
+	node tests/dev/screenshot.mjs "$dir/T-04-loading.png" "$link" \
+		"const i = document.querySelector('#password'); i.value = 'nova-senha-123'; i.dispatchEvent(new Event('input', {bubbles: true})); document.querySelector('button[type=submit]').click();" \
+		"$hold_save" || fail "T-04 loading"
+	local shot
+	for shot in T-03-form T-03-field-error T-03-sent T-03-loading T-04-form T-04-field-error T-04-invalid \
+		T-04-verifying T-04-load-failure T-04-loading; do
+		[ -s "$dir/$shot.png" ] || fail "$shot.png missing"
+	done
+	echo "screenshots in $dir"
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"

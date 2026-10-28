@@ -65,6 +65,15 @@ type LoginAttempt struct {
 	AttemptedAt pgtype.Timestamptz
 }
 
+type PasswordReset struct {
+	ID        pgtype.UUID
+	UserID    pgtype.UUID
+	TokenHash []byte
+	ExpiresAt pgtype.Timestamptz
+	UsedAt    pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
+}
+
 type RiverJob struct {
 	ID           int64
 	State        RiverJobState

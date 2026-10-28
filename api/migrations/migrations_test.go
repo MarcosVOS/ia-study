@@ -105,12 +105,12 @@ func TestDownOneThenUp(t *testing.T) {
 	if got := version(t, url); got != latest-1 {
 		t.Fatalf("version after down = %d, want %d", got, latest-1)
 	}
-	// The last migration is the accounts one; the earlier ones' objects stay.
-	if users := tableExists(t, url, "users"); users {
-		t.Fatal("after down: users still exists, want the last migration undone")
+	// The last migration is the password resets one; the earlier ones' objects stay.
+	if resets := tableExists(t, url, "password_resets"); resets {
+		t.Fatal("after down: password_resets still exists, want the last migration undone")
 	}
-	if unaccent, riverJob, _ := objects(t, url); !unaccent || !riverJob {
-		t.Fatalf("after down: unaccent=%v river_job=%v, want the earlier migrations kept", unaccent, riverJob)
+	if unaccent, riverJob, _ := objects(t, url); !unaccent || !riverJob || !tableExists(t, url, "users") {
+		t.Fatalf("after down: unaccent=%v river_job=%v users=%v, want the earlier migrations kept", unaccent, riverJob, tableExists(t, url, "users"))
 	}
 	if _, err := p.Up(ctx); err != nil {
 		t.Fatalf("up after down: %v", err)
@@ -118,8 +118,8 @@ func TestDownOneThenUp(t *testing.T) {
 	if got := version(t, url); got != latest {
 		t.Fatalf("version after up again = %d, want %d", got, latest)
 	}
-	if unaccent, riverJob, _ := objects(t, url); !unaccent || !riverJob || !tableExists(t, url, "users") {
-		t.Fatalf("after up again: unaccent=%v river_job=%v users=%v, want all", unaccent, riverJob, tableExists(t, url, "users"))
+	if unaccent, riverJob, _ := objects(t, url); !unaccent || !riverJob || !tableExists(t, url, "password_resets") {
+		t.Fatalf("after up again: unaccent=%v river_job=%v password_resets=%v, want all", unaccent, riverJob, tableExists(t, url, "password_resets"))
 	}
 }
 

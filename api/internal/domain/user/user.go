@@ -136,3 +136,24 @@ func Blocked(failures []time.Time, now time.Time) (bool, time.Duration) {
 	}
 	return true, failures[MaxFailures-1].Add(FailureWindow).Sub(now)
 }
+
+// PasswordReset is a password reset link (glossary: Link de recuperação de senha). It is
+// created without a token; the worker sets the token's SHA-256 and the expiry when it
+// sends the email (ADR-0006).
+type PasswordReset struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	ExpiresAt time.Time
+	Used      bool
+}
+
+// The password reset limits: 3 links per account per hour (RNF-20), each valid for 1 hour
+// after it is sent and used once (RNF-21).
+const (
+	MaxPasswordResets   = 3
+	PasswordResetWindow = time.Hour
+	PasswordResetTTL    = time.Hour
+)
+
+// Valid reports whether r can still be used at now.
+func (r PasswordReset) Valid(now time.Time) bool { return !r.Used && now.Before(r.ExpiresAt) }

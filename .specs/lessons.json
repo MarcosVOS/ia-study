@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "promote_threshold": 2,
+  "window_days": 45,
+  "quarantine_threshold": 2,
+  "next_id": 5,
+  "lessons": [
+    {
+      "id": "L-001",
+      "key": "spec_deviation::before a check names the css class of a figma component read the instance s variant property in figma a look alike variant passes every copy and order test",
+      "text": "Before a check names the CSS class of a Figma component, read the instance's Variant property in Figma; a look-alike variant passes every copy and order test.",
+      "signal": "spec_deviation",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "password-reset"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C42, round 1: frame 31:1240 instance 31:1297 Variant=Secondary, check had .button-ghost (web)"
+      ],
+      "created": "2026-10-28T21:30:47Z",
+      "last_seen": "2026-10-28T21:30:47Z"
+    },
+    {
+      "id": "L-002",
+      "key": "ac_gap::a component that draws its border with box shadow must restore the focus ring in its own focus visible rule with a test that requires it for every such variant",
+      "text": "A component that draws its border with box-shadow must restore the focus ring in its own :focus-visible rule, with a test that requires it for every such variant.",
+      "signal": "ac_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "password-reset"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C44, round 2: web/src/lib/styles/app.css .button-secondary box-shadow hid the :focus-visible ring (web)"
+      ],
+      "created": "2026-10-28T21:30:47Z",
+      "last_seen": "2026-10-28T21:30:47Z"
+    },
+    {
+      "id": "L-003",
+      "key": "spec_deviation::keep every env value free of spaces and shell metacharacters the same file is sourced by the shell and read by make s include which disagree on quotes",
+      "text": "Keep every .env value free of spaces and shell metacharacters: the same file is sourced by the shell and read by make's include, which disagree on quotes.",
+      "signal": "spec_deviation",
+      "scope": "config",
+      "status": "candidate",
+      "features": [
+        "password-reset"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "plan Landing door 4, C15: SMTP_FROM=IA Study <...> broke sourcing .env (config)"
+      ],
+      "created": "2026-10-28T21:30:47Z",
+      "last_seen": "2026-10-28T21:30:47Z"
+    },
+    {
+      "id": "L-004",
+      "key": "ac_gap::a screenshot proof enumerates every state the screen s checks name holding transient ones loading failure with a preload script that stubs fetch",
+      "text": "A screenshot proof enumerates every state the screen's checks name, holding transient ones (loading, failure) with a preload script that stubs fetch.",
+      "signal": "ac_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "password-reset"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C45, round 2: tests/dev/dev_env_test.sh captured 6 of 10 screen states (web)"
+      ],
+      "created": "2026-10-28T21:30:47Z",
+      "last_seen": "2026-10-28T21:30:47Z"
+    }
+  ]
+}
