@@ -202,22 +202,22 @@ The student does all of the above through the screens (US-04).
 
 **Acceptance Criteria**
 
-25. WHEN T-03 (`/esqueci-a-senha`) submits and the API answers `202` THEN the front-end SHALL replace the form with "Confira seu e-mail" and "Se <the typed email> estiver cadastrado, enviamos um link. Ele vale por 1 hora e só pode ser usado uma vez.", "Enviar de novo" and "Voltar ao login"
+25. WHEN T-03 (`/esqueci-a-senha`) submits and the API answers `202` THEN the front-end SHALL replace the form with the title "Confira seu e-mail", the text "Se <the typed email> estiver cadastrado, enviamos um link. Ele vale por 1 hora e só pode ser usado uma vez.", the hint "Não chegou? Veja a caixa de spam ou", the secondary button "Enviar de novo" and the link "Voltar ao login" (Figma frame `31:1240`)
 26. WHEN "Enviar de novo" is chosen THEN the front-end SHALL send `POST /api/password_resets` again with the same email and keep the "Confira seu e-mail" view
 27. IF T-03 receives `422` THEN the front-end SHALL show "Informe um e-mail válido." under the field, or "Preencha este campo." for `required`
 28. WHILE T-03 or T-04 waits for the API the front-end SHALL keep its submit button disabled
 29. WHEN T-04 (`/nova-senha`) opens THEN the front-end SHALL read the token from the fragment, remove the fragment from the address bar, call `POST /api/password_resets/verification`, and show "Verificando o link..." until it answers (door 7)
-30. IF the verification answers `404`, or T-04 opens with no token in the fragment, THEN the front-end SHALL show "Este link não vale mais." with a "Pedir outro link" link to `/esqueci-a-senha`, in place of the form
+30. IF the verification answers `404`, or T-04 opens with no token in the fragment, THEN the front-end SHALL show, in place of the form, the title "Este link não vale mais", the text "O link expirou ou já foi usado. Peça outro para criar a senha nova." and a primary button "Pedir outro link" that goes to `/esqueci-a-senha` (Figma frame `8:377`)
 31. IF the verification fails with `500` or a network error THEN T-04 SHALL show "Não foi possível carregar. Tente de novo." with a "Tentar de novo" button that repeats the verification
 32. WHEN T-04 saves and the API answers `201` THEN the front-end SHALL show T-05 (`/`)
 33. IF T-04 receives `422` on save THEN the front-end SHALL show the field error with 0006's texts: "A senha precisa ter pelo menos 8 caracteres.", "A senha pode ter até 128 caracteres.", "Preencha este campo."
 34. IF T-04 receives `404` on save THEN the front-end SHALL show the state of criterion 30
-35. The T-04 password field SHALL have "Mostrar", the hint "pelo menos 8 caracteres", `autocomplete="new-password"`, and a submit button "Salvar e entrar"
-36. The T-03 form SHALL have the title "Recuperar senha", the field "E-mail" with focus, the button "Enviar link" and the link "Voltar ao login" to `/entrar`
-37. T-03 and T-04, in each state of criteria 25 to 34, SHALL match their frames on the "Telas" page of the Figma file "IA Study — Design System & Telas" (`XDERoAhkZwIy6XKTCa31Tk`, page `4:2`) in layout, spacing, typography, colour and icons, built only from the tokens, text styles and `.button`, `.field` and `.alert` classes of `web/src/lib/styles/app.css` and the public layout's brand panel, with no colour, font size or spacing written outside a token. A state with no frame of its own follows the nearest drawn state and the design system page (`0:1`)
+35. T-04 SHALL have the title "Nova senha", the text "As outras sessões de login vão terminar." and the field "Senha nova" (Figma frame `8:335`); the field SHALL have "Mostrar", the hint "pelo menos 8 caracteres", `autocomplete="new-password"`, and a submit button "Salvar e entrar"
+36. The T-03 form SHALL have the title "Recuperar senha", the text "Enviamos um link para criar uma senha nova.", the field "E-mail" with focus, the button "Enviar link" and the link "Voltar ao login" to `/entrar` (Figma frame `8:283`)
+37. T-03 and T-04, in each state of criteria 25 to 34, SHALL match their frames on the "Telas" page of the Figma file "IA Study — Design System & Telas" (`XDERoAhkZwIy6XKTCa31Tk`, page `4:2`: T-03 `8:283`, T-03 sent `31:1240`, T-04 `8:335`, T-04 invalid link `8:377`) in layout, spacing, typography, colour and icons, built only from the tokens, text styles and `.button`, `.field` and `.alert` classes of `web/src/lib/styles/app.css` and the public layout's brand panel, with no colour, font size or spacing written outside a token. A state with no frame of its own follows the nearest drawn state and the design system page (`0:1`)
 38. T-03 and T-04 SHALL pass a `web-design-guidelines` review with no finding left open
 
-**Independent test:** in DEV, from T-02 choose "Esqueci a senha", ask for a link, open it from Mailpit, save a new password and land on T-05; open the same link again and see "Este link não vale mais.". Put a screenshot of every state of T-03 and T-04 next to the screenshot of its Figma frame and list each difference.
+**Independent test:** in DEV, from T-02 choose "Esqueci a senha", ask for a link, open it from Mailpit, save a new password and land on T-05; open the same link again and see "Este link não vale mais". Put a screenshot of every state of T-03 and T-04 next to the screenshot of its Figma frame and list each difference.
 
 ## Out of scope
 
@@ -274,5 +274,5 @@ The student does all of the above through the screens (US-04).
 - `docs/backlog/0007-recuperar-senha.md` - the item and its "Pronto quando"
 - `docs/user-stories.md` (US-04), RF-06, RF-07, RNF-20, RNF-21 - the behaviour and the limits
 - `docs/sequence-diagrams.md#recuperar-senha-us-04`, `docs/api-map.md#contas`, `docs/data-model.md`, `docs/wireframes.md` (T-03, T-04), ADR-0008, ADR-0015 - the shape, changed by the user's decision on door 2
-- Figma file "IA Study — Design System & Telas" (https://www.figma.com/design/XDERoAhkZwIy6XKTCa31Tk), pages "Telas" (`4:2`, frames T-03 and T-04) and "Design System" (`0:1`) - the look of both screens (user decision, 2026-10-28); the frames' node ids are not read yet, because the Figma MCP hit the Starter plan's call limit
+- Figma file "IA Study — Design System & Telas" (https://www.figma.com/design/XDERoAhkZwIy6XKTCa31Tk), pages "Telas" (`4:2`, frames `8:283`, `31:1240`, `8:335` and `8:377`, all 1440 × 900 with the public layout's brand panel) and "Design System" (`0:1`) - the look and the texts of both screens (user decision, 2026-10-28; frames read in the browser on 2026-10-28)
 - `web/src/lib/styles/app.css` and commit `b84cdeb` - the design system already brought from that file into the web app
