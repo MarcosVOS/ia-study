@@ -47,6 +47,10 @@ try {
 	writeFileSync(out, Buffer.from(data, 'base64'));
 	ws.close();
 } finally {
-	proc.kill();
-	rmSync(profile, { recursive: true, force: true });
+	// Chrome writes to its profile until it exits; remove the profile only after that.
+	await new Promise((r) => {
+		proc.once('exit', r);
+		proc.kill();
+	});
+	rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

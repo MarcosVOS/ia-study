@@ -602,11 +602,13 @@ test_exec_password_reset_mail() {
 	start_go worker
 	local p
 	for p in api worker; do wait_code "$(health_url $p)/readyz" 200 20; done
-	local email="reset-$(date +%s)-$RANDOM@x.com"
-	[ "$(http_code "http://${API_HTTP_ADDR}/api/users" -X POST -H 'Content-Type: application/json' \
-		-d "{\"email\":\"$email\",\"password\":\"12345678\"}")" = 201 ] || fail "sign up"
-	[ "$(http_code "http://${API_HTTP_ADDR}/api/password_resets" -X POST -H 'Content-Type: application/json' \
-		-d "{\"email\":\"$email\"}")" = 202 ] || fail "ask for a link"
+	local email="reset-$(date +%s)-$RANDOM@x.com" code
+	code="$(http_code "http://${API_HTTP_ADDR}/api/users" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\",\"password\":\"12345678\"}")"
+	[ "$code" = 201 ] || fail "sign up answered $code"
+	code="$(http_code "http://${API_HTTP_ADDR}/api/password_resets" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\"}")"
+	[ "$code" = 202 ] || fail "ask for a link answered $code"
 	local i id=""
 	for ((i = 0; i < 40; i++)); do
 		id="$(curl -s --max-time 5 "http://localhost:8025/api/v1/search?query=to:$email" | jq -r '.messages[0].ID // empty')"
@@ -653,9 +655,10 @@ test_web_password_reset_screens() {
 	wait_code "http://localhost:5173/esqueci-a-senha" 200 30
 	local dir="${SHOTS:-/tmp/ia-study-shots}" web="http://localhost:5173"
 	mkdir -p "$dir"
-	local email="shots-$(date +%s)-$RANDOM@x.com"
-	[ "$(http_code "http://${API_HTTP_ADDR}/api/users" -X POST -H 'Content-Type: application/json' \
-		-d "{\"email\":\"$email\",\"password\":\"12345678\"}")" = 201 ] || fail "sign up"
+	local email="shots-$(date +%s)-$RANDOM@x.com" code
+	code="$(http_code "http://${API_HTTP_ADDR}/api/users" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\",\"password\":\"12345678\"}")"
+	[ "$code" = 201 ] || fail "sign up answered $code"
 	local fill="const i = document.querySelector('#email'); i.value = '$email'; i.dispatchEvent(new Event('input', {bubbles: true}));"
 	node tests/dev/screenshot.mjs "$dir/T-03-form.png" "$web/esqueci-a-senha" || fail "T-03 form"
 	node tests/dev/screenshot.mjs "$dir/T-03-field-error.png" "$web/esqueci-a-senha" \
