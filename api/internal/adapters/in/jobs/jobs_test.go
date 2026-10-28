@@ -234,12 +234,12 @@ func TestSecretsNotInTelemetry(t *testing.T) {
 	for _, sp := range spans {
 		out.WriteString(sp.Name() + "\n")
 		for _, kv := range sp.Attributes() {
-			out.WriteString(string(kv.Key) + "=" + kv.Value.Emit() + "\n")
+			out.WriteString(string(kv.Key) + "=" + kv.Value.String() + "\n")
 		}
 		for _, ev := range sp.Events() {
 			out.WriteString(ev.Name + "\n")
 			for _, kv := range ev.Attributes {
-				out.WriteString(string(kv.Key) + "=" + kv.Value.Emit() + "\n")
+				out.WriteString(string(kv.Key) + "=" + kv.Value.String() + "\n")
 			}
 		}
 	}
