@@ -624,7 +624,7 @@ test_exec_password_reset_mail() {
 test_repo_env_example_password_reset() {
 	local want
 	for want in 'WORKER_QUEUES=email=4' 'SMTP_ADDR=localhost:1025' \
-		'SMTP_FROM=IA Study <nao-responda@iastudy.local>' 'WEB_BASE_URL=http://localhost:5173'; do
+		'SMTP_FROM=nao-responda@iastudy.local' 'WEB_BASE_URL=http://localhost:5173'; do
 		grep -qxF -- "$want" .env.example || fail ".env.example lacks the line '$want'"
 	done
 }

@@ -67,7 +67,7 @@ Proof: `go -C api test ./internal/adapters/out/postgres -run '^TestEnqueue/inser
 **C13** - The `password_reset_email` job for an id with no `password_resets` row returns `nil` and calls `Mailer.Send` zero times (AC 10)
 Proof: `go -C api test ./internal/app/account -run '^TestSendPasswordResetEmail/no_row$'`
 
-**C14** - The `smtp` adapter, against the compose `mailpit` image, delivers one message whose `From` is `SMTP_FROM`, `To` the recipient, `Subject` the given one in UTF-8, and plain-text body equal to the given text, read back through Mailpit's HTTP API; against a closed port it returns an error (door 6)
+**C14** - The `smtp` adapter, against the compose `mailpit` image, delivers one message whose `From` is `IA Study <SMTP_FROM>` (door 4 as renegotiated: the address in `SMTP_FROM`, the name fixed), `To` the recipient, `Subject` the given one in UTF-8, and plain-text body equal to the given text, read back through Mailpit's HTTP API; against a closed port it returns an error (door 6)
 Proof: `go -C api test ./internal/adapters/out/smtp -run '^TestSend$'`
 
 **C15** - With `make dev` running, `POST /api/password_resets` for an existing account puts one message in Mailpit within 10 seconds, with the subject of door 5 and a link starting with `http://localhost:5173/nova-senha#token=` (AC 11)
@@ -80,7 +80,7 @@ Proof: `go -C api test ./internal/config -run '^TestWorkerQueues$'`
 **C17** - The worker's River configuration, built from a `config.Worker`, has the queues and slots of `WORKER_QUEUES`, `CompletedJobRetentionPeriod`, `CancelledJobRetentionPeriod` and `DiscardedJobRetentionPeriod` of 7 days, and workers registered for `password_reset_request` and `password_reset_email` (door 3, AC 24)
 Proof: `go -C api test ./internal/adapters/in/jobs -run '^TestClientConfig$'`
 
-**C18** - `.env.example` holds `WORKER_QUEUES=email=4`, `SMTP_ADDR=localhost:1025`, `SMTP_FROM` and `WEB_BASE_URL=http://localhost:5173`, and the compose `app` profile's worker sets `SMTP_ADDR=mailpit:1025` (door 4, Impact)
+**C18** - `.env.example` holds `WORKER_QUEUES=email=4`, `SMTP_ADDR=localhost:1025`, `SMTP_FROM=nao-responda@iastudy.local` and `WEB_BASE_URL=http://localhost:5173`, and the compose `app` profile's worker sets `SMTP_ADDR=mailpit:1025` (door 4, Impact)
 Proof: `tests/dev/dev_env_test.sh repo_env_example_matches`
 Proof: `tests/dev/dev_env_test.sh repo_env_example_password_reset` (added after verification: the values, not only the names)
 Proof: `tests/dev/dev_env_test.sh compose_app_worker_mail`
@@ -263,4 +263,5 @@ be proven only by the boundary path that happens to reach them.
 - Closed: C1 to C14, C16 to C44, C46, C47; C15, C45 and C48's DEV proofs wait for the DEV ports (the user's own stack holds them)
 - **Settled mid-build:** C20 and C25 compare 404 bodies in every field but `request_id` (byte-equal is impossible: it is each request's trace id); C35 and AC 29 use "…" for the `web-design-guidelines` rule of AC 38; the DEV proofs are called without the `test_` prefix, as the script's runner expects
 - **Abandoned:** none
+- **Door 4 renegotiated (user, 2026-10-28):** `SMTP_FROM` holds the address only and the smtp adapter fixes the name "IA Study"; the approved `IA Study <...>` value broke loading `.env` from the shell and from make, found by the DEV proof C15
 - **Round 1 fixes:** C42 uses the Button variant Secondary of frame `31:1240` (added to the design system as `.button-secondary` with the file's `surface-hover`, `surface-pressed` and `border/strong` tokens), and asserts the chevron and the hint-and-button group; T-03 drops the placeholder (the frame's field is in the Filled state); T-04's verifying and load-failure states carry the "Nova senha" heading; C18 gains a proof of the values; the jobs tests wait for River's job_completed event instead of polling; C14 sends a non-ASCII subject; `docs/api-map.md` names the T-04 button "Salvar e entrar"

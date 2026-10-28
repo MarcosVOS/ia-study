@@ -54,7 +54,7 @@ type address struct{ Name, Address string }
 
 func TestSend(t *testing.T) {
 	addr, api := startMailpit(t)
-	m, err := New(addr, "IA Study <nao-responda@iastudy.local>")
+	m, err := New(addr, "nao-responda@iastudy.local")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestSend(t *testing.T) {
 	}
 
 	t.Run("closed_port", func(t *testing.T) {
-		m, err := New("127.0.0.1:1", "IA Study <nao-responda@iastudy.local>")
+		m, err := New("127.0.0.1:1", "nao-responda@iastudy.local")
 		if err != nil {
 			t.Fatal(err)
 		}

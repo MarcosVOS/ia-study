@@ -24,14 +24,17 @@ type Mailer struct {
 
 var _ app.Mailer = (*Mailer)(nil)
 
-// New builds a mailer for the server at addr (host:port), sending as from, an address
-// with an optional display name.
+// senderName is the display name of every email. It is not part of SMTP_FROM: a value with
+// a space and angle brackets cannot be written in .env so that both the shell and make read it.
+const senderName = "IA Study"
+
+// New builds a mailer for the server at addr (host:port), sending from the address from.
 func New(addr, from string) (*Mailer, error) {
 	sender, err := mail.ParseAddress(from)
 	if err != nil {
 		return nil, fmt.Errorf("SMTP_FROM %q: %w", from, err)
 	}
-	return &Mailer{addr: addr, from: sender}, nil
+	return &Mailer{addr: addr, from: &mail.Address{Name: senderName, Address: sender.Address}}, nil
 }
 
 // Send delivers m as a plain-text UTF-8 message.

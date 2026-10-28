@@ -119,14 +119,14 @@ func TestInsecureCookie(t *testing.T) {
 // The worker's queues and mail settings (item 0007, doors 3 and 4).
 func TestLoadWorker(t *testing.T) {
 	c, err := LoadWorker(env(workerVars, map[string]string{
-		"SMTP_ADDR": "localhost:1025", "SMTP_FROM": "IA Study <nao-responda@iastudy.local>",
+		"SMTP_ADDR": "localhost:1025", "SMTP_FROM": "nao-responda@iastudy.local",
 		"WEB_BASE_URL": "http://localhost:5173",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !maps.Equal(c.Queues, map[string]int{"email": 4}) || c.SMTPAddr != "localhost:1025" ||
-		c.SMTPFrom != "IA Study <nao-responda@iastudy.local>" || c.WebBaseURL != "http://localhost:5173" {
+		c.SMTPFrom != "nao-responda@iastudy.local" || c.WebBaseURL != "http://localhost:5173" {
 		t.Fatalf("unexpected config %+v", c)
 	}
 	for _, v := range []string{"WORKER_QUEUES", "SMTP_ADDR", "SMTP_FROM", "WEB_BASE_URL"} {
