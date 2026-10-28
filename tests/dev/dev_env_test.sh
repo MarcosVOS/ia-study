@@ -629,6 +629,50 @@ test_compose_app_worker_mail() {
 	docker compose --profile app config --quiet || fail "compose.yaml does not parse"
 }
 
+# Screenshots of every state of T-03 and T-04 at 1440 x 900, to compare with their Figma
+# frames (8:283, 31:1240, 8:335, 8:377). Writes them to $SHOTS (default /tmp/ia-study-shots).
+test_web_password_reset_screens() {
+	load_env
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	start_go api
+	start_go worker
+	start_vite
+	trap 'cleanup; stop_vite' EXIT
+	local p
+	for p in api worker; do wait_code "$(health_url $p)/readyz" 200 20; done
+	wait_code "http://localhost:5173/esqueci-a-senha" 200 30
+	local dir="${SHOTS:-/tmp/ia-study-shots}" web="http://localhost:5173"
+	mkdir -p "$dir"
+	local email="shots-$(date +%s)-$RANDOM@x.com"
+	[ "$(http_code "http://${API_HTTP_ADDR}/api/users" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\",\"password\":\"12345678\"}")" = 201 ] || fail "sign up"
+	local fill="const i = document.querySelector('#email'); i.value = '$email'; i.dispatchEvent(new Event('input', {bubbles: true}));"
+	node tests/dev/screenshot.mjs "$dir/T-03-form.png" "$web/esqueci-a-senha" || fail "T-03 form"
+	node tests/dev/screenshot.mjs "$dir/T-03-field-error.png" "$web/esqueci-a-senha" \
+		"const i = document.querySelector('#email'); i.value = 'a@b'; i.dispatchEvent(new Event('input', {bubbles: true})); document.querySelector('button[type=submit]').click();" || fail "T-03 field error"
+	node tests/dev/screenshot.mjs "$dir/T-03-sent.png" "$web/esqueci-a-senha" \
+		"$fill document.querySelector('button[type=submit]').click();" || fail "T-03 sent"
+	local i id=""
+	for ((i = 0; i < 40; i++)); do
+		id="$(curl -s --max-time 5 "http://localhost:8025/api/v1/search?query=to:$email" | jq -r '.messages[0].ID // empty')"
+		[ -n "$id" ] && break
+		sleep 0.25
+	done
+	[ -n "$id" ] || fail "no message to $email in Mailpit"
+	local link
+	link="$(curl -s --max-time 5 "http://localhost:8025/api/v1/message/$id" | jq -r .Text | grep -o 'http://localhost:5173/nova-senha#token=[A-Za-z0-9_-]*' | head -1)"
+	node tests/dev/screenshot.mjs "$dir/T-04-form.png" "$link" || fail "T-04 form"
+	node tests/dev/screenshot.mjs "$dir/T-04-field-error.png" "$link" \
+		"const i = document.querySelector('#password'); i.value = '1234567'; i.dispatchEvent(new Event('input', {bubbles: true})); document.querySelector('button[type=submit]').click();" || fail "T-04 field error"
+	node tests/dev/screenshot.mjs "$dir/T-04-invalid.png" "$web/nova-senha" || fail "T-04 invalid link"
+	local shot
+	for shot in T-03-form T-03-field-error T-03-sent T-04-form T-04-field-error T-04-invalid; do
+		[ -s "$dir/$shot.png" ] || fail "$shot.png missing"
+	done
+	echo "screenshots in $dir"
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"

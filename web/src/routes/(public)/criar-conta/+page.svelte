@@ -63,8 +63,7 @@
 			<img src={alertCircle} alt="" width="18" height="18" />
 			<span>
 				Este e-mail já está em uso.
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- T-03 is item 0007; the route does not exist yet -->
-				<a href="/esqueci-a-senha">Recuperar senha</a>
+				<a href={resolve('/(public)/esqueci-a-senha')}>Recuperar senha</a>
 			</span>
 		</p>
 	{:else if message}

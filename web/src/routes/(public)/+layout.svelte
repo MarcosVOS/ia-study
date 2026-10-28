@@ -1,5 +1,5 @@
 <script lang="ts">
-	// T-01 and T-02 share the brand panel of the design; the form fills the rest.
+	// T-01 to T-04 share the brand panel of the design; the form fills the rest.
 	import bookOpen from '#lib/assets/icons/book-open-24.svg';
 	import type { LayoutProps } from './$types';
 

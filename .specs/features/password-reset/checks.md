@@ -142,7 +142,7 @@ Proof: `npm --prefix web test -- 'src/routes/(public)/esqueci-a-senha/page.test.
 Proof: `npm --prefix web test -- 'src/routes/(public)/esqueci-a-senha/page.test.ts' -t 'disables the button while pending'`
 Proof: `npm --prefix web test -- 'src/routes/(public)/nova-senha/page.test.ts' -t 'disables the button while pending'`
 
-**C35** - T-04 opened at `/nova-senha#token=abc` calls `history.replaceState` with a URL that has no fragment before its first `fetch`, sends `POST /api/password_resets/verification` with body `{"token": "abc"}`, and shows "Verificando o link..." until the answer (AC 29, door 7)
+**C35** - T-04 opened at `/nova-senha#token=abc` calls `history.replaceState` with a URL that has no fragment before its first `fetch`, sends `POST /api/password_resets/verification` with body `{"token": "abc"}`, and shows "Verificando o link…" until the answer (AC 29, door 7 (amended in build: the typographic ellipsis, a `web-design-guidelines` rule))
 Proof: `npm --prefix web test -- 'src/routes/(public)/nova-senha/page.test.ts' -t 'drops the token from the address and verifies it'`
 
 **C36** - T-04 on a `404` verification, and T-04 opened with no `token` in the fragment (with no request sent), show "Este link não vale mais", "O link expirou ou já foi usado. Peça outro para criar a senha nova." and a "Pedir outro link" control leading to `/esqueci-a-senha`, and no password field (AC 30)
@@ -259,4 +259,6 @@ be proven only by the boundary path that happens to reach them.
 - S1 = 38k, enters migrations, contract, domain, app, the postgres adapter and HTTP; S2 enters config, the jobs and smtp adapters and the DEV tests at 61k total; S3 = 71k; S4 = 86k; S5 = 96k; S6 enters `web` at 111k total, under the 150k budget - one builder
 - Arithmetic: files the build reads or edits today, `wc -c` = 151 KB (~38k), plus the new files and tests estimated at ~290 KB (~73k)
 - Mechanism: one builder (fits the budget)
-- Closed: C1 to C14, C16 to C29; C15 and C48's DEV proofs wait for the DEV ports (the user's own stack holds them)
+- Closed: C1 to C14, C16 to C44, C46, C47; C15, C45 and C48's DEV proofs wait for the DEV ports (the user's own stack holds them)
+- **Settled mid-build:** C20 and C25 compare 404 bodies in every field but `request_id` (byte-equal is impossible: it is each request's trace id); C35 and AC 29 use "…" for the `web-design-guidelines` rule of AC 38; the DEV proofs are called without the `test_` prefix, as the script's runner expects
+- **Abandoned:** none
