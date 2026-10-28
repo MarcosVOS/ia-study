@@ -212,10 +212,10 @@ The student does all of the above through the screens (US-04).
 32. WHEN T-04 saves and the API answers `201` THEN the front-end SHALL show T-05 (`/`)
 33. IF T-04 receives `422` on save THEN the front-end SHALL show the field error with 0006's texts: "A senha precisa ter pelo menos 8 caracteres.", "A senha pode ter até 128 caracteres.", "Preencha este campo."
 34. IF T-04 receives `404` on save THEN the front-end SHALL show the state of criterion 30
-35. T-04 SHALL have the title "Nova senha", the text "As outras sessões de login vão terminar." and the field "Senha nova" (Figma frame `8:335`); the field SHALL have "Mostrar", the hint "pelo menos 8 caracteres", `autocomplete="new-password"`, and a submit button "Salvar e entrar"
+35. The T-04 screen SHALL have the title "Nova senha", the text "As outras sessões de login vão terminar." and the field "Senha nova" (Figma frame `8:335`); the field SHALL have "Mostrar", the hint "pelo menos 8 caracteres", `autocomplete="new-password"`, and a submit button "Salvar e entrar"
 36. The T-03 form SHALL have the title "Recuperar senha", the text "Enviamos um link para criar uma senha nova.", the field "E-mail" with focus, the button "Enviar link" and the link "Voltar ao login" to `/entrar` (Figma frame `8:283`)
-37. T-03 and T-04, in each state of criteria 25 to 34, SHALL match their frames on the "Telas" page of the Figma file "IA Study — Design System & Telas" (`XDERoAhkZwIy6XKTCa31Tk`, page `4:2`: T-03 `8:283`, T-03 sent `31:1240`, T-04 `8:335`, T-04 invalid link `8:377`) in layout, spacing, typography, colour and icons, built only from the tokens, text styles and `.button`, `.field` and `.alert` classes of `web/src/lib/styles/app.css` and the public layout's brand panel, with no colour, font size or spacing written outside a token. A state with no frame of its own follows the nearest drawn state and the design system page (`0:1`)
-38. T-03 and T-04 SHALL pass a `web-design-guidelines` review with no finding left open
+37. The T-03 and T-04 screens, in each state of criteria 25 to 34, SHALL match their frames on the "Telas" page of the Figma file "IA Study — Design System & Telas" (`XDERoAhkZwIy6XKTCa31Tk`, page `4:2`: T-03 `8:283`, T-03 sent `31:1240`, T-04 `8:335`, T-04 invalid link `8:377`) in layout, spacing, typography, colour and icons, built only from the tokens, text styles and `.button`, `.field` and `.alert` classes of `web/src/lib/styles/app.css` and the public layout's brand panel, with no colour, font size or spacing written outside a token. A state with no frame of its own follows the nearest drawn state and the design system page (`0:1`)
+38. The T-03 and T-04 screens SHALL pass a `web-design-guidelines` review with no finding left open
 
 **Independent test:** in DEV, from T-02 choose "Esqueci a senha", ask for a link, open it from Mailpit, save a new password and land on T-05; open the same link again and see "Este link não vale mais". Put a screenshot of every state of T-03 and T-04 next to the screenshot of its Figma frame and list each difference.
 
@@ -234,13 +234,13 @@ The student does all of the above through the screens (US-04).
 
 | Assumption | Chosen default | Rationale | Confirmed? |
 | --- | --- | --- | --- |
-| Where the rate limit counts | links created per account in the last hour; a refused request leaves no row, so the window counts sent links | the sequence diagram and `data-model.md` already count `password_resets` by `user_id` and `created_at`; with no account there is nothing to send | n |
-| When the 1 hour starts | at the send (`expires_at` set by the worker), not at the request | the sequence diagram sets it in the worker; a slow queue does not shorten the link | n |
-| A redeemed link and the user's other links | all marked used (criterion 16) | a stolen older email stops working once the student has chosen a new password (OWASP Forgot Password) | n |
-| Password check before link check | `422` wins over `404` (criterion 19) | validation happens before hashing, which happens outside the transaction (sequence diagram) | n |
-| Email with the job's last attempt failed | nothing more happens; the row stays without a token and counts toward the limit | ADR-0008 rule 5 has no domain failure state for email; the student sees "Não chegou? ... Enviar de novo" | n |
-| A logged-in student opens T-03 or T-04 | the screen works normally; redeeming ends the current session too and creates a new one | same as 0006's public screens; no story asks for a redirect | n |
-| Mail library | the standard library's `net/smtp` (door 6) | no new dependency for one plain-text message | n |
+| Where the rate limit counts | links created per account in the last hour; a refused request leaves no row, so the window counts sent links | the sequence diagram and `data-model.md` already count `password_resets` by `user_id` and `created_at`; with no account there is nothing to send || y, 2026-10-28 |
+| When the 1 hour starts | at the send (`expires_at` set by the worker), not at the request | the sequence diagram sets it in the worker; a slow queue does not shorten the link || y, 2026-10-28 |
+| A redeemed link and the user's other links | all marked used (criterion 16) | a stolen older email stops working once the student has chosen a new password (OWASP Forgot Password) || y, 2026-10-28 |
+| Password check before link check | `422` wins over `404` (criterion 19) | validation happens before hashing, which happens outside the transaction (sequence diagram) || y, 2026-10-28 |
+| Email with the job's last attempt failed | nothing more happens; the row stays without a token and counts toward the limit | ADR-0008 rule 5 has no domain failure state for email; the student sees "Não chegou? ... Enviar de novo" || y, 2026-10-28 |
+| A logged-in student opens T-03 or T-04 | the screen works normally; redeeming ends the current session too and creates a new one | same as 0006's public screens; no story asks for a redirect || y, 2026-10-28 |
+| Mail library | the standard library's `net/smtp` (door 6) | no new dependency for one plain-text message || y, 2026-10-28 |
 
 **Open questions:** none - all resolved or logged above.
 
