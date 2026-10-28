@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -10,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/user"
@@ -78,7 +81,20 @@ type txScope struct {
 
 func (s *txScope) Jobs() app.Jobs { return s }
 
+// maxAttempts bounds the runs of every job (ADR-0008, rule 5), with River's default backoff.
+const maxAttempts = 3
+
+// Enqueue inserts job in its queue, with the W3C trace context of ctx in its metadata under
+// traceparent, so the job's span continues the trace (ADR-0015).
 func (s *txScope) Enqueue(ctx context.Context, job app.Job) error {
-	_, err := s.river.InsertTx(ctx, s.tx, job, nil)
+	carrier := propagation.MapCarrier{}
+	otel.GetTextMapPropagator().Inject(ctx, carrier)
+	metadata, err := json.Marshal(carrier)
+	if err != nil {
+		return err
+	}
+	_, err = s.river.InsertTx(ctx, s.tx, job, &river.InsertOpts{
+		Queue: job.Queue(), MaxAttempts: maxAttempts, Metadata: metadata,
+	})
 	return err
 }

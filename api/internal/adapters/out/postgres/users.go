@@ -92,3 +92,68 @@ func (r users) RecordFailure(ctx context.Context, email string, at time.Time) er
 func (r users) ClearFailures(ctx context.Context, email string) error {
 	return r.q.ClearFailures(ctx, email)
 }
+
+func (r users) LockByEmail(ctx context.Context, email string) (user.User, bool, error) {
+	row, err := r.q.LockUserByEmail(ctx, email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return user.User{}, false, nil
+	}
+	if err != nil {
+		return user.User{}, false, err
+	}
+	return user.User{ID: row.ID.Bytes, Email: row.Email}, true, nil
+}
+
+func (r users) SetPassword(ctx context.Context, id uuid.UUID, passwordHash string) error {
+	return r.q.SetPassword(ctx, db.SetPasswordParams{ID: pgUUID(id), PasswordHash: passwordHash})
+}
+
+func (r users) DeleteSessions(ctx context.Context, userID uuid.UUID) error {
+	return r.q.DeleteUserSessions(ctx, pgUUID(userID))
+}
+
+func (r users) CountPasswordResets(ctx context.Context, userID uuid.UUID, since time.Time) (int, error) {
+	n, err := r.q.CountPasswordResets(ctx, db.CountPasswordResetsParams{UserID: pgUUID(userID), CreatedAt: pgTime(since)})
+	return int(n), err
+}
+
+func (r users) CreatePasswordReset(ctx context.Context, p user.PasswordReset) error {
+	return r.q.CreatePasswordReset(ctx, db.CreatePasswordResetParams{ID: pgUUID(p.ID), UserID: pgUUID(p.UserID)})
+}
+
+func (r users) PasswordResetEmail(ctx context.Context, id uuid.UUID) (string, bool, error) {
+	email, err := r.q.PasswordResetEmail(ctx, pgUUID(id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	return email, err == nil, err
+}
+
+func (r users) SetPasswordResetToken(ctx context.Context, id uuid.UUID, tokenHash []byte, expiresAt time.Time) error {
+	return r.q.SetPasswordResetToken(ctx, db.SetPasswordResetTokenParams{ID: pgUUID(id), TokenHash: tokenHash, ExpiresAt: pgTime(expiresAt)})
+}
+
+func (r users) FindPasswordReset(ctx context.Context, tokenHash []byte, lock bool) (user.PasswordReset, bool, error) {
+	var (
+		row db.FindPasswordResetRow
+		err error
+	)
+	if lock {
+		var locked db.LockPasswordResetRow
+		locked, err = r.q.LockPasswordReset(ctx, tokenHash)
+		row = db.FindPasswordResetRow(locked)
+	} else {
+		row, err = r.q.FindPasswordReset(ctx, tokenHash)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return user.PasswordReset{}, false, nil
+	}
+	if err != nil {
+		return user.PasswordReset{}, false, err
+	}
+	return user.PasswordReset{ID: row.ID.Bytes, UserID: row.UserID.Bytes, ExpiresAt: row.ExpiresAt.Time, Used: row.UsedAt.Valid}, true, nil
+}
+
+func (r users) UsePasswordResets(ctx context.Context, userID uuid.UUID, at time.Time) error {
+	return r.q.UsePasswordResets(ctx, db.UsePasswordResetsParams{UserID: pgUUID(userID), UsedAt: pgTime(at)})
+}

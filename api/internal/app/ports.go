@@ -28,13 +28,15 @@ type Jobs interface {
 	Enqueue(ctx context.Context, job Job) error
 }
 
-// Job is the arguments of a job; Kind names the worker that runs it. Its fields are
-// stored as JSON.
+// Job is the arguments of a job; Kind names the worker that runs it and Queue the queue
+// it waits in. Its fields are stored as JSON.
 type Job interface {
 	Kind() string
+	Queue() string
 }
 
-// Users is the repository of the User aggregate: users, sessions and login_attempts.
+// Users is the repository of the User aggregate: users, sessions, login_attempts and
+// password_resets.
 type Users interface {
 	Create(ctx context.Context, u user.User, passwordHash string) error
 	Get(ctx context.Context, id uuid.UUID) (user.User, error)
@@ -52,6 +54,38 @@ type Users interface {
 	RecentFailures(ctx context.Context, email string, since time.Time, limit int) ([]time.Time, error)
 	RecordFailure(ctx context.Context, email string, at time.Time) error
 	ClearFailures(ctx context.Context, email string) error
+
+	// LockByEmail finds the account of a normalised email and locks its row until the
+	// transaction ends; found is false when none has it.
+	LockByEmail(ctx context.Context, email string) (u user.User, found bool, err error)
+	SetPassword(ctx context.Context, id uuid.UUID, passwordHash string) error
+	// DeleteSessions deletes every login session of the user.
+	DeleteSessions(ctx context.Context, userID uuid.UUID) error
+
+	// CountPasswordResets counts the user's links created after since.
+	CountPasswordResets(ctx context.Context, userID uuid.UUID, since time.Time) (int, error)
+	CreatePasswordReset(ctx context.Context, r user.PasswordReset) error
+	// PasswordResetEmail returns the address of the link's user; found is false when the
+	// link no longer exists.
+	PasswordResetEmail(ctx context.Context, id uuid.UUID) (email string, found bool, err error)
+	SetPasswordResetToken(ctx context.Context, id uuid.UUID, tokenHash []byte, expiresAt time.Time) error
+	// FindPasswordReset finds the link of a token hash; with lock, its row stays locked
+	// until the transaction ends. found is false when none has it.
+	FindPasswordReset(ctx context.Context, tokenHash []byte, lock bool) (r user.PasswordReset, found bool, err error)
+	// UsePasswordResets marks every unused link of the user as used at at.
+	UsePasswordResets(ctx context.Context, userID uuid.UUID, at time.Time) error
+}
+
+// Mailer sends an email.
+type Mailer interface {
+	Send(ctx context.Context, m Message) error
+}
+
+// Message is a plain-text email to one recipient.
+type Message struct {
+	To      string
+	Subject string
+	Text    string
 }
 
 // Passwords hashes and verifies passwords (ADR-0006).

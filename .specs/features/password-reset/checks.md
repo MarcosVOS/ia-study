@@ -89,7 +89,7 @@ Proof: `tests/dev/dev_env_test.sh test_compose_app_worker_mail`
 **C19** - The verification table, at the use case with the clock fixed at `T`: a token whose link has `used_at` null and `expires_at` = `T + 1s` -> valid and no row written; empty token -> invalid; unknown token -> invalid; `expires_at` = `T` -> invalid; `expires_at` = `T - 1s` -> invalid; `used_at` set -> invalid (AC 12, AC 13)
 Proof: `go -C api test ./internal/app/account -run '^TestVerifyPasswordReset$'`
 
-**C20** - At the boundary, a fresh token answers `204` with an empty body; an empty, a random, an expired and a used token each answer `404 password_reset_invalid` with byte-equal bodies (AC 12, AC 13)
+**C20** - At the boundary, a fresh token answers `204` with an empty body; an empty, a random, an expired and a used token each answer `404 password_reset_invalid` with bodies equal in every field but `request_id` (AC 12, AC 13; amended in build: `request_id` is each request's own trace id, so byte-equal bodies cannot exist)
 Proof: `go -C api test ./internal/adapters/in/http -run '^TestVerifyPasswordReset$'`
 
 ### S4 - Set the new password · ~5 files · ~60 KB · ~15k
@@ -106,7 +106,7 @@ Proof: `go -C api test ./internal/app/account -run '^TestRedeemPasswordReset/mar
 **C24** - After a redemption, `POST /api/sessions` with the new password answers `201` and with the old one `401 invalid_credentials` (AC 17)
 Proof: `go -C api test ./internal/adapters/in/http -run '^TestRedeemPasswordReset/login_after$'`
 
-**C25** - An empty, an unknown, an expired and a used token, each with a valid password, answer `404 password_reset_invalid` with byte-equal bodies, and leave `users.password_hash` and the `sessions` rows unchanged (AC 18)
+**C25** - An empty, an unknown, an expired and a used token, each with a valid password, answer `404 password_reset_invalid` with bodies equal in every field but `request_id` (amended in build, as C20), and leave `users.password_hash` and the `sessions` rows unchanged (AC 18)
 Proof: `go -C api test ./internal/adapters/in/http -run '^TestRedeemPasswordReset/invalid_link$'`
 
 **C26** - A missing, a 7-code-point and a 129-code-point password answer `422 validation_failed` with `errors` `[{field: password, code: required | too_short | too_long}]` and change nothing; an unknown token with a 7-character password answers `422`, not `404` (AC 19)
@@ -259,4 +259,4 @@ be proven only by the boundary path that happens to reach them.
 - S1 = 38k, enters migrations, contract, domain, app, the postgres adapter and HTTP; S2 enters config, the jobs and smtp adapters and the DEV tests at 61k total; S3 = 71k; S4 = 86k; S5 = 96k; S6 enters `web` at 111k total, under the 150k budget - one builder
 - Arithmetic: files the build reads or edits today, `wc -c` = 151 KB (~38k), plus the new files and tests estimated at ~290 KB (~73k)
 - Mechanism: one builder (fits the budget)
-- Closed: C1
+- Closed: C1 to C13, C19 to C27
