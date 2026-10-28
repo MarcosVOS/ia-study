@@ -173,6 +173,7 @@ Proof: `npm --prefix web test -- src/lib/styles/tokens.test.ts -t 'password rese
 
 **C44** - T-03 and T-04 pass `npm --prefix web run lint` and `npm --prefix web run check`, and the `web-design-guidelines` review of both screens, recorded in `verification.md`, leaves no finding open (AC 38)
 Proof: `npm --prefix web run lint`
+Proof: `npm --prefix web test -- src/lib/styles/tokens.test.ts -t 'button variants keep the focus ring'` (added after the second verification: a bordered button hid the keyboard focus ring)
 Proof: `npm --prefix web run check`
 
 **C45** - Each state of T-03 and T-04, screenshot in DEV at 1440 × 900, matches its frame (`8:283`, `31:1240`, `8:335`, `8:377`) in layout, spacing, typography, colour and icons, and the states with no frame (loading, field error, load failure) follow the nearest drawn state; every difference is listed (AC 37)
@@ -263,5 +264,6 @@ be proven only by the boundary path that happens to reach them.
 - Closed: C1 to C14, C16 to C44, C46, C47; C15, C45 and C48's DEV proofs wait for the DEV ports (the user's own stack holds them)
 - **Settled mid-build:** C20 and C25 compare 404 bodies in every field but `request_id` (byte-equal is impossible: it is each request's trace id); C35 and AC 29 use "…" for the `web-design-guidelines` rule of AC 38; the DEV proofs are called without the `test_` prefix, as the script's runner expects
 - **Abandoned:** none
+- **Round 2 fixes:** `.button-secondary` restores the focus ring on `:focus-visible` (its border is a box-shadow that hid it), proven for every bordered variant; C45's screenshots add the states with no frame: T-03 loading, T-04 verifying, loading and load failure (10 in all)
 - **Door 4 renegotiated (user, 2026-10-28):** `SMTP_FROM` holds the address only and the smtp adapter fixes the name "IA Study"; the approved `IA Study <...>` value broke loading `.env` from the shell and from make, found by the DEV proof C15
 - **Round 1 fixes:** C42 uses the Button variant Secondary of frame `31:1240` (added to the design system as `.button-secondary` with the file's `surface-hover`, `surface-pressed` and `border/strong` tokens), and asserts the chevron and the hint-and-button group; T-03 drops the placeholder (the frame's field is in the Filled state); T-04's verifying and load-failure states carry the "Nova senha" heading; C18 gains a proof of the values; the jobs tests wait for River's job_completed event instead of polling; C14 sends a non-ASCII subject; `docs/api-map.md` names the T-04 button "Salvar e entrar"

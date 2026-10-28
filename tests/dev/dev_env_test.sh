@@ -678,8 +678,20 @@ test_web_password_reset_screens() {
 	node tests/dev/screenshot.mjs "$dir/T-04-field-error.png" "$link" \
 		"const i = document.querySelector('#password'); i.value = '1234567'; i.dispatchEvent(new Event('input', {bubbles: true})); document.querySelector('button[type=submit]').click();" || fail "T-04 field error"
 	node tests/dev/screenshot.mjs "$dir/T-04-invalid.png" "$web/nova-senha" || fail "T-04 invalid link"
+	# The states with no frame of their own, held by a fetch that never answers or fails.
+	local hold="window.fetch = () => new Promise(() => {});"
+	local hold_save="const f = window.fetch; window.fetch = (i, o) => String(i.url || i).includes('redemption') ? new Promise(() => {}) : f(i, o);"
+	local fail_fetch="window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));"
+	node tests/dev/screenshot.mjs "$dir/T-03-loading.png" "$web/esqueci-a-senha" \
+		"$fill document.querySelector('button[type=submit]').click();" "$hold" || fail "T-03 loading"
+	node tests/dev/screenshot.mjs "$dir/T-04-verifying.png" "$link" "" "$hold" || fail "T-04 verifying"
+	node tests/dev/screenshot.mjs "$dir/T-04-load-failure.png" "$link" "" "$fail_fetch" || fail "T-04 load failure"
+	node tests/dev/screenshot.mjs "$dir/T-04-loading.png" "$link" \
+		"const i = document.querySelector('#password'); i.value = 'nova-senha-123'; i.dispatchEvent(new Event('input', {bubbles: true})); document.querySelector('button[type=submit]').click();" \
+		"$hold_save" || fail "T-04 loading"
 	local shot
-	for shot in T-03-form T-03-field-error T-03-sent T-04-form T-04-field-error T-04-invalid; do
+	for shot in T-03-form T-03-field-error T-03-sent T-03-loading T-04-form T-04-field-error T-04-invalid \
+		T-04-verifying T-04-load-failure T-04-loading; do
 		[ -s "$dir/$shot.png" ] || fail "$shot.png missing"
 	done
 	echo "screenshots in $dir"

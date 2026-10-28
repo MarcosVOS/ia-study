@@ -1,12 +1,13 @@
 // Opens a page in headless Chrome at 1440 x 900, the size of the Figma frames, optionally
-// runs a script in it, and saves a PNG of the viewport, through the DevTools protocol.
-// Usage: node tests/dev/screenshot.mjs <out.png> <url> [<script run after load>]
+// runs a script in it, and saves a PNG of the viewport, through the DevTools protocol. The
+// preload script runs before the page's own, e.g. to hold fetch and show a loading state.
+// Usage: node tests/dev/screenshot.mjs <out.png> <url> [<script run after load>] [<preload script>]
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const [out, url, script] = process.argv.slice(2);
+const [out, url, script, preload] = process.argv.slice(2);
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const profile = mkdtempSync(join(tmpdir(), 'ia-study-chrome-'));
 const port = 9300 + Math.floor(Math.random() * 500);
@@ -37,6 +38,7 @@ try {
 
 	await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 	await send('Page.enable');
+	if (preload) await send('Page.addScriptToEvaluateOnNewDocument', { source: preload });
 	await send('Page.navigate', { url });
 	await sleep(1500);
 	if (script) {

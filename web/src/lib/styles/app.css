@@ -177,6 +177,12 @@ a:hover {
 	background: var(--color-bg-surface-pressed);
 	box-shadow: inset 0 0 0 1px var(--color-border-input);
 }
+/* Its border is a box-shadow too, which would hide the global focus ring. */
+.button-secondary:focus-visible {
+	box-shadow:
+		inset 0 0 0 1px var(--color-border-strong),
+		var(--focus-ring);
+}
 .button-ghost {
 	background: transparent;
 	color: var(--color-text-accent);

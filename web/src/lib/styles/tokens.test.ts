@@ -18,6 +18,20 @@ function screen(path: string): string {
 	return readFileSync(fileURLToPath(new URL(`../../routes/(public)/${path}`, import.meta.url)), 'utf8');
 }
 
+describe('focus ring', () => {
+	// The global :focus-visible ring is a box-shadow, so a later rule of the same weight that
+	// sets box-shadow (a bordered button) hides it unless the variant brings it back.
+	it('button variants keep the focus ring', () => {
+		const source = readFileSync(fileURLToPath(new URL('./app.css', import.meta.url)), 'utf8');
+		const shadowed = [...source.matchAll(/^\.(button-[a-z]+)\s*\{[^}]*box-shadow:/gm)].map((m) => m[1]);
+		expect(shadowed.length, 'no bordered button variant found').toBeGreaterThan(0);
+		for (const variant of shadowed) {
+			const rule = source.match(new RegExp(`^\\.${variant}:focus-visible\\s*\\{([^}]*)\\}`, 'm'))?.[1] ?? '';
+			expect(rule, `.${variant}:focus-visible`).toContain('var(--focus-ring)');
+		}
+	});
+});
+
 describe('design tokens', () => {
 	it('password reset screens use only tokens', () => {
 		for (const path of ['esqueci-a-senha/+page.svelte', 'nova-senha/+page.svelte']) {
