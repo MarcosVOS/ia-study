@@ -25,7 +25,7 @@ Fontes: `docs/wireframes.md`, `docs/user-stories.md`, `docs/sequence-diagrams.md
 | Cabeçalho, T-13 | "Sair" | `DELETE` | `/api/sessions/current` | — | `204`, apaga o cookie. Também sem sessão de login válida | US-03 |
 | T-03 | "Enviar link" | `POST` | `/api/password_resets` (pública) | `{ email }` | `202`, sempre. `422` só para e-mail em formato inválido | US-04 |
 | T-04 | Abrir a tela pelo link | `POST` | `/api/password_resets/verification` (pública) | `{ token }` | `204`. `404 password_reset_invalid` (expirado, usado ou inexistente) | US-04 |
-| T-04 | "Salvar senha" | `POST` | `/api/password_resets/redemption` (pública) | `{ token, password }` | `201 User` + cookie da sessão de login nova. `404 password_reset_invalid`. `422` (senha curta) | US-04 |
+| T-04 | "Salvar e entrar" | `POST` | `/api/password_resets/redemption` (pública) | `{ token, password }` | `201 User` + cookie da sessão de login nova. `404 password_reset_invalid`. `422` (senha curta) | US-04 |
 | T-13; front-end ao iniciar | Abrir a tela | `GET` | `/api/users/me` | — | `200 User`. O `401` diz ao front-end que não há login | US-05, RF-05 |
 | M-08 | "Excluir conta" | `POST` | `/api/users/me/deletion` | `{ password }` | `204`, apaga o cookie. `422` com `errors: [{ field: password, code: invalid_password }]` | US-05 |
 

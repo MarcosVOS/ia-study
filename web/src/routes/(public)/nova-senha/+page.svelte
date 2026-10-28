@@ -75,9 +75,13 @@
 </script>
 
 {#if view === 'verifying'}
-	<p class="body-m secondary" role="status">Verificando o link…</p>
+	<div class="auth-form">
+		<h1>Nova senha</h1>
+		<p class="body-m secondary" role="status">Verificando o link…</p>
+	</div>
 {:else if view === 'failed'}
 	<div class="auth-form">
+		<h1>Nova senha</h1>
 		<p class="alert alert-danger" role="alert">
 			<img src={alertCircle} alt="" width="18" height="18" /><span>Não foi possível carregar. Tente de novo.</span>
 		</p>

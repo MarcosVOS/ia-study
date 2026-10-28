@@ -59,7 +59,8 @@ func TestSend(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := "Olá,\n\nabra o link:\n\nhttp://localhost:5173/nova-senha#token=abc\n\nEle vale por 1 hora e só pode ser usado uma vez.\n"
-	msg := app.Message{To: "ana@x.com", Subject: "Redefinir sua senha do IA Study", Text: text}
+	// A subject outside ASCII, so its UTF-8 encoding is exercised.
+	msg := app.Message{To: "ana@x.com", Subject: "Redefinição de senha — IA Study", Text: text}
 	if err := m.Send(context.Background(), msg); err != nil {
 		t.Fatalf("Send = %v", err)
 	}

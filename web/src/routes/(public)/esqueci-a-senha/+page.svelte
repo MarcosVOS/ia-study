@@ -74,7 +74,7 @@
 		{@render alert()}
 		<div class="again">
 			<p class="body-s muted">Não chegou? Veja a caixa de spam ou</p>
-			<button class="button button-ghost wide" type="button" onclick={ask} disabled={pending} aria-busy={pending}>
+			<button class="button button-secondary wide" type="button" onclick={ask} disabled={pending} aria-busy={pending}>
 				{#if pending}<img class="spinner" src={loader} alt="" width="20" height="20" />{/if}
 				Enviar de novo
 			</button>
@@ -98,7 +98,6 @@
 					type="email"
 					autocomplete="email"
 					spellcheck="false"
-					placeholder="aluno@exemplo.com"
 					autofocus
 					bind:this={emailInput}
 					bind:value={email}

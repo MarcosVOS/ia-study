@@ -49,6 +49,7 @@ describe('T-04 Nova senha', () => {
 		expect(new URL(requests[0].url).pathname).toBe('/api/password_resets/verification');
 		expect(await requests[0].json()).toEqual({ token: 'abc' });
 		expect(screen.getByText('Verificando o link…')).toBeTruthy();
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Nova senha');
 		answer.resolve(noContent());
 		await waitFor(() => expect(screen.queryByText('Verificando o link…')).toBeNull());
 	});
@@ -75,6 +76,7 @@ describe('T-04 Nova senha', () => {
 		render(Page);
 		const retry = await screen.findByRole('button', { name: 'Tentar de novo' });
 		expect(screen.getByRole('alert').textContent).toBe('Não foi possível carregar. Tente de novo.');
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Nova senha');
 		await fireEvent.click(retry);
 		await waitFor(() => expect(requests).toHaveLength(2));
 		await screen.findByRole('button', { name: 'Tentar de novo' });

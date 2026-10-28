@@ -17,6 +17,7 @@ export function arrangement(root: HTMLElement): string[] {
 function kind(el: HTMLElement): string {
 	if (el.classList.contains('field')) return 'field';
 	if (el.classList.contains('button-primary')) return 'button-primary';
+	if (el.classList.contains('button-secondary')) return 'button-secondary';
 	if (el.classList.contains('button-ghost')) return 'button-ghost';
 	return el.tagName.toLowerCase();
 }

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deferred, description, problem, stubFetch } from '#lib/testing/http.js';
 import { arrangement } from '#lib/testing/arrangement.js';
+import chevronLeft from '#lib/assets/icons/chevron-left.svg';
 import Page from './+page.svelte';
 
 beforeEach(() => history.replaceState({}, '', '/esqueci-a-senha'));
@@ -87,6 +88,8 @@ describe('T-03 Recuperar senha', () => {
 	it('follows the Figma frames', async () => {
 		stubFetch(accepted());
 		const { container } = render(Page);
+		const backHasChevron = () =>
+			screen.getByRole('link', { name: 'Voltar ao login' }).querySelector('img')?.getAttribute('src') === chevronLeft;
 		// Frame 8:283.
 		expect(arrangement(container)).toEqual([
 			'h1 Recuperar senha',
@@ -95,15 +98,19 @@ describe('T-03 Recuperar senha', () => {
 			'button-primary Enviar link',
 			'a Voltar ao login'
 		]);
+		expect(backHasChevron()).toBe(true);
 		await ask('aluno@exemplo.com');
 		await screen.findByText('Confira seu e-mail');
-		// Frame 31:1240.
+		// Frame 31:1240: Title, then Reenviar (the hint above a Secondary button), then Back.
 		expect(arrangement(container)).toEqual([
 			'h1 Confira seu e-mail',
 			`p ${sentText}`,
 			'p Não chegou? Veja a caixa de spam ou',
-			'button-ghost Enviar de novo',
+			'button-secondary Enviar de novo',
 			'a Voltar ao login'
 		]);
+		const again = screen.getByRole('button', { name: 'Enviar de novo' });
+		expect(again.parentElement).toBe(screen.getByText('Não chegou? Veja a caixa de spam ou').parentElement);
+		expect(backHasChevron()).toBe(true);
 	});
 });

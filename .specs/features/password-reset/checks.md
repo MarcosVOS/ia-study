@@ -82,6 +82,7 @@ Proof: `go -C api test ./internal/adapters/in/jobs -run '^TestClientConfig$'`
 
 **C18** - `.env.example` holds `WORKER_QUEUES=email=4`, `SMTP_ADDR=localhost:1025`, `SMTP_FROM` and `WEB_BASE_URL=http://localhost:5173`, and the compose `app` profile's worker sets `SMTP_ADDR=mailpit:1025` (door 4, Impact)
 Proof: `tests/dev/dev_env_test.sh repo_env_example_matches`
+Proof: `tests/dev/dev_env_test.sh repo_env_example_password_reset` (added after verification: the values, not only the names)
 Proof: `tests/dev/dev_env_test.sh compose_app_worker_mail`
 
 ### S3 - Open the link · ~4 files · ~40 KB · ~10k
@@ -142,7 +143,7 @@ Proof: `npm --prefix web test -- 'src/routes/(public)/esqueci-a-senha/page.test.
 Proof: `npm --prefix web test -- 'src/routes/(public)/esqueci-a-senha/page.test.ts' -t 'disables the button while pending'`
 Proof: `npm --prefix web test -- 'src/routes/(public)/nova-senha/page.test.ts' -t 'disables the button while pending'`
 
-**C35** - T-04 opened at `/nova-senha#token=abc` calls `history.replaceState` with a URL that has no fragment before its first `fetch`, sends `POST /api/password_resets/verification` with body `{"token": "abc"}`, and shows "Verificando o link…" until the answer (AC 29, door 7 (amended in build: the typographic ellipsis, a `web-design-guidelines` rule))
+**C35** - T-04 opened at `/nova-senha#token=abc` calls `history.replaceState` with a URL that has no fragment before its first `fetch`, sends `POST /api/password_resets/verification` with body `{"token": "abc"}`, and shows "Verificando o link…" until the answer (AC 29, door 7; the typographic ellipsis amended in build, a `web-design-guidelines` rule)
 Proof: `npm --prefix web test -- 'src/routes/(public)/nova-senha/page.test.ts' -t 'drops the token from the address and verifies it'`
 
 **C36** - T-04 on a `404` verification, and T-04 opened with no `token` in the fragment (with no request sent), show "Este link não vale mais", "O link expirou ou já foi usado. Peça outro para criar a senha nova." and a "Pedir outro link" control leading to `/esqueci-a-senha`, and no password field (AC 30)
@@ -163,7 +164,7 @@ Proof: `npm --prefix web test -- 'src/routes/(public)/nova-senha/page.test.ts' -
 **C41** - T-04's form has the title "Nova senha", the text "As outras sessões de login vão terminar.", the field "Senha nova" with `type="password"` and `autocomplete="new-password"`, a "Mostrar" control that switches it to `type="text"`, the hint "pelo menos 8 caracteres", and the button "Salvar e entrar" (AC 35)
 Proof: `npm --prefix web test -- 'src/routes/(public)/nova-senha/page.test.ts' -t 'renders the form'`
 
-**C42** - Arrangement of each drawn state, in document order, inside the public layout's brand panel: frame `8:283` title, text, `.field` "E-mail", `.button-primary` "Enviar link", link "Voltar ao login"; frame `31:1240` title, text, hint, `.button-ghost` "Enviar de novo", link "Voltar ao login"; frame `8:335` title, text, `.field` "Senha nova" with its helper, `.button-primary` "Salvar e entrar"; frame `8:377` title, text, `.button-primary` "Pedir outro link" (AC 37)
+**C42** - Arrangement of each drawn state, in document order, inside the public layout's brand panel: frame `8:283` title, text, `.field` "E-mail", `.button-primary` "Enviar link", link "Voltar ao login"; frame `31:1240` title, text, then the hint and a `.button-secondary` "Enviar de novo" in one group, link "Voltar ao login"; the link "Voltar ao login" carries the chevron icon in both T-03 frames; frame `8:335` title, text, `.field` "Senha nova" with its helper, `.button-primary` "Salvar e entrar"; frame `8:377` title, text, `.button-primary` "Pedir outro link" (AC 37; amended after verification: the frame's "Enviar de novo" is the Button variant Secondary, which C42 had as Ghost, and the chevron and the grouping were uncovered)
 Proof: `npm --prefix web test -- 'src/routes/(public)/esqueci-a-senha/page.test.ts' -t 'follows the Figma frames'`
 Proof: `npm --prefix web test -- 'src/routes/(public)/nova-senha/page.test.ts' -t 'follows the Figma frames'`
 
@@ -262,3 +263,4 @@ be proven only by the boundary path that happens to reach them.
 - Closed: C1 to C14, C16 to C44, C46, C47; C15, C45 and C48's DEV proofs wait for the DEV ports (the user's own stack holds them)
 - **Settled mid-build:** C20 and C25 compare 404 bodies in every field but `request_id` (byte-equal is impossible: it is each request's trace id); C35 and AC 29 use "…" for the `web-design-guidelines` rule of AC 38; the DEV proofs are called without the `test_` prefix, as the script's runner expects
 - **Abandoned:** none
+- **Round 1 fixes:** C42 uses the Button variant Secondary of frame `31:1240` (added to the design system as `.button-secondary` with the file's `surface-hover`, `surface-pressed` and `border/strong` tokens), and asserts the chevron and the hint-and-button group; T-03 drops the placeholder (the frame's field is in the Filled state); T-04's verifying and load-failure states carry the "Nova senha" heading; C18 gains a proof of the values; the jobs tests wait for River's job_completed event instead of polling; C14 sends a non-ASCII subject; `docs/api-map.md` names the T-04 button "Salvar e entrar"

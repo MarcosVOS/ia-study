@@ -206,7 +206,7 @@ The student does all of the above through the screens (US-04).
 26. WHEN "Enviar de novo" is chosen THEN the front-end SHALL send `POST /api/password_resets` again with the same email and keep the "Confira seu e-mail" view
 27. IF T-03 receives `422` THEN the front-end SHALL show "Informe um e-mail válido." under the field, or "Preencha este campo." for `required`
 28. WHILE T-03 or T-04 waits for the API the front-end SHALL keep its submit button disabled
-29. WHEN T-04 (`/nova-senha`) opens THEN the front-end SHALL read the token from the fragment, remove the fragment from the address bar, call `POST /api/password_resets/verification`, and show "Verificando o link…" until it answers (door 7 (ellipsis amended in build, for the `web-design-guidelines` rule of criterion 38))
+29. WHEN T-04 (`/nova-senha`) opens THEN the front-end SHALL read the token from the fragment, remove the fragment from the address bar, call `POST /api/password_resets/verification`, and show "Verificando o link…" until it answers (door 7; the ellipsis amended in build for the `web-design-guidelines` rule of criterion 38)
 30. IF the verification answers `404`, or T-04 opens with no token in the fragment, THEN the front-end SHALL show, in place of the form, the title "Este link não vale mais", the text "O link expirou ou já foi usado. Peça outro para criar a senha nova." and a primary button "Pedir outro link" that goes to `/esqueci-a-senha` (Figma frame `8:377`)
 31. IF the verification fails with `500` or a network error THEN T-04 SHALL show "Não foi possível carregar. Tente de novo." with a "Tentar de novo" button that repeats the verification
 32. WHEN T-04 saves and the API answers `201` THEN the front-end SHALL show T-05 (`/`)

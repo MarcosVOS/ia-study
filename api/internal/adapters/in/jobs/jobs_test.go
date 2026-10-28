@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
@@ -51,11 +52,12 @@ func (m *mailer) messages() []app.Message {
 // stack is the api handler and the worker's River client on one test database, with
 // in-memory logs and spans, as cmd/api and cmd/worker assemble them.
 type stack struct {
-	h      http.Handler
-	pool   *pgxpool.Pool
-	mail   *mailer
-	stdout *bytes.Buffer
-	spans  *tracetest.InMemoryExporter
+	h         http.Handler
+	pool      *pgxpool.Pool
+	mail      *mailer
+	stdout    *bytes.Buffer
+	spans     *tracetest.InMemoryExporter
+	completed <-chan *river.Event
 }
 
 func newStack(t *testing.T) stack {
@@ -84,6 +86,9 @@ func newStack(t *testing.T) stack {
 	if err != nil {
 		t.Fatal(err)
 	}
+	completed, unsubscribe := client.Subscribe(river.EventKindJobCompleted)
+	t.Cleanup(unsubscribe)
+	s.completed = completed
 	ctx, cancel := context.WithCancel(context.Background())
 	if err := client.Start(ctx); err != nil {
 		t.Fatal(err)
@@ -107,18 +112,22 @@ func (s stack) post(t *testing.T, path string, body any) *httptest.ResponseRecor
 	return rec
 }
 
-// waitForMail polls until n messages were sent, failing after 15 seconds.
+// waitForMail waits for River to report n password_reset_email jobs completed, then
+// returns the messages sent; it fails if that takes 15 seconds.
 func (s stack) waitForMail(t *testing.T, n int) []app.Message {
 	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
-	for time.Now().Before(deadline) {
-		if got := s.mail.messages(); len(got) >= n {
-			return got
+	timeout := time.After(15 * time.Second)
+	for done := 0; done < n; {
+		select {
+		case ev := <-s.completed:
+			if ev.Job.Kind == "password_reset_email" {
+				done++
+			}
+		case <-timeout:
+			t.Fatalf("%d password_reset_email jobs completed after 15 s, want %d", done, n)
 		}
-		time.Sleep(50 * time.Millisecond)
 	}
-	t.Fatalf("sent %d messages after 15 s, want %d", len(s.mail.messages()), n)
-	return nil
+	return s.mail.messages()
 }
 
 var linkRE = regexp.MustCompile(`http://localhost:5173/nova-senha#token=([A-Za-z0-9_-]{43})`)
@@ -162,20 +171,17 @@ func TestTracePropagation(t *testing.T) {
 	}
 	s.waitForMail(t, 1)
 
+	// Both job spans ended before River reported the jobs completed.
 	var request, first, second sdktrace.ReadOnlySpan
-	deadline := time.Now().Add(5 * time.Second)
-	for (request == nil || first == nil || second == nil) && time.Now().Before(deadline) {
-		for _, sp := range s.spans.GetSpans().Snapshots() {
-			switch {
-			case sp.Name() == "password_reset_request":
-				first = sp
-			case sp.Name() == "password_reset_email":
-				second = sp
-			case sp.Parent().SpanID().IsValid() == false && strings.Contains(sp.Name(), "password_resets"):
-				request = sp
-			}
+	for _, sp := range s.spans.GetSpans().Snapshots() {
+		switch {
+		case sp.Name() == "password_reset_request":
+			first = sp
+		case sp.Name() == "password_reset_email":
+			second = sp
+		case !sp.Parent().SpanID().IsValid() && strings.Contains(sp.Name(), "password_resets"):
+			request = sp
 		}
-		time.Sleep(20 * time.Millisecond)
 	}
 	if request == nil || first == nil || second == nil {
 		var names []string

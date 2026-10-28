@@ -620,6 +620,15 @@ test_exec_password_reset_mail() {
 	echo "$msg" | jq -r .Text | grep -q '^http://localhost:5173/nova-senha#token=' || fail "no link in the text"
 }
 
+# The DEV values of the worker's queue and mail variables (door 4).
+test_repo_env_example_password_reset() {
+	local want
+	for want in 'WORKER_QUEUES=email=4' 'SMTP_ADDR=localhost:1025' \
+		'SMTP_FROM=IA Study <nao-responda@iastudy.local>' 'WEB_BASE_URL=http://localhost:5173'; do
+		grep -qxF -- "$want" .env.example || fail ".env.example lacks the line '$want'"
+	done
+}
+
 # The app profile's worker sends through the mailpit service (door 4).
 test_compose_app_worker_mail() {
 	local worker
