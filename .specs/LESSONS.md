@@ -68,6 +68,18 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: validate_verification.py delete-account exit 1 (dev-proofs)
 - last seen: 2026-10-29T14:34:26Z
 
+### L-010 - Prove a keyboard convention at the mechanism the HTML spec defines it in: implicit submission is a click on the form's default button, so click that button instead of calling form.requestSubmit(), which submits with the form as submitter and ignores the button's disabled state
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: delete-account
+- evidence: C35 - web/src/routes/(app)/conta/page.test.ts:217 (web)
+- last seen: 2026-10-29T15:09:10Z
+
+### L-011 - A vacuity guard must record a before count for every table the assertion counts, including the parent row the catalogue walk never returns
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `postgres` · harmful: 0
+- features: delete-account
+- evidence: C16 - api/internal/app/account/deletion_test.go:137 (postgres)
+- last seen: 2026-10-29T15:09:15Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

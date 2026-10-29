@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 10,
+  "next_id": 12,
   "lessons": [
     {
       "id": "L-001",
@@ -166,6 +166,42 @@
       ],
       "created": "2026-10-29T14:34:26Z",
       "last_seen": "2026-10-29T14:34:26Z"
+    },
+    {
+      "id": "L-010",
+      "key": "spec_precision_gap::prove a keyboard convention at the mechanism the html spec defines it in implicit submission is a click on the form s default button so click that button instead of calling form requestsubmit which submits with the form as submitter and ignores the button s disabled state",
+      "text": "Prove a keyboard convention at the mechanism the HTML spec defines it in: implicit submission is a click on the form's default button, so click that button instead of calling form.requestSubmit(), which submits with the form as submitter and ignores the button's disabled state",
+      "signal": "spec_precision_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "delete-account"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C35 - web/src/routes/(app)/conta/page.test.ts:217 (web)"
+      ],
+      "created": "2026-10-29T15:09:10Z",
+      "last_seen": "2026-10-29T15:09:10Z"
+    },
+    {
+      "id": "L-011",
+      "key": "spec_precision_gap::a vacuity guard must record a before count for every table the assertion counts including the parent row the catalogue walk never returns",
+      "text": "A vacuity guard must record a before count for every table the assertion counts, including the parent row the catalogue walk never returns",
+      "signal": "spec_precision_gap",
+      "scope": "postgres",
+      "status": "candidate",
+      "features": [
+        "delete-account"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C16 - api/internal/app/account/deletion_test.go:137 (postgres)"
+      ],
+      "created": "2026-10-29T15:09:15Z",
+      "last_seen": "2026-10-29T15:09:15Z"
     }
   ]
 }
