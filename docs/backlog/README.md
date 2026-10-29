@@ -14,7 +14,7 @@ O número é a ordem. Um item só começa quando os itens de "Depende de" estão
 | 0004 | [Fundação: banco e migrations](0004-fundacao-banco-e-migrations.md) | 1 | — | [x] |
 | 0005 | [Fundação: CI e imagem](0005-fundacao-ci-e-imagem.md) | 1 | — | [x] |
 | 0006 | [Criar conta, login e logout](0006-criar-conta-login-e-logout.md) | 1 | US-01, US-02, US-03 | [x] |
-| 0007 | [Recuperar senha](0007-recuperar-senha.md) | 1 | US-04 | [ ] |
+| 0007 | [Recuperar senha](0007-recuperar-senha.md) | 1 | US-04 | [x] |
 | 0008 | [Excluir conta](0008-excluir-conta.md) | 1 | US-05 | [ ] |
 | 0009 | [Disciplinas: criar, listar, buscar e renomear](0009-disciplinas.md) | 1 | US-06, US-07, US-08 | [ ] |
 | 0010 | [Spike: extração de texto do PDF](0010-spike-extracao-de-texto-do-pdf.md) | 1 | — | [ ] |
