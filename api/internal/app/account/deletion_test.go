@@ -130,6 +130,15 @@ func TestDeleteAccount(t *testing.T) {
 	t.Run("concurrent", func(t *testing.T) {
 		e := newEnv(t)
 		u, _ := e.signUp(t, "race@x.com", "password1")
+		// A row in every table the deletion must empty, so the counts below are not
+		// assertions about tables that were empty all along.
+		e.exec(t, `INSERT INTO password_resets (id, user_id) VALUES (uuidv7(), $1::uuid)`, u.ID.String())
+		e.failures(t, "race@x.com", 1)
+		filled := map[string]int{"login_attempts": e.count(t, `SELECT count(*) FROM login_attempts WHERE email = $1`, "race@x.com")}
+		for _, table := range testsupport.OwnedTables(t, e.pool) {
+			filled[table] = testsupport.CountOwned(t, e.pool, table, u.ID.String())
+		}
+
 		start := make(chan struct{})
 		errs := make([]error, 2)
 		var wg sync.WaitGroup
@@ -164,6 +173,12 @@ func TestDeleteAccount(t *testing.T) {
 		}
 		if n := e.count(t, `SELECT count(*) FROM login_attempts WHERE email = $1`, "race@x.com"); n != 0 {
 			t.Errorf("login_attempts rows of the email: %d, want 0", n)
+		}
+		// filled above and asserted empty here, so none of those counts is 0 either way.
+		for table, before := range filled {
+			if before == 0 {
+				t.Errorf("%s had no row of the student before the deletion: its count proves nothing", table)
+			}
 		}
 	})
 

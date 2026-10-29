@@ -214,9 +214,13 @@ describe('M-08 Excluir conta', () => {
 		expect(input.form).toBe(form);
 		expect(form.querySelectorAll('button[type="submit"]')).toHaveLength(1);
 
-		await fireEvent.input(input, { target: { value: 'senha-certa' } });
+		// Pressing Enter cannot be driven here: jsdom does no implicit submission, and a
+		// synthetic KeyboardEvent is untrusted. requestSubmit() exercises the same
+		// submission path; what it does not settle is the default button's disabled state,
+		// which no-argument requestSubmit() ignores and implicit submission honours.
 		const requests = stubFetch(new Response(null, { status: 204 }));
-		await fireEvent.submit(form);
+		await fireEvent.input(input, { target: { value: 'senha-certa' } });
+		form.requestSubmit();
 		await waitFor(() => expect(requests).toHaveLength(1));
 		expect(new URL(requests[0].url).pathname).toBe('/api/users/me/deletion');
 	});
