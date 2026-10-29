@@ -256,18 +256,14 @@ name and the notice; open `/disciplinas/<id of another account>` and see "Não e
 
 | Assumption | Chosen default | Rationale | Confirmed? |
 | --- | --- | --- | --- |
-| The second line of a T-05 row ("5 PDFs", "Nenhum PDF ainda", "● sessão em andamento") that the drawing shows | leave the line out entirely until 0011 and 0017, and ship the row with the name only | the backlog item defers both fields to the items that create their data, and the alternatives are worse: a hardcoded "Nenhum PDF ainda" is a sentence that becomes a lie the moment 0011 lands in a place nobody is looking, and a `ready_document_count: 0` in the contract is data the API would be inventing | n |
+| The second line of a T-05 row ("5 PDFs", "Nenhum PDF ainda", "● sessão em andamento") that the drawing shows | leave the line out entirely until 0011 and 0017, and ship the row with the name only | the backlog item defers both fields to the items that create their data, and the alternatives are worse: a hardcoded "Nenhum PDF ainda" is a sentence that becomes a lie the moment 0011 lands in a place nobody is looking, and a `ready_document_count: 0` in the contract is data the API would be inventing | y, 2026-10-29 - user decision |
 | Whitespace inside a name | trim the ends only; do not collapse runs inside | `docs/data-model.md` says "gravado sem espaços nas pontas" and nothing more, the `CHECK` enforces exactly that, and collapsing would silently change what the student typed | n |
 | A `limit` outside 1..100 | clamp to the nearest bound | `FieldErrorCode` has no code for a range, and adding one is a contract change every list of ADR-0014 inherits; ADR-0014 states 100 as a maximum, not as an error | n |
 | Unicode normalisation of the name (NFC vs NFD) | store what the student sent; compare through `immutable_unaccent(lower(...))` | the accent of a decomposed character is removed by `unaccent` as well, so both forms reach the same `name_key` and the duplicate rule holds; normalising the stored text would change what the student typed for no gain | n |
 | The id of the T-06 route | the `subject_id` in the URL of the screen, as `docs/architecture.md` writes it | it is already the placement in the architecture document | y - in `docs/architecture.md` |
 | Which page of the list a renamed subject moves to | nothing in the open page moves; the name changes where it is, and the order is correct on the next load | reordering a rename across already-loaded pages would need the whole list in memory, which paging exists to avoid, and `docs/wireframes.md` only says T-06 shows the new name | n |
 
-**Open questions:**
-
-| # | Kind | Question | Until answered |
-| --- | --- | --- | --- |
-| 1 | open | Does the T-05 row keep the drawing's second line out until 0011 and 0017 (the assumption above), or should it show "Nenhum PDF ainda" from the front-end alone meanwhile? | criterion 36 ships the row with the name only; changing it later touches one line of T-05 and nothing in the API |
+**Open questions:** none - all resolved or logged above.
 
 ## Observable
 
