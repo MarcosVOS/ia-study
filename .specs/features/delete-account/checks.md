@@ -27,7 +27,7 @@ released by one closed channel, never by sleeping.
 Proof: `go -C api test ./internal/adapters/in/http -run '^TestPublicOperations$'`
 
 **C2** - The Go server and the TypeScript types regenerated from the changed `openapi.yaml` match what is committed (door 1)
-Proof: `tests/dev/dev_env_test.sh test_generated_code_up_to_date`
+Proof: `tests/dev/dev_env_test.sh generated_code_up_to_date`
 
 **C3** - `POST /api/users/me/deletion` with the account's own password answers `204` with an empty body and one `Set-Cookie` of `session=` with `Max-Age=0`, `Path=/api` and `HttpOnly`, the same value `DELETE /api/sessions/current` clears with (AC 1, door 1)
 Proof: `go -C api test ./internal/adapters/in/http -run '^TestDeleteAccount/deleted$'`
@@ -72,7 +72,7 @@ Proof: `go -C api test ./internal/app/account -run '^TestDeleteAccount/already_g
 **C16** - Two `account.DeleteAccount` calls for the same account, released from goroutines by one closed channel, both return no error, and afterwards no row of that student is left in any table (AC 13)
 Proof: `go -C api test ./internal/app/account -run '^TestDeleteAccount/concurrent$'`
 
-**C17** - `account.DeleteAccount` with a wrong password calls `Passwords.Verify` exactly once, with the account's stored hash, and opens no transaction; with the right password it calls `Verify` once before the transaction (the `Flow` hop and the assumption on hashing outside the transaction)
+**C17** - `account.DeleteAccount` verifies the password between the lookup transaction and the write transaction, with no transaction open while `Passwords.Verify` runs; a wrong password runs exactly one `UnitOfWork.Do`, the lookup, and no write, and `Verify` is called once with the account's stored hash (the `Flow` hop and the assumption on hashing outside the transaction; wording corrected with the user on 2026-10-29, because every read in this repository goes through `UnitOfWork.Do`, as `LogIn` does)
 Proof: `go -C api test ./internal/app/account -run '^TestDeleteAccount/verifies_outside_the_transaction$'`
 
 **C18** - The deletion's password, the session token it sends and the token of another session of the same student appear in no log record and in no span name, attribute or event produced by the request; the assertion fails when the log output is empty, and the student's email appears only in the masked form of `redact.Email` (observability, ADR-0015)
@@ -82,7 +82,7 @@ Proof: `go -C api test ./internal/adapters/in/http -run '^TestSecretsNotInTeleme
 Proof: `go -C api test ./internal/adapters/in/http -run '^TestErrorCodesComplete$'`
 
 **C20** - In DEV, after `make dev`, signing up, asking for a password reset link and failing one login, `POST /api/users/me/deletion` with the right password answers `204`, the `users`, `sessions`, `password_resets` and `login_attempts` rows of that email are gone from the running PostgreSQL, and signing up again with the same email answers `201` (AC 1, AC 2, AC 4, RNF-23)
-Proof: `tests/dev/dev_env_test.sh test_exec_account_deletion`
+Proof: `tests/dev/dev_env_test.sh exec_account_deletion`
 
 ### S2 - Screen T-13 and modal M-08 · ~7 files · ~102 KB · ~26k
 
@@ -122,7 +122,7 @@ Proof: `npm --prefix web test -- 'src/routes/(app)/layout.test.ts' -t 'sends to 
 Proof: `npm --prefix web test -- 'src/routes/(app)/conta/page.test.ts' -t 'renders nothing when unauthenticated'`
 
 **C31** - Screenshots at 1440 x 900 of all seven states the checks above name - T-13 loading, T-13 failure, T-13 ready, M-08 empty, M-08 in flight, M-08 field error, M-08 with the password shown - are captured in DEV, each a non-empty PNG, with the transient ones held by a preload script that stubs `fetch` (AC 24)
-Proof: `tests/dev/dev_env_test.sh test_web_account_screens`
+Proof: `tests/dev/dev_env_test.sh web_account_screens`
 
 ## Coverage
 

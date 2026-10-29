@@ -33,10 +33,11 @@ func (s *server) sessionCookie(token string) string {
 }
 
 var fieldCodes = map[error]FieldErrorCode{
-	user.ErrRequired:      Required,
-	user.ErrInvalidFormat: InvalidFormat,
-	user.ErrTooShort:      TooShort,
-	user.ErrTooLong:       TooLong,
+	user.ErrRequired:        Required,
+	user.ErrInvalidFormat:   InvalidFormat,
+	user.ErrTooShort:        TooShort,
+	user.ErrTooLong:         TooLong,
+	user.ErrInvalidPassword: InvalidPassword,
 }
 
 // validationProblem turns the domain's field errors into a 422 problem, or reports false.
@@ -111,6 +112,21 @@ func (s *server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponse
 		return nil, err
 	}
 	return GetMe200JSONResponse(toUser(u)), nil
+}
+
+// DeleteOwnAccount deletes the account, confirmed with the password (US-05). A wrong
+// password is a 422 on the field and not a 401, so the student stays logged in with the
+// error on M-08 (docs/api-map.md#contas).
+func (s *server) DeleteOwnAccount(ctx context.Context, req DeleteOwnAccountRequestObject) (DeleteOwnAccountResponseObject, error) {
+	err := s.accounts.DeleteAccount(ctx, currentUserID(ctx), req.Body.Password)
+	if p, ok := validationProblem(ctx, err); ok {
+		return DeleteOwnAccount422ApplicationProblemPlusJSONResponse(p), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	cleared := s.sessionCookie("")
+	return DeleteOwnAccount204Response{Headers: DeleteOwnAccount204ResponseHeaders{SetCookie: &cleared}}, nil
 }
 
 type userIDKey struct{}

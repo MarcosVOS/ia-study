@@ -48,6 +48,21 @@ func (r users) FindByEmail(ctx context.Context, email string) (user.User, string
 	return user.User{ID: row.ID.Bytes, Email: row.Email}, row.PasswordHash, true, nil
 }
 
+func (r users) FindByID(ctx context.Context, id uuid.UUID) (user.User, string, bool, error) {
+	row, err := r.q.FindUserByID(ctx, pgUUID(id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return user.User{}, "", false, nil
+	}
+	if err != nil {
+		return user.User{}, "", false, err
+	}
+	return user.User{ID: row.ID.Bytes, Email: row.Email}, row.PasswordHash, true, nil
+}
+
+func (r users) Delete(ctx context.Context, id uuid.UUID) error {
+	return r.q.DeleteUser(ctx, pgUUID(id))
+}
+
 func (r users) CreateSession(ctx context.Context, s user.Session) error {
 	return r.q.CreateSession(ctx, db.CreateSessionParams{
 		ID: pgUUID(s.ID), UserID: pgUUID(s.UserID), TokenHash: s.TokenHash, LastUsedAt: pgTime(s.LastUsedAt),

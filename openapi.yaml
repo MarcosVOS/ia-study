@@ -140,6 +140,41 @@ paths:
                 $ref: "#/components/schemas/User"
         "401":
           $ref: "#/components/responses/Problem"
+  /users/me/deletion:
+    post:
+      operationId: deleteOwnAccount
+      summary: Delete the account
+      description: |
+        Deletes the account and everything of the student, confirmed with the
+        password (US-05, RF-08). The rows leave the database in the request
+        (RNF-23). A wrong password answers 422 on the password field, not 401,
+        so the student stays logged in with the error on the field (M-08).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+      responses:
+        "204":
+          description: Deleted; the cookie is cleared.
+          headers:
+            Set-Cookie:
+              description: The session cookie with Max-Age=0.
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
   /password_resets:
     post:
       operationId: createPasswordReset
