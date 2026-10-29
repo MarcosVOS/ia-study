@@ -18,6 +18,7 @@
 	let fieldError = $state('');
 	let message = $state('');
 	let cancelButton = $state<HTMLButtonElement>();
+	let passwordInput = $state<HTMLInputElement>();
 
 	onMount(load);
 
@@ -71,6 +72,9 @@
 			if (error?.code === 'validation_failed') {
 				const code = error.errors?.find((f) => f.field === 'password')?.code;
 				fieldError = code === 'invalid_password' ? 'Senha incorreta.' : 'Preencha este campo.';
+				// The field with the error takes the focus, as T-04 does, so it is announced
+				// and the student types again without hunting for it.
+				passwordInput?.focus();
 			} else {
 				message = toUserError(error).message;
 			}
@@ -121,6 +125,7 @@
 					name="password"
 					type={showPassword ? 'text' : 'password'}
 					autocomplete="current-password"
+					bind:this={passwordInput}
 					bind:value={password}
 					oninput={() => (fieldError = '')}
 					aria-invalid={fieldError ? 'true' : undefined}

@@ -77,6 +77,8 @@ side in 0013.
 | `docs/sequence-diagrams.md#excluir-conta-us-05` | kept as drawn; its `documents` and storage hops arrive with items 0011 and 0013. The diagram's note that this is the same shape as "Apagar PDF" stays true |
 | `web/src/routes/(app)/+layout.svelte` | the header gains "Conta" before "Sair", on every screen after login |
 | `web/src/routes/(app)/conta/` | T-13 and M-08 are created, as `docs/architecture.md` already places them |
+| `web/src/lib/styles/app.css` | gains the `.modal` block of door 4 and the two tokens it needs, `--color-bg-backdrop` and `--size-modal-md`. The seven other modals of `docs/wireframes.md` use it as it lands here |
+| `web/src/lib/testing/` | gains `dialog.ts`: jsdom 30 ships `<dialog>` with its `open` property but with none of its methods, so a modal screen test drives the element the way the browser would. `tokens.test.ts` gains the account screens and the `.modal` block, and its `screen()` helper now takes the route group in the path, because the screens are no longer all under `(public)` |
 | the cascade test (door 3) | a new integration test that every item from 0009 on extends by adding a table to the student's data it creates. Its list of tables to check is derived from the catalogue, not hand-kept |
 
 ## Relations

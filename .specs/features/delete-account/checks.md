@@ -3,7 +3,7 @@
 Profile: standard
 Plan: `.specs/features/delete-account/plan.md`
 
-32 checks in 2 slices · 4 one-way doors · 0 open, of which 0 block
+33 checks in 2 slices · 4 one-way doors · 0 open, of which 0 block
 
 Profile `standard`, the project's declared floor (`CLAUDE.md`). The binding visual source for
 T-13 and M-08 is the drawings in `docs/wireframes.md` and the design system already in
@@ -121,6 +121,11 @@ Proof: `npm --prefix web test -- 'src/lib/styles/tokens.test.ts' -t 'uses only t
 Proof: `npm --prefix web test -- 'src/routes/(app)/layout.test.ts' -t 'sends to login when unauthenticated'`
 Proof: `npm --prefix web test -- 'src/routes/(app)/conta/page.test.ts' -t 'renders nothing when unauthenticated'`
 
+**C33** - T-13 and M-08 pass `npm --prefix web run lint` and `npm --prefix web run check`, and the `web-design-guidelines` review of both screens, recorded in `verification.md`, leaves no finding open; the `.modal` block adds no bordered button variant whose `:focus-visible` ring its own rule hides (AC 25; the check was missing when the checks were approved and is added here, as 0007's C44 is the same obligation)
+Proof: `npm --prefix web run lint`
+Proof: `npm --prefix web run check`
+Proof: `npm --prefix web test -- src/lib/styles/tokens.test.ts -t 'button variants keep the focus ring'`
+
 **C31** - Screenshots at 1440 x 900 of all seven states the checks above name - T-13 loading, T-13 failure, T-13 ready, M-08 empty, M-08 in flight, M-08 field error, M-08 with the password shown - are captured in DEV, each a non-empty PNG, with the transient ones held by a preload script that stubs `fetch` (AC 24)
 Proof: `tests/dev/dev_env_test.sh web_account_screens`
 
@@ -136,6 +141,7 @@ Proof: `tests/dev/dev_env_test.sh web_account_screens`
 | `password` field codes on this route (2) | `required` C9 · `invalid_password` C8 C19 | - |
 | what a deletion must not touch (3) | another student's rows C4 · `login_attempts` of the email on a wrong password C13 · the login session on a wrong password C8 | - |
 | T-13 states (4) | loading C22 · failure C23 · ready C24 · unauthorised C32 | - |
+| interface review (2) | the wireframe arrangement and the tokens C30 · `web-design-guidelines`, lint and types C33 | - |
 | M-08 states (5) | empty, action disabled C26 · in flight C27 · field error C29 · success C29 · cancelled C28 | - |
 | screen states with a screenshot (7) | T-13 loading C31 · T-13 failure C31 · T-13 ready C31 · M-08 empty C31 · M-08 in flight C31 · M-08 field error C31 · M-08 password shown C31 | - |
 | secrets this feature must not log (3) | the typed password C18 · the session token that sent the deletion C18 · another session's token of the same student C18 | - |
@@ -200,6 +206,10 @@ proven by whichever tables the author of the day remembered to count.
   `http/accounts_test.go` 25.8, `app/account/account.go` 6.5, `app/account/account_test.go` 12.0,
   `app/ports.go` 3.9, `domain/user/user.go` 4.8, `postgres/users.go` 5.6,
   `postgres/queries/users.sql` 2.0, `postgres/db/users.sql.go` 8.7, `web/lib/api/schema.d.ts` 14.1
+- **Boundary:** C1 to C33 closed at `feature/delete-account`, commits `5c38369`, `6538649` and the DEV commit that follows
+- **Settled mid-build:** the profile stays `standard` with the wireframes as the binding visual source, not Figma (user, 2026-10-29); C17's wording corrected, because every read in this repository goes through `UnitOfWork.Do` (user, 2026-10-29); the `Test policy` rows stay in this file and are not written into the repository's guidelines (user, 2026-10-29); C33 added for AC 25, which had no check when the checks were approved; the DEV proofs are named without the `test_` prefix the runner strips
+- **Abandoned:** a `.button-danger` variant for the destructive action. The design system has danger colours but draws no danger button, and `docs/wireframes.md` marks neither M-08 button as the highlighted action, so both are `.button-secondary` as drawn - raised with the user instead of invented here
+- **Found by the proofs:** C31 passed on seven identical pictures of the login screen, because every run of `screenshot.mjs` got its own Chrome profile and a thrown script was swallowed. The tool now takes `CHROME_PROFILE` and fails on an exception, and C31 requires the seven states to be seven different images
 - Files counted for S2: `lib/styles/app.css` 7.5 KB, `(app)/+layout.svelte` 2.9,
   `(app)/layout.test.ts` 3.1, `(app)/conta/+page.svelte` ~5 (new, the size of `nova-senha`),
   `(app)/conta/page.test.ts` ~7 (new), `docs/wireframes.md` 45.7, `tests/dev/dev_env_test.sh` 30.7

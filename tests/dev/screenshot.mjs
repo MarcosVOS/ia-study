@@ -2,14 +2,18 @@
 // runs a script in it, and saves a PNG of the viewport, through the DevTools protocol. The
 // preload script runs before the page's own, e.g. to hold fetch and show a loading state.
 // Usage: node tests/dev/screenshot.mjs <out.png> <url> [<script run after load>] [<preload script>]
+// CHROME_PROFILE: a profile directory to reuse and keep, so several runs share a login
+// session. Without it each run gets its own throwaway profile, with no cookies.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const [out, url, script, preload] = process.argv.slice(2);
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const profile = mkdtempSync(join(tmpdir(), 'ia-study-chrome-'));
+const shared = process.env.CHROME_PROFILE;
+const profile = shared ?? mkdtempSync(join(tmpdir(), 'ia-study-chrome-'));
+if (shared) mkdirSync(shared, { recursive: true });
 const port = 9300 + Math.floor(Math.random() * 500);
 const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -42,7 +46,11 @@ try {
 	await send('Page.navigate', { url });
 	await sleep(1500);
 	if (script) {
-		await send('Runtime.evaluate', { expression: script, awaitPromise: true });
+		const { exceptionDetails } = await send('Runtime.evaluate', { expression: script, awaitPromise: true });
+		if (exceptionDetails) {
+			const e = exceptionDetails.exception ?? {};
+			throw new Error(`the script threw: ${e.description ?? e.value ?? exceptionDetails.text}`);
+		}
 		await sleep(1500);
 	}
 	const { data } = await send('Page.captureScreenshot', { format: 'png' });
@@ -54,5 +62,5 @@ try {
 		proc.once('exit', r);
 		proc.kill();
 	});
-	rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+	if (!shared) rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
