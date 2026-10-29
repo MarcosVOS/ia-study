@@ -7,6 +7,8 @@
 - Versioning: follow SemVer (`vMAJOR.MINOR.PATCH`), derived from Conventional Commits since the last tag: `fix:` bumps PATCH, `feat:` bumps MINOR, `BREAKING CHANGE` bumps MAJOR. While on `0.x`, breaking changes bump MINOR.
 - Tags: create annotated tags only, on `main`, right after merging the changes that make up the release: `git tag -a vX.Y.Z -m "Release X.Y.Z" -m "<opening sentence>"`. The second `-m` is the annotation body: one sentence in Brazilian Portuguese naming what the version delivers (backlog item and PR), which opens the Release notes. Never move or recreate a published tag; release a new version instead.
 - Releases: pushing a version tag runs `.github/workflows/release.yml`, which runs every CI job on the tagged commit and, all green, creates the GitHub Release: the tag annotation body, then the non-merge commits since the previous tag grouped by Conventional Commit type (`cliff.toml`, `scripts/release-notes.sh`). After pushing a tag, confirm the workflow created the Release; never create one by hand. If the workflow fails, fix the cause and re-run it, or release a new version.
+- Evertime you need build a interface use the skills
+  - web-design-guidelines
 
 ## tlc-spec-lean
 
