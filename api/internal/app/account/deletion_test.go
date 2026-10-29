@@ -148,14 +148,22 @@ func TestDeleteAccount(t *testing.T) {
 				t.Errorf("deletion %d = %v, want nil", i, err)
 			}
 		}
-		for _, q := range []string{
-			`SELECT count(*) FROM users WHERE id = $1::uuid`,
-			`SELECT count(*) FROM sessions WHERE user_id = $1::uuid`,
-			`SELECT count(*) FROM password_resets WHERE user_id = $1::uuid`,
-		} {
-			if n := e.count(t, q, u.ID.String()); n != 0 {
-				t.Errorf("%s = %d, want 0", q, n)
+		// Every table that reaches users, walked from the catalogue rather than listed
+		// here, plus login_attempts, which has no foreign key to be found by.
+		if n := e.count(t, `SELECT count(*) FROM users WHERE id = $1::uuid`, u.ID.String()); n != 0 {
+			t.Errorf("users rows: %d, want 0", n)
+		}
+		tables := testsupport.OwnedTables(t, e.pool)
+		if len(tables) < 2 {
+			t.Fatalf("the walk from users found %v, want at least sessions and password_resets", tables)
+		}
+		for _, table := range tables {
+			if n := testsupport.CountOwned(t, e.pool, table, u.ID.String()); n != 0 {
+				t.Errorf("%s rows of the student: %d, want 0", table, n)
 			}
+		}
+		if n := e.count(t, `SELECT count(*) FROM login_attempts WHERE email = $1`, "race@x.com"); n != 0 {
+			t.Errorf("login_attempts rows of the email: %d, want 0", n)
 		}
 	})
 

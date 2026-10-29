@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
 )
 
 func deletionBody(password string) string {
@@ -156,12 +158,12 @@ func TestAccountDeletionLeavesNoRow(t *testing.T) {
 	h.fillAccount(t, "ana@x.com", password)
 	h.fillAccount(t, "bob@x.com", password)
 
-	owned := h.ownedTables(t)
+	owned := testsupport.OwnedTables(t, h.pool)
 	if len(owned) < 2 {
 		t.Fatalf("the walk from users found %v, want at least sessions and password_resets", owned)
 	}
 	for _, table := range owned {
-		if n := h.countOwned(t, table, id); n == 0 {
+		if n := testsupport.CountOwned(t, h.pool, table, id); n == 0 {
 			t.Fatalf("%s has no row of the student before the deletion: the check would pass vacuously", table)
 		}
 	}
@@ -177,10 +179,10 @@ func TestAccountDeletionLeavesNoRow(t *testing.T) {
 		t.Errorf("users rows of the student: %d, want 0", n)
 	}
 	for _, table := range owned {
-		if n := h.countOwned(t, table, id); n != 0 {
+		if n := testsupport.CountOwned(t, h.pool, table, id); n != 0 {
 			t.Errorf("%s rows of the student after the deletion: %d, want 0", table, n)
 		}
-		if n := h.countOwned(t, table, other); n == 0 {
+		if n := testsupport.CountOwned(t, h.pool, table, other); n == 0 {
 			t.Errorf("%s lost the rows of the other student", table)
 		}
 	}
@@ -212,63 +214,6 @@ func (h accountHarness) fillAccount(t *testing.T, email, password string) {
 	h.logIn(t, email, password)                                          // a second sessions row
 	h.resetLink(t, email, "1 hour")                                      // a password_resets row
 	h.send(t, "POST", "/api/sessions", credentials(email, "x"), "", nil) // a login_attempts row
-}
-
-// ownedTables walks the foreign keys from users and returns every table that reaches it,
-// in a stable order. A table with no foreign key to this chain (login_attempts, and
-// River's own tables) is not here and is named explicitly by the test.
-func (h accountHarness) ownedTables(t *testing.T) []string {
-	t.Helper()
-	rows, err := h.pool.Query(t.Context(), `
-		WITH RECURSIVE fk AS (
-			SELECT tc.table_name AS child, ccu.table_name AS parent
-			FROM information_schema.table_constraints tc
-			JOIN information_schema.key_column_usage kcu
-				ON kcu.constraint_name = tc.constraint_name AND kcu.table_schema = tc.table_schema
-			JOIN information_schema.constraint_column_usage ccu
-				ON ccu.constraint_name = tc.constraint_name AND ccu.table_schema = tc.table_schema
-			WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = 'public'
-		), owned AS (
-			SELECT child FROM fk WHERE parent = 'users'
-			UNION
-			SELECT fk.child FROM fk JOIN owned ON fk.parent = owned.child
-		)
-		SELECT child FROM owned ORDER BY child`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			t.Fatal(err)
-		}
-		out = append(out, name)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
-	return out
-}
-
-// countOwned counts the rows of table that belong to the student, following the chain of
-// user_id columns. A table whose path to users this cannot express fails the test, which
-// is the item's cue to extend this helper along with fillAccount.
-func (h accountHarness) countOwned(t *testing.T, table, userID string) int {
-	t.Helper()
-	path, ok := ownershipPath[table]
-	if !ok {
-		t.Fatalf("table %q reaches users but %s does not know how to count its rows of one student: add it to ownershipPath and to fillAccount", table, t.Name())
-	}
-	return h.count(t, `SELECT count(*) FROM `+table+` WHERE `+path, userID)
-}
-
-// ownershipPath is how a row of each owned table names its student. A new table joins
-// here and in fillAccount, in the item that creates it.
-var ownershipPath = map[string]string{
-	"sessions":        "user_id = $1::uuid",
-	"password_resets": "user_id = $1::uuid",
 }
 
 // counts is the number of rows in the three tables of the account today, for the checks

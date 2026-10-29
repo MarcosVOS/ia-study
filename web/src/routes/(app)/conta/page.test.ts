@@ -179,6 +179,48 @@ describe('M-08 Excluir conta', () => {
 		await waitFor(() => expect(loadPage).toHaveBeenCalledWith('/entrar'));
 	});
 
+	it('shows a failure that is not the password', async () => {
+		stubFetch(json(200, user), problem(500, 'internal_error'), () => Promise.reject(new TypeError('Failed to fetch')));
+		render(Page);
+		await ready();
+		const dialog = await openModal();
+		const input = screen.getByLabelText('Digite sua senha para confirmar') as HTMLInputElement;
+
+		for (let i = 0; i < 2; i++) {
+			await fireEvent.input(input, { target: { value: 'senha-certa' } });
+			await fireEvent.click(action());
+			const alert = await waitFor(() => {
+				const el = dialog.querySelector('[role=alert]');
+				expect(el, 'no alert in the dialog').toBeTruthy();
+				return el as HTMLElement;
+			});
+			expect(alert.textContent?.trim()).toBeTruthy();
+			expect(description(input)).not.toContain('Senha incorreta.');
+			expect(dialog.open).toBe(true);
+			expect(loadPage).not.toHaveBeenCalled();
+			expect(action().disabled).toBe(false);
+		}
+	});
+
+	// "Teclado: Enter envia o formulário" (docs/wireframes.md, Convenções de interface).
+	// The browser submits implicitly when the field sits in a form with a submit button.
+	it('submits with Enter', async () => {
+		stubFetch(json(200, user));
+		render(Page);
+		await ready();
+		const dialog = await openModal();
+		const input = screen.getByLabelText('Digite sua senha para confirmar') as HTMLInputElement;
+		const form = dialog.querySelector('form') as HTMLFormElement;
+		expect(input.form).toBe(form);
+		expect(form.querySelectorAll('button[type="submit"]')).toHaveLength(1);
+
+		await fireEvent.input(input, { target: { value: 'senha-certa' } });
+		const requests = stubFetch(new Response(null, { status: 204 }));
+		await fireEvent.submit(form);
+		await waitFor(() => expect(requests).toHaveLength(1));
+		expect(new URL(requests[0].url).pathname).toBe('/api/users/me/deletion');
+	});
+
 	it('follows the wireframe drawings', async () => {
 		stubFetch(json(200, user));
 		render(Page);

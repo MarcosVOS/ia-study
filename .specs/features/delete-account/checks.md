@@ -3,7 +3,7 @@
 Profile: standard
 Plan: `.specs/features/delete-account/plan.md`
 
-33 checks in 2 slices · 4 one-way doors · 0 open, of which 0 block
+36 checks in 2 slices · 4 one-way doors · 0 open, of which 0 block
 
 Profile `standard`, the project's declared floor (`CLAUDE.md`). The binding visual source for
 T-13 and M-08 is the drawings in `docs/wireframes.md` and the design system already in
@@ -69,7 +69,7 @@ Proof: `go -C api test ./internal/app/account -run '^TestDeleteAccount/blocked_e
 **C15** - `account.DeleteAccount` for a user id whose `users` row was deleted between the login and the call returns no error and deletes nothing (AC 12)
 Proof: `go -C api test ./internal/app/account -run '^TestDeleteAccount/already_gone$'`
 
-**C16** - Two `account.DeleteAccount` calls for the same account, released from goroutines by one closed channel, both return no error, and afterwards no row of that student is left in any table (AC 13)
+**C16** - Two `account.DeleteAccount` calls for the same account, released from goroutines by one closed channel, both return no error, and afterwards the student has no row in `users`, in any table the catalogue walk of door 3 finds, or in `login_attempts` (AC 13; the walk replaced a hand-written list of three tables after the Verifier found the claim wider than the assertion, round 1)
 Proof: `go -C api test ./internal/app/account -run '^TestDeleteAccount/concurrent$'`
 
 **C17** - `account.DeleteAccount` verifies the password between the lookup transaction and the write transaction, with no transaction open while `Passwords.Verify` runs; a wrong password runs exactly one `UnitOfWork.Do`, the lookup, and no write, and `Verify` is called once with the account's stored hash (the `Flow` hop and the assumption on hashing outside the transaction; wording corrected with the user on 2026-10-29, because every read in this repository goes through `UnitOfWork.Do`, as `LogIn` does)
@@ -81,7 +81,7 @@ Proof: `go -C api test ./internal/adapters/in/http -run '^TestSecretsNotInTeleme
 **C19** - `user.ErrInvalidPassword` maps to the contract's `FieldErrorCode` `invalid_password` in the `fieldCodes` table of the http adapter, `invalid_password` is a valid contract code, and `docs/api-map.md` still documents the route's `422` with that code (door 1)
 Proof: `go -C api test ./internal/adapters/in/http -run '^TestErrorCodesComplete$'`
 
-**C20** - In DEV, after `make dev`, signing up, asking for a password reset link and failing one login, `POST /api/users/me/deletion` with the right password answers `204`, the `users`, `sessions`, `password_resets` and `login_attempts` rows of that email are gone from the running PostgreSQL, and signing up again with the same email answers `201` (AC 1, AC 2, AC 4, RNF-23)
+**C20** - In DEV, after `make dev`, signing up, asking for a password reset link and failing one login, `POST /api/users/me/deletion` with the right password answers `204`, the `users`, `sessions`, `password_resets` and `login_attempts` rows of that student are gone from the running PostgreSQL - counted by the student's id, captured before the deletion, never through a join on the deleted `users` row - and signing up again with the same email answers `201` (AC 1, AC 2, AC 4, RNF-23; the two child counts went through such a join until the Verifier found them vacuous, round 1)
 Proof: `tests/dev/dev_env_test.sh exec_account_deletion`
 
 ### S2 - Screen T-13 and modal M-08 · ~7 files · ~102 KB · ~26k
@@ -115,7 +115,8 @@ Proof: `npm --prefix web test -- 'src/routes/(app)/conta/page.test.ts' -t 'shows
 
 **C30** - The arrangement of T-13 and of M-08, read in document order by `arrangement()`, is exactly the sequence drawn in `docs/wireframes.md` for each of them; every declaration of colour, font size, font weight, radius and spacing added to `web/src/lib/styles/app.css` for the `.modal` block and to both screens is a `var(--…)` token, with no literal value (AC 24, door 4)
 Proof: `npm --prefix web test -- 'src/routes/(app)/conta/page.test.ts' -t 'follows the wireframe drawings'`
-Proof: `npm --prefix web test -- 'src/lib/styles/tokens.test.ts' -t 'uses only tokens'`
+Proof: `npm --prefix web test -- 'src/lib/styles/tokens.test.ts' -t 'account screens use only tokens'`
+Proof: `npm --prefix web test -- 'src/lib/styles/tokens.test.ts' -t 'the modal block of the design system declares only tokens'`
 
 **C32** - When `GET /api/users/me` answers `401` while T-13 is loading, the front-end renders neither the email nor the header's actions and calls `loadPage` with `/entrar?next=%2Fconta`, so the new route keeps the behaviour the `(app)` layout already gives every screen after login (AC 15, `Observable`: unauthorised)
 Proof: `npm --prefix web test -- 'src/routes/(app)/layout.test.ts' -t 'sends to login when unauthenticated'`
@@ -126,7 +127,16 @@ Proof: `npm --prefix web run lint`
 Proof: `npm --prefix web run check`
 Proof: `npm --prefix web test -- src/lib/styles/tokens.test.ts -t 'button variants keep the focus ring'`
 
-**C31** - Screenshots at 1440 x 900 of all seven states the checks above name - T-13 loading, T-13 failure, T-13 ready, M-08 empty, M-08 in flight, M-08 field error, M-08 with the password shown - are captured in DEV, each a non-empty PNG, with the transient ones held by a preload script that stubs `fetch` (AC 24)
+**C34** - When the deletion answers `500`, and when `fetch` rejects, M-08 shows a non-empty alert inside the dialog, keeps the dialog open, shows no "Senha incorreta." on the field, re-enables the action and does not navigate (the `Observable` error state of M-08 that is not the password; found uncovered by the Verifier, round 1)
+Proof: `npm --prefix web test -- 'src/routes/(app)/conta/page.test.ts' -t 'shows a failure that is not the password'`
+
+**C35** - The M-08 password field's `form` is the modal's form and that form holds exactly one `button[type="submit"]`, which is what makes the browser submit on Enter, and submitting the form sends `POST /api/users/me/deletion` ("Teclado: Enter envia o formulário", `docs/wireframes.md`; found uncovered by the Verifier, round 1)
+Proof: `npm --prefix web test -- 'src/routes/(app)/conta/page.test.ts' -t 'submits with Enter'`
+
+**C36** - `app.css` carries a narrow-screen rule for `.modal-actions` that stacks it in a column and stretches its buttons, so both take the full width on a phone ("Tela estreita", `docs/wireframes.md`; found uncovered by the Verifier, round 1)
+Proof: `npm --prefix web test -- 'src/lib/styles/tokens.test.ts' -t 'the modal actions take the full width on a narrow screen'`
+
+**C31** - Screenshots at 1440 x 900 of all seven states the checks above name - T-13 loading, T-13 failure, T-13 ready, M-08 empty, M-08 in flight, M-08 field error, M-08 with the password shown - are captured in DEV, each a non-empty PNG and all seven different from one another, with the transient ones held by a preload script that stubs `fetch`; each shot ends by requiring a selector only its own state renders, so a picture of another screen fails the proof instead of being saved (AC 24; tightened after the Verifier found round 1 capturing the login screen seven times)
 Proof: `tests/dev/dev_env_test.sh web_account_screens`
 
 ## Coverage
@@ -141,8 +151,9 @@ Proof: `tests/dev/dev_env_test.sh web_account_screens`
 | `password` field codes on this route (2) | `required` C9 · `invalid_password` C8 C19 | - |
 | what a deletion must not touch (3) | another student's rows C4 · `login_attempts` of the email on a wrong password C13 · the login session on a wrong password C8 | - |
 | T-13 states (4) | loading C22 · failure C23 · ready C24 · unauthorised C32 | - |
+| binding interface conventions (3) | "Cancelar" left with the initial focus C25 · Enter submits C35 · narrow screen stretches the actions C36 | - |
 | interface review (2) | the wireframe arrangement and the tokens C30 · `web-design-guidelines`, lint and types C33 | - |
-| M-08 states (5) | empty, action disabled C26 · in flight C27 · field error C29 · success C29 · cancelled C28 | - |
+| M-08 states (6) | empty, action disabled C26 · in flight C27 · field error C29 · failure that is not the password C34 · success C29 · cancelled C28 | - |
 | screen states with a screenshot (7) | T-13 loading C31 · T-13 failure C31 · T-13 ready C31 · M-08 empty C31 · M-08 in flight C31 · M-08 field error C31 · M-08 password shown C31 | - |
 | secrets this feature must not log (3) | the typed password C18 · the session token that sent the deletion C18 · another session's token of the same student C18 | - |
 

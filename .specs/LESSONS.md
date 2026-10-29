@@ -38,6 +38,36 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: C45, round 2: tests/dev/dev_env_test.sh captured 6 of 10 screen states (web)
 - last seen: 2026-10-28T21:30:47Z
 
+### L-005 - A screenshot proof must assert a selector unique to the state it captures, not only that the files differ
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `dev-proofs` · harmful: 0
+- features: delete-account
+- evidence: C31 - tests/dev/dev_env_test.sh:811 (dev-proofs)
+- last seen: 2026-10-29T14:34:25Z
+
+### L-006 - Count a deleted parent's child rows by the foreign key value captured before the deletion, never through a join on the parent row
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `postgres` · harmful: 0
+- features: delete-account
+- evidence: C20 - tests/dev/dev_env_test.sh:751 (postgres)
+- last seen: 2026-10-29T14:34:25Z
+
+### L-007 - Give every error branch the screen renders its own check, including the generic request failure the wireframe does not draw
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: delete-account
+- evidence: M-08 - web/src/routes/(app)/conta/+page.svelte:117 (web)
+- last seen: 2026-10-29T14:34:26Z
+
+### L-008 - A check's proof command must name a test-name filter that matches every test the claim relies on
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `checks` · harmful: 0
+- features: delete-account
+- evidence: C30 - .specs/features/delete-account/checks.md:118 (checks)
+- last seen: 2026-10-29T14:34:26Z
+
+### L-009 - Re-run every DEV proof in the verifier's own environment before closing a feature, because a browser-driven proof can depend on state the author's run happened to have
+- signal: `gate_fail` · recurrence: 1 feature(s) · scope: `dev-proofs` · harmful: 0
+- features: delete-account
+- evidence: validate_verification.py delete-account exit 1 (dev-proofs)
+- last seen: 2026-10-29T14:34:26Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

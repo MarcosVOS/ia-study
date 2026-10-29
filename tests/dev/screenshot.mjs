@@ -2,18 +2,17 @@
 // runs a script in it, and saves a PNG of the viewport, through the DevTools protocol. The
 // preload script runs before the page's own, e.g. to hold fetch and show a loading state.
 // Usage: node tests/dev/screenshot.mjs <out.png> <url> [<script run after load>] [<preload script>]
-// CHROME_PROFILE: a profile directory to reuse and keep, so several runs share a login
-// session. Without it each run gets its own throwaway profile, with no cookies.
+// SESSION_COOKIE: the value of the login session cookie, set before the first request,
+// for a screen behind the login. Each run is a fresh Chrome with no cookies of its own.
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const [out, url, script, preload] = process.argv.slice(2);
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const shared = process.env.CHROME_PROFILE;
-const profile = shared ?? mkdtempSync(join(tmpdir(), 'ia-study-chrome-'));
-if (shared) mkdirSync(shared, { recursive: true });
+const profile = mkdtempSync(join(tmpdir(), 'ia-study-chrome-'));
+const sessionCookie = process.env.SESSION_COOKIE;
 const port = 9300 + Math.floor(Math.random() * 500);
 const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -42,6 +41,13 @@ try {
 
 	await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 	await send('Page.enable');
+	if (sessionCookie) {
+		const { host } = new URL(url);
+		await send('Network.enable');
+		await send('Network.setCookie', {
+			name: 'session', value: sessionCookie, domain: host.split(':')[0], path: '/api', httpOnly: true
+		});
+	}
 	if (preload) await send('Page.addScriptToEvaluateOnNewDocument', { source: preload });
 	await send('Page.navigate', { url });
 	await sleep(1500);
@@ -62,5 +68,5 @@ try {
 		proc.once('exit', r);
 		proc.kill();
 	});
-	if (!shared) rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+	rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

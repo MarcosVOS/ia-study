@@ -57,6 +57,15 @@ describe('design tokens', () => {
 		}
 	});
 
+	// "Tela estreita: os botões de ação ocupam a largura toda" (docs/wireframes.md,
+	// Convenções de interface).
+	it('the modal actions take the full width on a narrow screen', () => {
+		const rule = appCss().match(/@media \(max-width: \d+px\) \{\s*\.modal-actions \{([^}]*)\}/)?.[1];
+		expect(rule, 'no narrow-screen rule for .modal-actions').toBeTruthy();
+		expect(rule).toContain('flex-direction: column');
+		expect(rule).toContain('align-items: stretch');
+	});
+
 	// The modal block is the first of the eight modals (item 0008 door 4), so every colour,
 	// radius and spacing it declares has to be a token the next seven inherit.
 	it('the modal block of the design system declares only tokens', () => {
