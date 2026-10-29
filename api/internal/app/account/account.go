@@ -194,6 +194,44 @@ func (s *Service) LogOut(ctx context.Context, token string) error {
 	})
 }
 
+// DeleteAccount deletes the account of id, confirmed with its password (US-05, RF-08).
+// The password is verified between the two transactions, because Argon2id is the slow
+// step and no transaction should stay open through it. A wrong password returns a field
+// error on password and deletes nothing; an account that no longer exists is already
+// what the caller asked for, so it returns nil.
+func (s *Service) DeleteAccount(ctx context.Context, id uuid.UUID, password string) error {
+	if password == "" {
+		return &user.ValidationError{Fields: []user.FieldError{{Field: "password", Err: user.ErrRequired}}}
+	}
+	var (
+		u     user.User
+		hash  string
+		found bool
+	)
+	err := s.uow.Do(ctx, func(ctx context.Context, tx app.Tx) (err error) {
+		u, hash, found, err = tx.Users().FindByID(ctx, id)
+		return err
+	})
+	if err != nil || !found {
+		return err
+	}
+	ok, err := s.passwords.Verify(hash, password)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return &user.ValidationError{Fields: []user.FieldError{{Field: "password", Err: user.ErrInvalidPassword}}}
+	}
+	return s.uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
+		// users cascades to everything the student owns; login_attempts has no foreign
+		// key to cascade through, so its rows go by email (RF-08).
+		if err := tx.Users().Delete(ctx, id); err != nil {
+			return err
+		}
+		return tx.Users().ClearFailures(ctx, u.Email)
+	})
+}
+
 // Me returns the user of id.
 func (s *Service) Me(ctx context.Context, id uuid.UUID) (u user.User, err error) {
 	err = s.uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {

@@ -7,6 +7,14 @@ SELECT id, email FROM users WHERE id = $1;
 -- name: FindUserByEmail :one
 SELECT id, email, password_hash FROM users WHERE email = $1;
 
+-- name: FindUserByID :one
+SELECT id, email, password_hash FROM users WHERE id = $1;
+
+-- Everything of the student goes with it, through the ON DELETE CASCADE of the
+-- ownership foreign keys. login_attempts has no foreign key and is deleted by email.
+-- name: DeleteUser :exec
+DELETE FROM users WHERE id = $1;
+
 -- name: CreateSession :exec
 INSERT INTO sessions (id, user_id, token_hash, last_used_at) VALUES ($1, $2, $3, $4);
 

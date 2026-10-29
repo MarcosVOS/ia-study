@@ -2,6 +2,8 @@
 // runs a script in it, and saves a PNG of the viewport, through the DevTools protocol. The
 // preload script runs before the page's own, e.g. to hold fetch and show a loading state.
 // Usage: node tests/dev/screenshot.mjs <out.png> <url> [<script run after load>] [<preload script>]
+// SESSION_COOKIE: the value of the login session cookie, set before the first request,
+// for a screen behind the login. Each run is a fresh Chrome with no cookies of its own.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,6 +12,7 @@ import { join } from 'node:path';
 const [out, url, script, preload] = process.argv.slice(2);
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const profile = mkdtempSync(join(tmpdir(), 'ia-study-chrome-'));
+const sessionCookie = process.env.SESSION_COOKIE;
 const port = 9300 + Math.floor(Math.random() * 500);
 const proc = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -38,11 +41,22 @@ try {
 
 	await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 	await send('Page.enable');
+	if (sessionCookie) {
+		const { host } = new URL(url);
+		await send('Network.enable');
+		await send('Network.setCookie', {
+			name: 'session', value: sessionCookie, domain: host.split(':')[0], path: '/api', httpOnly: true
+		});
+	}
 	if (preload) await send('Page.addScriptToEvaluateOnNewDocument', { source: preload });
 	await send('Page.navigate', { url });
 	await sleep(1500);
 	if (script) {
-		await send('Runtime.evaluate', { expression: script, awaitPromise: true });
+		const { exceptionDetails } = await send('Runtime.evaluate', { expression: script, awaitPromise: true });
+		if (exceptionDetails) {
+			const e = exceptionDetails.exception ?? {};
+			throw new Error(`the script threw: ${e.description ?? e.value ?? exceptionDetails.text}`);
+		}
 		await sleep(1500);
 	}
 	const { data } = await send('Page.captureScreenshot', { format: 'png' });

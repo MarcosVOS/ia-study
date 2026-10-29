@@ -60,6 +60,16 @@ describe('logged-in layout', () => {
 		expect(screen.getByRole('button', { name: 'Sair' })).toBeTruthy();
 	});
 
+	it('offers Conta before Sair', async () => {
+		stubFetch(json(200, user));
+		renderLayout();
+		await waitFor(() => expect(screen.getByText('child screen')).toBeTruthy());
+		const conta = screen.getByRole('link', { name: 'Conta' });
+		expect(conta.getAttribute('href')).toBe('/conta');
+		const actions = [...(conta.closest('nav') as HTMLElement).children].map((el) => el.textContent?.trim());
+		expect(actions).toEqual(['Conta', 'Sair']);
+	});
+
 	it('logs out with a full page load', async () => {
 		const requests = stubFetch(json(200, user), new Response(null, { status: 204 }));
 		renderLayout();

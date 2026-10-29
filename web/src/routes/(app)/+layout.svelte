@@ -42,10 +42,13 @@
 			<span class="mark"><img src={bookOpen} alt="" width="18" height="18" /></span>
 			<span class="heading-h2">IA Study</span>
 		</a>
-		<button class="button button-ghost" type="button" onclick={logOut}>
-			<img src={logOutIcon} alt="" width="20" height="20" />
-			Sair
-		</button>
+		<nav class="actions">
+			<a class="button button-ghost" href={resolve('/(app)/conta')}>Conta</a>
+			<button class="button button-ghost" type="button" onclick={logOut}>
+				<img src={logOutIcon} alt="" width="20" height="20" />
+				Sair
+			</button>
+		</nav>
 	</header>
 	<main class="content">{@render children()}</main>
 {:else if status === 'failed'}
@@ -72,6 +75,14 @@
 		font: inherit;
 	}
 	.logo:hover {
+		text-decoration: none;
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.actions a:hover {
 		text-decoration: none;
 	}
 	.mark {

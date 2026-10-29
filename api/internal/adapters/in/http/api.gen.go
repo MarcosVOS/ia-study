@@ -214,6 +214,11 @@ type DeleteCurrentSessionParams struct {
 	Session *string `form:"session,omitempty" json:"session,omitempty"`
 }
 
+// DeleteOwnAccountJSONBody defines parameters for DeleteOwnAccount.
+type DeleteOwnAccountJSONBody struct {
+	Password string `json:"password"`
+}
+
 // ReportClientErrorJSONRequestBody defines body for ReportClientError for application/json ContentType.
 type ReportClientErrorJSONRequestBody = ClientError
 
@@ -231,6 +236,9 @@ type CreateSessionJSONRequestBody = Credentials
 
 // CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
 type CreateUserJSONRequestBody = Credentials
+
+// DeleteOwnAccountJSONRequestBody defines body for DeleteOwnAccount for application/json ContentType.
+type DeleteOwnAccountJSONRequestBody DeleteOwnAccountJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -258,6 +266,9 @@ type ServerInterface interface {
 	// GetMe The logged-in student
 	// (GET /users/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// DeleteOwnAccount Delete the account
+	// (POST /users/me/deletion)
+	DeleteOwnAccount(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -408,6 +419,26 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteOwnAccount operation middleware
+func (siw *ServerInterfaceWrapper) DeleteOwnAccount(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteOwnAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -533,6 +564,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sessions", wrapper.CreateSession)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sessions/current", wrapper.DeleteCurrentSession)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/users/me", wrapper.GetMe)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/users/me/deletion", wrapper.DeleteOwnAccount)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/password_resets", wrapper.CreatePasswordReset)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/password_resets/verification", wrapper.VerifyPasswordReset)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/password_resets/redemption", wrapper.RedeemPasswordReset)
@@ -1091,6 +1123,88 @@ func (response GetMe401ApplicationProblemPlusJSONResponse) VisitGetMeResponse(w 
 	return err
 }
 
+type DeleteOwnAccountRequestObject struct {
+	Body *DeleteOwnAccountJSONRequestBody
+}
+
+type DeleteOwnAccountResponseObject interface {
+	VisitDeleteOwnAccountResponse(w http.ResponseWriter) error
+}
+
+type DeleteOwnAccount204ResponseHeaders struct {
+	SetCookie *string
+}
+
+type DeleteOwnAccount204Response struct {
+	Headers DeleteOwnAccount204ResponseHeaders
+}
+
+func (response DeleteOwnAccount204Response) VisitDeleteOwnAccountResponse(w http.ResponseWriter) error {
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteOwnAccount400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteOwnAccount400ApplicationProblemPlusJSONResponse) VisitDeleteOwnAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOwnAccount401ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteOwnAccount401ApplicationProblemPlusJSONResponse) VisitDeleteOwnAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOwnAccount403ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteOwnAccount403ApplicationProblemPlusJSONResponse) VisitDeleteOwnAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOwnAccount422ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteOwnAccount422ApplicationProblemPlusJSONResponse) VisitDeleteOwnAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ReportClientError Record an unhandled JavaScript error from the front-end
@@ -1117,6 +1231,9 @@ type StrictServerInterface interface {
 	// GetMe The logged-in student
 	// (GET /users/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// DeleteOwnAccount Delete the account
+	// (POST /users/me/deletion)
+	DeleteOwnAccount(ctx context.Context, request DeleteOwnAccountRequestObject) (DeleteOwnAccountResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -1394,49 +1511,82 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// DeleteOwnAccount operation middleware
+func (sh *strictHandler) DeleteOwnAccount(w http.ResponseWriter, r *http.Request) {
+	var request DeleteOwnAccountRequestObject
+
+	var body DeleteOwnAccountJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteOwnAccount(ctx, request.(DeleteOwnAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteOwnAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteOwnAccountResponseObject); ok {
+		if err := validResponse.VisitDeleteOwnAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"e63o80uiLYvmpqU//2WYUU+ULS+X/xsA",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

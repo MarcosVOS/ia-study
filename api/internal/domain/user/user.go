@@ -23,6 +23,10 @@ var (
 	ErrInvalidFormat = errors.New("invalid format")
 	ErrTooShort      = errors.New("too short")
 	ErrTooLong       = errors.New("too long")
+	// ErrInvalidPassword is the confirmation of a destructive action that did not match
+	// the account's password (US-05). It is not a rule about the typed value, so no
+	// Validate* function returns it.
+	ErrInvalidPassword = errors.New("invalid password")
 )
 
 // ErrEmailTaken means the normalised email already has an account; the unique index

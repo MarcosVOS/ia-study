@@ -42,6 +42,11 @@ type Users interface {
 	Get(ctx context.Context, id uuid.UUID) (user.User, error)
 	// FindByEmail finds the account of a normalised email; found is false when none has it.
 	FindByEmail(ctx context.Context, email string) (u user.User, passwordHash string, found bool, err error)
+	// FindByID finds the account of an id; found is false when it no longer exists.
+	FindByID(ctx context.Context, id uuid.UUID) (u user.User, passwordHash string, found bool, err error)
+	// Delete deletes the account; everything of the student goes with it, through the
+	// ON DELETE CASCADE of the ownership foreign keys (docs/data-model.md).
+	Delete(ctx context.Context, id uuid.UUID) error
 
 	CreateSession(ctx context.Context, s user.Session) error
 	// FindSession finds the session of a token hash; found is false when none has it.

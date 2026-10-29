@@ -493,11 +493,12 @@ func TestPublicOperations(t *testing.T) {
 		t.Fatalf("public operations %v, want %v", public, want)
 	}
 
-	// The statuses of the password reset routes, as the plan's Surface lists them (item 0007).
+	// The statuses of the routes items 0007 and 0008 added, as their plans' Surface lists them.
 	statuses := map[string][]string{
 		"/password_resets":              {"202", "400", "403", "422"},
 		"/password_resets/verification": {"204", "400", "403", "404"},
 		"/password_resets/redemption":   {"201", "400", "403", "404", "422"},
+		"/users/me/deletion":            {"204", "400", "401", "403", "422"},
 	}
 	for path, wantCodes := range statuses {
 		item := spec.Paths.Find(path)
@@ -574,6 +575,23 @@ func TestCrossOrigin(t *testing.T) {
 			t.Errorf("sessions %d, want %d", n, sessions)
 		}
 	})
+
+	// The deletion route (item 0008): refused before the password is verified, so with a
+	// valid session and the right password nothing is deleted.
+	t.Run("account_deletion", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", "12345678")
+		for label, header := range map[string]map[string]string{"cross-site": crossSite, "foreign Origin": foreign} {
+			r := h.send(t, "POST", "/api/users/me/deletion", deletionBody("12345678"), token, header)
+			checkProblem(t, label, r, 403, CrossOriginRequest)
+		}
+		if n := h.count(t, `SELECT count(*) FROM users WHERE email = $1`, "ana@x.com"); n != 1 {
+			t.Errorf("users rows after the refused deletions: %d, want 1", n)
+		}
+		if r := h.send(t, "GET", "/api/users/me", "", token, nil); r.code != 200 {
+			t.Errorf("after the refused deletions, GET /api/users/me: %d, want 200", r.code)
+		}
+	})
 }
 
 func TestErrorCodesComplete(t *testing.T) {
@@ -587,7 +605,10 @@ func TestErrorCodesComplete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, code := range []string{"| `cross_origin_request` | 403 |", "`too_short`"} {
+	if !InvalidPassword.Valid() {
+		t.Error("contract codes: invalid_password is not a FieldErrorCode of the contract")
+	}
+	for _, code := range []string{"| `cross_origin_request` | 403 |", "`too_short`", "`invalid_password`"} {
 		if !strings.Contains(string(doc), code) {
 			t.Errorf("docs/api-map.md lacks %s", code)
 		}
@@ -664,8 +685,17 @@ func TestSecretsNotInTelemetry(t *testing.T) {
 	if r := h.send(t, "DELETE", "/api/sessions/current", "", token, nil); r.code != 204 {
 		t.Fatalf("logout: %d", r.code)
 	}
+	// The deletion confirms with the password (item 0008): one refused, one that deletes.
+	deletionToken := h.logIn(t, "tel@x.com", password)
+	if r := h.send(t, "POST", "/api/users/me/deletion", deletionBody(password+"x"), deletionToken, nil); r.code != 422 {
+		t.Fatalf("wrong deletion password: %d", r.code)
+	}
+	if r := h.send(t, "POST", "/api/users/me/deletion", deletionBody(password), deletionToken, nil); r.code != 204 {
+		t.Fatalf("deletion: %d", r.code)
+	}
 
-	secrets := []string{password, token, signUpToken}
+	// The email leaves masked, never whole (ADR-0015, redact.Email).
+	secrets := []string{password, token, signUpToken, deletionToken, "tel@x.com"}
 	logs := h.stdout.String()
 	if logs == "" {
 		t.Fatal("no log output: the check would pass vacuously")

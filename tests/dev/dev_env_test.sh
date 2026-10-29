@@ -697,6 +697,173 @@ test_web_password_reset_screens() {
 	echo "screenshots in $dir"
 }
 
+# ---- item 0008: delete account ----------------------------------------------
+
+# The account and everything of it leaves the running PostgreSQL in the request, and the
+# email is free for a new account (AC 1, AC 2, AC 4, RNF-23).
+test_exec_account_deletion() {
+	load_env
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	start_go api
+	start_go worker
+	local p
+	for p in api worker; do wait_code "$(health_url $p)/readyz" 200 20; done
+
+	local email="delete-$(date +%s)-$RANDOM@x.com" api="http://${API_HTTP_ADDR}" jar code
+	jar="$(mktemp)"
+	code="$(http_code "$api/api/users" -c "$jar" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\",\"password\":\"12345678\"}")"
+	[ "$code" = 201 ] || fail "sign up answered $code"
+	# A password reset link and a failed login, so every table of the account has a row.
+	code="$(http_code "$api/api/password_resets" -X POST -H 'Content-Type: application/json' -d "{\"email\":\"$email\"}")"
+	[ "$code" = 202 ] || fail "ask for a link answered $code"
+	code="$(http_code "$api/api/sessions" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\",\"password\":\"wrong\"}")"
+	[ "$code" = 401 ] || fail "the failed login answered $code"
+
+	# The student's id, captured before the deletion: counting the children through a join
+	# on users answers 0 once the parent is gone, whether or not the children are.
+	local id
+	id="$(psql_dev "SELECT id FROM users WHERE email = '$email'")"
+	[ -n "$id" ] || fail "no users row before the deletion"
+	[ "$(psql_dev "SELECT count(*) FROM login_attempts WHERE email = '$email'")" -ge 1 ] ||
+		fail "no login_attempts row before the deletion: the check would prove nothing"
+	[ "$(psql_dev "SELECT count(*) FROM sessions WHERE user_id = '$id'")" -ge 1 ] ||
+		fail "no sessions row before the deletion"
+	local i resets=0
+	for ((i = 0; i < 40; i++)); do
+		resets="$(psql_dev "SELECT count(*) FROM password_resets WHERE user_id = '$id'")"
+		[ "$resets" -ge 1 ] && break
+		sleep 0.25
+	done
+	[ "$resets" -ge 1 ] || fail "the worker wrote no password_resets row within 10 s"
+
+	# A wrong password changes nothing and leaves the login session usable.
+	code="$(http_code "$api/api/users/me/deletion" -b "$jar" -X POST -H 'Content-Type: application/json' -d '{"password":"wrong"}')"
+	[ "$code" = 422 ] || fail "a wrong password answered $code, want 422"
+	[ "$(http_code "$api/api/users/me" -b "$jar")" = 200 ] || fail "the login session died after a wrong password"
+	[ "$(psql_dev "SELECT count(*) FROM users WHERE id = '$id'")" = 1 ] || fail "a wrong password deleted the users row"
+
+	code="$(http_code "$api/api/users/me/deletion" -b "$jar" -X POST -H 'Content-Type: application/json' -d '{"password":"12345678"}')"
+	[ "$code" = 204 ] || fail "the deletion answered $code, want 204"
+
+	[ "$(psql_dev "SELECT count(*) FROM users WHERE id = '$id'")" = 0 ] || fail "the users row is still there"
+	[ "$(psql_dev "SELECT count(*) FROM login_attempts WHERE email = '$email'")" = 0 ] ||
+		fail "login_attempts rows are still there"
+	[ "$(psql_dev "SELECT count(*) FROM sessions WHERE user_id = '$id'")" = 0 ] ||
+		fail "sessions rows are still there"
+	[ "$(psql_dev "SELECT count(*) FROM password_resets WHERE user_id = '$id'")" = 0 ] ||
+		fail "password_resets rows are still there"
+	[ "$(http_code "$api/api/users/me" -b "$jar")" = 401 ] || fail "the cookie still works after the deletion"
+
+	code="$(http_code "$api/api/users" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\",\"password\":\"another-one\"}")"
+	[ "$code" = 201 ] || fail "signing up again with the same email answered $code, want 201"
+	rm -f "$jar"
+}
+
+# Screenshots of every state of T-13 and M-08 at 1440 x 900, to compare with the drawings
+# of docs/wireframes.md. Writes them to $SHOTS (default /tmp/ia-study-shots).
+test_web_account_screens() {
+	load_env
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	start_go api
+	start_vite
+	trap 'cleanup; stop_vite' EXIT
+	wait_code "$(health_url api)/readyz" 200 20
+	wait_code "http://localhost:5173/entrar" 200 30
+
+	local dir="${SHOTS:-/tmp/ia-study-shots}" web="http://localhost:5173"
+	mkdir -p "$dir"
+	local email="shots-$(date +%s)-$RANDOM@x.com" code
+	code="$(http_code "http://${API_HTTP_ADDR}/api/users" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\",\"password\":\"12345678\"}")"
+	[ "$code" = 201 ] || fail "sign up answered $code"
+
+	# T-13 is behind the login and every run of screenshot.mjs is a fresh Chrome, so the
+	# session cookie is handed to it rather than left in a profile for the next process
+	# to find: Chrome flushes its cookie jar on its own schedule, and a lost session
+	# renders the login screen instead of T-13.
+	local jar
+	jar="$(mktemp)"
+	code="$(http_code "http://${API_HTTP_ADDR}/api/sessions" -c "$jar" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\",\"password\":\"12345678\"}")"
+	[ "$code" = 201 ] || fail "log in answered $code"
+	SESSION_COOKIE="$(awk '$6 == "session" { print $7 }' "$jar")"
+	export SESSION_COOKIE
+	rm -f "$jar"
+	[ -n "$SESSION_COOKIE" ] || fail "no session cookie to hand to the browser"
+	trap 'cleanup; stop_vite; unset SESSION_COOKIE' EXIT
+
+	# Every shot ends by requiring a selector only its own state shows, so a screenshot of
+	# the wrong screen fails the proof instead of being saved. screenshot.mjs awaits the
+	# script and fails on a throw, which is what carries the requirement.
+	local prelude="const need = async (sel, what) => {
+			for (let i = 0; i < 40; i++) {
+				if (document.querySelector(sel)) return document.querySelector(sel);
+				await new Promise(r => setTimeout(r, 100));
+			}
+			throw new Error('not in the ' + what + ' state: no ' + sel);
+		};"
+	# Typing and submitting are separated by a turn of the event loop: the submit button is
+	# disabled while the field is empty, and a click on a disabled button does nothing
+	# silently, which would leave two states looking the same.
+	local open_modal="(await need('.danger button', 'T-13 ready')).click();"
+	local type_password="const i = await need('#deletion-password', 'M-08 open'); i.value = 'senha-errada'; i.dispatchEvent(new Event('input', {bubbles: true}));"
+	local submit="await new Promise(r => setTimeout(r, 200));
+		const b = document.querySelector('.modal-actions button[type=submit]');
+		if (b.disabled) throw new Error('the submit button is still disabled');
+		b.click();"
+	local wrap_open="(async () => { $prelude $open_modal $type_password"
+	# The transient states, held by a preload script. The logged-in layout asks for
+	# /users/me too and renders nothing until it answers, so holding every call would
+	# capture the layout's own state and not T-13's: the first call goes through and only
+	# the screen's own, the second, is held or failed.
+	local me="const isMe = u => String(u.url || u).includes('/users/me') && !String(u.url || u).includes('deletion');"
+	local hold="$me let n = 0; const f = window.fetch;
+		window.fetch = (i, o) => isMe(i) && ++n >= 2 ? new Promise(() => {}) : f(i, o);"
+	local fail_me="$me let n = 0; const f = window.fetch;
+		window.fetch = (i, o) => isMe(i) && ++n >= 2 ? Promise.reject(new TypeError('Failed to fetch')) : f(i, o);"
+	local hold_delete="const f = window.fetch; window.fetch = (i, o) => String(i.url || i).includes('deletion') ? new Promise(() => {}) : f(i, o);"
+
+	node tests/dev/screenshot.mjs "$dir/T-13-ready.png" "$web/conta" \
+		"(async () => { $prelude await need('.danger button', 'T-13 ready'); })()" || fail "T-13 ready"
+	# The header proves the layout resolved, so the state captured is the screen's own.
+	node tests/dev/screenshot.mjs "$dir/T-13-loading.png" "$web/conta" \
+		"(async () => { $prelude await need('.app-header', 'logged-in layout'); await need('[role=status]', 'T-13 loading'); })()" "$hold" ||
+		fail "T-13 loading"
+	node tests/dev/screenshot.mjs "$dir/T-13-failed.png" "$web/conta" \
+		"(async () => { $prelude await need('.app-header', 'logged-in layout'); await need('.account [role=alert]', 'T-13 failure'); })()" "$fail_me" ||
+		fail "T-13 failure"
+	node tests/dev/screenshot.mjs "$dir/M-08-empty.png" "$web/conta" \
+		"(async () => { $prelude $open_modal await need('dialog[open]', 'M-08 empty'); })()" || fail "M-08 empty"
+	node tests/dev/screenshot.mjs "$dir/M-08-shown.png" "$web/conta" \
+		"$wrap_open document.querySelector('.modal .field-action').click();
+		 await new Promise(r => setTimeout(r, 200));
+		 if (document.querySelector('#deletion-password').type !== 'text') throw new Error('the password is still hidden');
+		 })()" || fail "M-08 password shown"
+	node tests/dev/screenshot.mjs "$dir/M-08-field-error.png" "$web/conta" \
+		"$wrap_open $submit const e = await need('.field-error', 'M-08 field error');
+		 if (e.textContent.trim() !== 'Senha incorreta.') throw new Error('the field error reads ' + e.textContent);
+		 })()" || fail "M-08 field error"
+	node tests/dev/screenshot.mjs "$dir/M-08-deleting.png" "$web/conta" \
+		"$wrap_open $submit await need('.modal-actions button[aria-busy=true]', 'M-08 in flight'); })()" "$hold_delete" ||
+		fail "M-08 in flight"
+
+	# Seven states means seven different pictures: a script that silently did nothing
+	# would otherwise leave seven copies of the same screen and still pass.
+	local shot sum sums=""
+	for shot in T-13-loading T-13-failed T-13-ready M-08-empty M-08-deleting M-08-field-error M-08-shown; do
+		[ -s "$dir/$shot.png" ] || fail "$shot.png missing"
+		sum="$(cksum < "$dir/$shot.png" | cut -d' ' -f1)"
+		case " $sums " in *" $sum "*) fail "$shot.png is a copy of another state" ;; esac
+		sums="$sums $sum"
+	done
+	echo "screenshots in $dir"
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"
