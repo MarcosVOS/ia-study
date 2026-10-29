@@ -50,7 +50,7 @@ worker: env ## Run the worker
 	go -C api run ./cmd/worker
 
 web: ## Run the front-end dev server
-	cd web && npm install && npm run dev
+	cd web && npm install && npm run dev -- --host
 
 generate: ## Regenerate the Go server and the TypeScript types from openapi.yaml
 	go -C api generate ./...
