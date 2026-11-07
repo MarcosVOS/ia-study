@@ -16,6 +16,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/argon2"
@@ -445,6 +446,10 @@ func operations(t *testing.T) (ops []struct {
 	return ops
 }
 
+// contractPath is openapi.yaml from this package's directory: the contract itself,
+// for the claims that are about what it declares rather than about what was generated.
+const contractPath = "../../../../../openapi.yaml"
+
 var pathParam = regexp.MustCompile(`\{[^}]+\}`)
 
 func TestContractSecurity(t *testing.T) {
@@ -518,6 +523,78 @@ func TestPublicOperations(t *testing.T) {
 			t.Errorf("POST %s statuses %v, want %v", path, got, wantCodes)
 		}
 	}
+
+	// The four operations item 0009 added, as its plan's Surface lists them: the
+	// operationId the generated server and client are named after, the statuses, and
+	// the body of each writer, which is exactly { name } and requires it.
+	//
+	// Read from openapi.yaml and not from GetSwagger(): oapi-codegen rewrites every
+	// operationId to its exported Go name in the spec it embeds, so the embedded copy
+	// answers "ListSubjects" for the "listSubjects" the contract declares and the
+	// TypeScript client is generated from.
+	source, err := openapi3.NewLoader().LoadFromFile(contractPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", contractPath, err)
+	}
+	subjects := []struct {
+		method, path, id string
+		codes            []string
+		body             bool
+	}{
+		{"GET", "/subjects", "listSubjects", []string{"200", "400", "401"}, false},
+		{"POST", "/subjects", "createSubject", []string{"201", "400", "401", "403", "409", "422"}, true},
+		{"GET", "/subjects/{subject_id}", "getSubject", []string{"200", "401", "404"}, false},
+		{"PATCH", "/subjects/{subject_id}", "updateSubject", []string{"200", "400", "401", "403", "404", "409", "422"}, true},
+	}
+	for _, want := range subjects {
+		item := source.Paths.Find(want.path)
+		if item == nil {
+			t.Errorf("%s is not in the contract", want.path)
+			continue
+		}
+		op := item.Operations()[want.method]
+		if op == nil {
+			t.Errorf("%s %s is not in the contract", want.method, want.path)
+			continue
+		}
+		if op.OperationID != want.id {
+			t.Errorf("%s %s: operationId %q, want %q", want.method, want.path, op.OperationID, want.id)
+		}
+		var codes []string
+		for code := range op.Responses.Map() {
+			codes = append(codes, code)
+		}
+		slices.Sort(codes)
+		if !slices.Equal(codes, want.codes) {
+			t.Errorf("%s %s: statuses %v, want %v", want.method, want.path, codes, want.codes)
+		}
+		if !want.body {
+			if op.RequestBody != nil {
+				t.Errorf("%s %s declares a request body", want.method, want.path)
+			}
+			continue
+		}
+		if op.RequestBody == nil || op.RequestBody.Value == nil {
+			t.Errorf("%s %s declares no request body", want.method, want.path)
+			continue
+		}
+		media := op.RequestBody.Value.Content.Get("application/json")
+		if media == nil || media.Schema == nil || media.Schema.Value == nil {
+			t.Errorf("%s %s declares no application/json body schema", want.method, want.path)
+			continue
+		}
+		var props []string
+		for name := range media.Schema.Value.Properties {
+			props = append(props, name)
+		}
+		slices.Sort(props)
+		if !slices.Equal(props, []string{"name"}) {
+			t.Errorf("%s %s: body properties %v, want [name]", want.method, want.path, props)
+		}
+		if !slices.Equal(media.Schema.Value.Required, []string{"name"}) {
+			t.Errorf("%s %s: body required %v, want [name]", want.method, want.path, media.Schema.Value.Required)
+		}
+	}
 }
 
 func TestCrossOrigin(t *testing.T) {
@@ -553,6 +630,25 @@ func TestCrossOrigin(t *testing.T) {
 	if r := h.send(t, "GET", "/api/users/me", "", "", crossSite); r.code != 401 {
 		t.Errorf("cross-site GET: status %d, want it to pass to the route (401)", r.code)
 	}
+
+	// The writers of item 0009: refused before they create or rename.
+	t.Run("subjects", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", "12345678")
+		id := h.createSubject(t, token, "Gestão e Qualidade de Software")
+		for _, header := range []map[string]string{crossSite, foreign} {
+			checkProblem(t, "POST /api/subjects",
+				h.send(t, "POST", "/api/subjects", subjectBody("Banco de Dados"), token, header), 403, CrossOriginRequest)
+			checkProblem(t, "PATCH /api/subjects/{subject_id}",
+				h.send(t, "PATCH", "/api/subjects/"+id, subjectBody("Renomeada"), token, header), 403, CrossOriginRequest)
+		}
+		if n := h.count(t, `SELECT count(*) FROM subjects`); n != 1 {
+			t.Errorf("subjects after the refused requests: %d, want 1", n)
+		}
+		if n := h.count(t, `SELECT count(*) FROM subjects WHERE name = 'Gestão e Qualidade de Software'`); n != 1 {
+			t.Errorf("the refused rename changed the name: %d rows still hold it, want 1", n)
+		}
+	})
 
 	// The password reset routes (item 0007): refused before they enqueue, verify or redeem.
 	t.Run("password_resets", func(t *testing.T) {

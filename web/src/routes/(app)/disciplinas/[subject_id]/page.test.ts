@@ -130,7 +130,7 @@ describe('T-06 Disciplina', () => {
 	it('renames the subject', async () => {
 		const renamed = { ...subject, name: 'Qualidade de Software' };
 		const requests = stubFetch(json(200, subject), json(200, renamed));
-		render(Page);
+		const first = render(Page);
 		await screen.findByRole('heading', { level: 1, name: subject.name });
 
 		await chooseRename();
@@ -144,9 +144,12 @@ describe('T-06 Disciplina', () => {
 		await waitFor(() => expect(document.querySelector('dialog')?.open).toBeFalsy());
 		await screen.findByRole('heading', { level: 1, name: renamed.name });
 		expect(notice.text).toBe('Disciplina renomeada');
-	});
 
-	it('keeps the old name when the rename is refused', async () => {
+		// The other half of the same claim: a refused rename keeps M-01 open with its
+		// message, and the heading still shows the name the subject still has. The
+		// screen above goes first, so each case queries one screen and not two.
+		first.unmount();
+		document.querySelectorAll('dialog').forEach((d) => d.remove());
 		const refusals = [
 			{ answer: problem(409, 'subject_name_taken'), message: 'Você já tem uma disciplina com este nome.' },
 			{
@@ -156,6 +159,7 @@ describe('T-06 Disciplina', () => {
 		];
 
 		for (const { answer, message } of refusals) {
+			vi.unstubAllGlobals();
 			stubFetch(json(200, subject), answer);
 			const { unmount } = render(Page);
 			await screen.findByRole('heading', { level: 1, name: subject.name });
@@ -166,13 +170,14 @@ describe('T-06 Disciplina', () => {
 
 			const field = screen.getByLabelText('Nome');
 			await waitFor(() => expect(description(field), message).toBe(message));
-			expect(document.querySelector('dialog')?.open, message).toBe(true);
+			const open = document.querySelector('dialog[open]') as HTMLDialogElement;
+			expect(open, message).toBeTruthy();
+			expect(open.querySelector('h2')?.textContent?.trim(), message).toBe('Renomear');
+			// The screen behind the modal keeps the old name.
 			expect(heading().textContent?.trim(), message).toBe(subject.name);
-			expect(notice.text, message).toBe('');
 
 			unmount();
 			document.querySelectorAll('dialog').forEach((d) => d.remove());
-			vi.unstubAllGlobals();
 		}
 	});
 

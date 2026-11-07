@@ -89,16 +89,36 @@ func (h accountHarness) list(t *testing.T, token, query string) subjectList {
 	if err := json.Unmarshal(r.body, &out); err != nil {
 		t.Fatalf("list %q: body %q: %v", query, r.body, err)
 	}
-	// items and next_cursor are both required by the contract.
-	var raw map[string]json.RawMessage
+	// Exactly items and next_cursor, and exactly id and name inside an item: a field a
+	// later item adds to the answer by accident is a contract change, not a detail.
+	var raw struct {
+		Items []map[string]json.RawMessage `json:"items"`
+		Rest  map[string]json.RawMessage   `json:"-"`
+	}
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(r.body, &top); err != nil {
+		t.Fatal(err)
+	}
+	keys := make([]string, 0, len(top))
+	for k := range top {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	if !slices.Equal(keys, []string{"items", "next_cursor"}) {
+		t.Fatalf("list %q: body keys %v, want exactly items and next_cursor", query, keys)
+	}
 	if err := json.Unmarshal(r.body, &raw); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := raw["items"]; !ok {
-		t.Fatalf("list %q: body %s has no items", query, r.body)
-	}
-	if _, ok := raw["next_cursor"]; !ok {
-		t.Fatalf("list %q: body %s has no next_cursor", query, r.body)
+	for i, item := range raw.Items {
+		itemKeys := make([]string, 0, len(item))
+		for k := range item {
+			itemKeys = append(itemKeys, k)
+		}
+		slices.Sort(itemKeys)
+		if !slices.Equal(itemKeys, []string{"id", "name"}) {
+			t.Fatalf("list %q: item %d keys %v, want exactly id and name", query, i, itemKeys)
+		}
 	}
 	return out
 }
@@ -355,7 +375,7 @@ func TestListSubjects(t *testing.T) {
 		}
 		cursor := *page.NextCursor
 		for label, query := range map[string]string{
-			"without q":     "?limit=1&cursor=" + cursor,
+			"without q":      "?limit=1&cursor=" + cursor,
 			"with another q": "?q=redes&limit=1&cursor=" + cursor,
 		} {
 			r := h.send(t, "GET", "/api/subjects"+query, "", token, nil)
@@ -393,8 +413,10 @@ func TestListSubjects(t *testing.T) {
 
 	t.Run("search_edges", func(t *testing.T) {
 		h := newAccountHarness(t, false)
-		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		id, token := h.signUp(t, "ana@x.com", subjectPassword)
 		h.createSubject(t, token, "Redes de Computadores")
+		// Past one page, so "the same next_cursor" compares two cursors and not two nulls.
+		h.seedSubjects(t, id, 51)
 		if got := h.list(t, token, "?q=zzz").names(); len(got) != 0 {
 			t.Errorf("q=zzz: %v, want nothing", got)
 		}
@@ -407,8 +429,11 @@ func TestListSubjects(t *testing.T) {
 		if !slices.Equal(blank.names(), none.names()) {
 			t.Errorf("q of spaces: %v, want the whole list %v", blank.names(), none.names())
 		}
-		if (blank.NextCursor == nil) != (none.NextCursor == nil) {
-			t.Errorf("q of spaces: next_cursor %v, want the same as no q %v", blank.NextCursor, none.NextCursor)
+		if none.NextCursor == nil {
+			t.Fatal("the fixture fits in one page, so the next_cursor comparison would prove nothing")
+		}
+		if blank.NextCursor == nil || *blank.NextCursor != *none.NextCursor {
+			t.Errorf("q of spaces: next_cursor %v, want the same as no q %q", blank.NextCursor, *none.NextCursor)
 		}
 		// A term with the wildcards of LIKE matches them literally, not as wildcards.
 		if got := h.list(t, token, "?q=%25").names(); len(got) != 0 {
@@ -553,6 +578,16 @@ func TestUpdateSubject(t *testing.T) {
 		}
 		long := subjectBody(strings.Repeat("a", 101))
 		checkNameError(t, "101 characters", h.send(t, "PATCH", "/api/subjects/"+id, long, token, nil), TooLong)
+
+		// The 400 of the Surface: a path id that is not a uuid, and a body that is not
+		// the shape the contract declares. Both are malformed requests, not field errors.
+		checkProblem(t, "not a uuid",
+			h.send(t, "PATCH", "/api/subjects/not-a-uuid", subjectBody("Qualidade"), token, nil), 400, MalformedRequest)
+		for _, body := range []string{"{", `{"name":42}`} {
+			checkProblem(t, "malformed "+body,
+				h.send(t, "PATCH", "/api/subjects/"+id, body, token, nil), 400, MalformedRequest)
+		}
+
 		if got := h.list(t, token, "").names(); !slices.Equal(got, []string{"Gestão"}) {
 			t.Errorf("after the refusals: %v, want the name unchanged", got)
 		}
@@ -565,8 +600,8 @@ func TestUpdateSubject(t *testing.T) {
 		other := h.createSubject(t, bob, "Redes de Computadores")
 		// Ownership is decided before the name rules, whatever the body carries.
 		for label, body := range map[string]string{
-			"a valid body":   subjectBody("Minha"),
-			"an empty name":  `{"name":""}`,
+			"a valid body":    subjectBody("Minha"),
+			"an empty name":   `{"name":""}`,
 			"a name too long": subjectBody(strings.Repeat("a", 101)),
 		} {
 			r := h.send(t, "PATCH", "/api/subjects/"+other, body, ana, nil)

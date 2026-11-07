@@ -142,6 +142,26 @@ describe('T-05 Disciplinas', () => {
 		expect(requests).toHaveLength(2);
 	});
 
+	it('appends the next page of a search', async () => {
+		const requests = stubFetch(list([banco, gestao]), list([gestao], 'cursor-1'), list([redes], null));
+		render(Page);
+		await screen.findByRole('link', { name: banco.name });
+
+		await fireEvent.input(search(), { target: { value: 'de' } });
+		await waitFor(() => expect(requests).toHaveLength(2));
+		await screen.findByRole('link', { name: gestao.name });
+
+		// The next page belongs to the search that opened the list: a cursor replayed
+		// without its q is answered 400 invalid_cursor, and the list would stop growing.
+		reportVisible();
+		await waitFor(() => expect(requests).toHaveLength(3));
+		const sent = new URL(requests[2].url).searchParams;
+		expect(sent.get('q')).toBe('de');
+		expect(sent.get('cursor')).toBe('cursor-1');
+
+		await screen.findByRole('link', { name: redes.name });
+	});
+
 	it('creates a subject', async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		const requests = stubFetch(list([banco]), json(201, gestao));
@@ -229,6 +249,26 @@ describe('T-05 Disciplinas', () => {
 			'field Buscar disciplina',
 			"p Nada encontrado para 'redes'",
 			'button-secondary Limpar busca'
+		]);
+	});
+
+	// M-01 is drawn in docs/wireframes.md as the title, the "Nome" field, then
+	// "Cancelar" and "Salvar" - the same composition whichever screen opens it.
+	it('follows the M-01 drawing', async () => {
+		stubFetch(list([banco]));
+		render(Page);
+		await screen.findByRole('link', { name: banco.name });
+
+		const before = modals.length;
+		await fireEvent.click(screen.getByRole('button', { name: '+ Nova disciplina' }));
+		await waitFor(() => expect(modals.length).toBe(before + 1));
+
+		const dialog = document.querySelector('dialog') as HTMLDialogElement;
+		expect(arrangement(dialog)).toEqual([
+			'h2 Nova disciplina',
+			'field Nome',
+			'button-secondary Cancelar',
+			'button-primary Salvar'
 		]);
 	});
 });
