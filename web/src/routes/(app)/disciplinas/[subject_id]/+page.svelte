@@ -89,16 +89,15 @@
 					class="button button-ghost"
 					type="button"
 					aria-label="Ações da disciplina"
-					aria-haspopup="menu"
 					aria-expanded={menuOpen}
 					onclick={() => (menuOpen = !menuOpen)}
 				>
 					⋯
 				</button>
 				{#if menuOpen}
-					<ul class="menu-items" role="menu">
-						<li role="none">
-							<button class="menu-item label-m" type="button" role="menuitem" onclick={openRename}>Renomear</button>
+					<ul class="menu-items" aria-label="Ações da disciplina">
+						<li>
+							<button class="menu-item label-m" type="button" onclick={openRename}>Renomear</button>
 						</li>
 					</ul>
 				{/if}

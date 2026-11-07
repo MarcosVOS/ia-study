@@ -14,7 +14,8 @@
 	.notice {
 		position: fixed;
 		inset-inline: 0;
-		bottom: var(--space-6);
+		/* Clear of the home indicator on a notched phone. */
+		bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
 		display: flex;
 		justify-content: center;
 		margin: 0;

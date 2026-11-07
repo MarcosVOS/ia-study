@@ -30,7 +30,7 @@ const menuButton = () => screen.getByRole('button', { name: 'Ações da discipli
 async function chooseRename(): Promise<void> {
 	const before = modals.length;
 	await fireEvent.click(menuButton());
-	await fireEvent.click(await screen.findByRole('menuitem', { name: 'Renomear' }));
+	await fireEvent.click(await screen.findByRole('button', { name: 'Renomear' }));
 	await waitFor(() => expect(modals.length).toBe(before + 1));
 }
 
@@ -65,7 +65,8 @@ describe('T-06 Disciplina', () => {
 		expect(menu.getAttribute('aria-expanded')).toBe('false');
 		await fireEvent.click(menu);
 		expect(menu.getAttribute('aria-expanded')).toBe('true');
-		expect(screen.getAllByRole('menuitem').map((i) => i.textContent?.trim())).toEqual(['Renomear']);
+		const entries = screen.getByRole('list', { name: 'Ações da disciplina' });
+		expect([...entries.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Renomear']);
 
 		// The session, "Praticar", PDF and history blocks arrive with later items.
 		expect(document.body.textContent).not.toMatch(/Praticar|Nova sessão|PDFs|Histórico|Retomar/);
