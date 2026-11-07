@@ -125,6 +125,14 @@ Only the routes this adds. All four are authenticated.
 | 5. The paginated list piece and M-01 | one component in `web/src/lib/components/` that owns `{ items, next_cursor }`: it appends a page, shows waiting rows while fetching, and asks for the next page from an `IntersectionObserver` on a sentinel after the last row, never on a scroll handler; M-01 is one component taking the current name, used by T-05 to create and by T-06 to rename, as `docs/wireframes.md` draws one modal for both | (a) a "load more" button - `docs/wireframes.md` says the next page appears below on reaching the end of the list; (b) each screen holding its own paging - T-06 and T-11 are the same list contract, and three copies drift in exactly the way a cursor must not; (c) two modals, one per action - the drawing is one modal whose field comes filled when renaming, and splitting it doubles every state of the "Erro" row |
 | 6. The footer notice | a single `aria-live="polite"` `role="status"` region in the `(app)` layout, written by an action and cleared on a timer, carrying the short sentence `docs/wireframes.md` ("Confirmação de sucesso") requires: "Disciplina criada" here | a per-screen inline message - the convention covers create, rename, delete and report across six later items, and a notice that is not a live region is not announced, which `web-design-guidelines` rejects |
 
+- **Door 3, recorded while building (user decision, 2026-11-07).** The predicate shipped as
+  `NOT EXISTS (SELECT 1 FROM unnest($terms) AS term WHERE strpos(name_key,
+  immutable_unaccent(lower(term))) = 0)` instead of the `LIKE ALL` the row above fixes. The rule
+  the door decides is unchanged - split on whitespace, every term a substring of `name_key`,
+  normalised by the expression that generates the column - and so are its rejected alternatives
+  and the index it relies on (C26, C30). What changes is a metacharacter: under `LIKE`, a `%` or
+  `_` the student types acts as a wildcard, so searching `%` returns every subject; `strpos`
+  matches them literally. Item 0011 copies this shape for `documents`.
 - Nothing else in this change is hard to reverse: the package layout, the sqlc query names, the
   handler placement, the CSS class names and the shape of the `Subjects` port methods are all
   settled in the diff.
