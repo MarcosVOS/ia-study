@@ -439,6 +439,11 @@ func TestListSubjects(t *testing.T) {
 		if got := h.list(t, token, "?q=%25").names(); len(got) != 0 {
 			t.Errorf("q=%%: %v, want nothing", got)
 		}
+		// Longer than any name can be: accepted and matching nothing, which is what the
+		// contract describes now that it declares no length for q.
+		if got := h.list(t, token, "?q="+strings.Repeat("a", 250)).names(); len(got) != 0 {
+			t.Errorf("a 250-character q: %v, want nothing", got)
+		}
 	})
 
 	t.Run("per_student", func(t *testing.T) {

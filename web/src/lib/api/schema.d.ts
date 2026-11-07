@@ -604,7 +604,13 @@ export interface operations {
     listSubjects: {
         parameters: {
             query?: {
-                /** @description Search term; every word must appear in the name. */
+                /**
+                 * @description Search term; every word must appear in the name. A term longer than
+                 *     the 100 characters of a name is accepted and matches nothing, rather
+                 *     than being refused, so the length is not declared as a constraint:
+                 *     like limit, nothing validates it, and a declared constraint nobody
+                 *     enforces is one the generated clients would act on.
+                 */
                 q?: string;
                 /**
                  * @description Opaque cursor of the next page, as the previous answer's next_cursor
