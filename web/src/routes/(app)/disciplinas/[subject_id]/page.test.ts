@@ -150,6 +150,9 @@ describe('T-06 Disciplina', () => {
 		// screen above goes first, so each case queries one screen and not two.
 		first.unmount();
 		document.querySelectorAll('dialog').forEach((d) => d.remove());
+		// The notice the rename above wrote is module state: clear it, or the refusals
+		// would be measured against a leftover instead of against their own silence.
+		notice.clear();
 		const refusals = [
 			{ answer: problem(409, 'subject_name_taken'), message: 'Você já tem uma disciplina com este nome.' },
 			{
@@ -173,8 +176,9 @@ describe('T-06 Disciplina', () => {
 			const open = document.querySelector('dialog[open]') as HTMLDialogElement;
 			expect(open, message).toBeTruthy();
 			expect(open.querySelector('h2')?.textContent?.trim(), message).toBe('Renomear');
-			// The screen behind the modal keeps the old name.
+			// The screen behind the modal keeps the old name, and nothing was announced.
 			expect(heading().textContent?.trim(), message).toBe(subject.name);
+			expect(notice.text, message).toBe('');
 
 			unmount();
 			document.querySelectorAll('dialog').forEach((d) => d.remove());
