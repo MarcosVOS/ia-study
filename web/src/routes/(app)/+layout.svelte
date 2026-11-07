@@ -7,6 +7,7 @@
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
 	import bookOpen from '#lib/assets/icons/book-open.svg';
 	import logOutIcon from '#lib/assets/icons/log-out.svg';
+	import Notice from '#lib/components/notice.svelte';
 	import { loadPage } from '#lib/navigation.js';
 	import type { LayoutProps } from './$types';
 
@@ -51,6 +52,7 @@
 		</nav>
 	</header>
 	<main class="content">{@render children()}</main>
+	<Notice />
 {:else if status === 'failed'}
 	<main class="content failed">
 		<p class="alert alert-danger" role="alert"><img src={alertCircle} alt="" width="18" height="18" /><span>Não foi possível carregar. Tente de novo.</span></p>

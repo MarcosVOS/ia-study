@@ -18,6 +18,24 @@ function screen(path: string): string {
 	return readFileSync(fileURLToPath(new URL(`../../routes/${path}`, import.meta.url)), 'utf8');
 }
 
+/** The <style> blocks of a Svelte source, with every var(...) left as written. */
+function styleBlocks(source: string): string {
+	return [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
+}
+
+function component(name: string): string {
+	return readFileSync(fileURLToPath(new URL(`../components/${name}`, import.meta.url)), 'utf8');
+}
+
+/**
+ * The design system has no border-width and no breakpoint token: app.css writes every
+ * hairline as a literal 1px and every breakpoint in px, so both are the convention and
+ * not drift. Everything else a screen declares has to be a token.
+ */
+function conventions(rules: string): string {
+	return rules.replace(/\bborder(-[a-z]+)?:\s*1px/g, 'border:').replace(/@media[^{]*/g, '@media ');
+}
+
 function appCss(): string {
 	return readFileSync(fileURLToPath(new URL('./app.css', import.meta.url)), 'utf8');
 }
@@ -54,6 +72,51 @@ describe('design tokens', () => {
 			const rules = css(screen(path)).replace(/\bborder(-[a-z]+)?:\s*1px/g, 'border:');
 			expect(rules.match(COLOUR)?.[0], `${path}: colour literal`).toBeUndefined();
 			expect(rules.match(LENGTH)?.[0], `${path}: length literal`).toBeUndefined();
+		}
+	});
+
+	// T-05, T-06 and the three components item 0009 adds (door 5 and door 6).
+	it('subject screens use only tokens', () => {
+		const sources: Record<string, string> = {
+			'(app)/+page.svelte': screen('(app)/+page.svelte'),
+			'(app)/disciplinas/[subject_id]/+page.svelte': screen('(app)/disciplinas/[subject_id]/+page.svelte'),
+			'components/notice.svelte': component('notice.svelte'),
+			'components/paginated-list.svelte': component('paginated-list.svelte'),
+			'components/subject-name-modal.svelte': component('subject-name-modal.svelte')
+		};
+		for (const [path, source] of Object.entries(sources)) {
+			const rules = conventions(css(source));
+			expect(rules.match(COLOUR)?.[0], `${path}: colour literal`).toBeUndefined();
+			expect(rules.match(LENGTH)?.[0], `${path}: length literal`).toBeUndefined();
+		}
+
+		// "Tela estreita: os botões de ação ocupam a largura toda": the title row of T-05
+		// stacks, so "+ Nova disciplina" takes the width instead of squeezing the heading.
+		const narrow = css(screen('(app)/+page.svelte')).match(/@media \(max-width: \d+px\) \{\s*\.title-row \{([^}]*)\}/)?.[1];
+		expect(narrow, 'no narrow-screen rule for the T-05 title row').toBeTruthy();
+		expect(narrow).toContain('flex-direction: column');
+		expect(narrow).toContain('align-items: stretch');
+	});
+
+	// The list of T-05 is the first of the three lists of docs/wireframes.md (item 0009
+	// door 5), and the notice serves every later item, so what they declare is tokens the
+	// next ones inherit.
+	it('the list and notice blocks declare only tokens', () => {
+		const blocks = {
+			'app.css .list': appCss().match(/^\.list \{[\s\S]*?^\.sentinel \{[^}]*\}/m)?.[0] ?? '',
+			'notice.svelte': styleBlocks(component('notice.svelte'))
+		};
+		for (const [name, block] of Object.entries(blocks)) {
+			expect(block, `${name}: block not found`).toBeTruthy();
+			const declarations = [
+				...block.matchAll(/^\s*(background|color|border|border-radius|gap|padding|margin|margin-top|font)\s*:\s*([^;]+);/gm)
+			];
+			expect(declarations.length, `${name}: no styled declaration found`).toBeGreaterThan(0);
+			for (const [, property, value] of declarations) {
+				// A bare 0 carries no value to tokenise, and a hairline is the convention.
+				if (value.trim() === '0' || /^1px/.test(value.trim())) continue;
+				expect(value.trim(), `${name} ${property}`).toMatch(/var\(--/);
+			}
 		}
 	});
 

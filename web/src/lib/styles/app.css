@@ -346,3 +346,81 @@ a:hover {
 		align-items: stretch;
 	}
 }
+
+/* Text only assistive technology reads: a field whose drawing shows its label inside it. */
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/*
+ * List (T-05, T-06 and T-11, item 0009 door 5): rows inside one bordered card, each row
+ * the whole hit target of what it opens. The next page appears below on reaching the end
+ * (ADR-0014), so a row and a waiting row are the same height and the list does not jump.
+ */
+.list {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--color-border-default);
+	border-radius: var(--radius-md);
+	background: var(--color-bg-surface);
+	overflow: hidden;
+}
+.list-row + .list-row {
+	border-top: 1px solid var(--color-border-default);
+}
+.row-link {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+	min-height: var(--size-control-md);
+	padding: var(--space-4);
+	color: var(--color-text-primary);
+	font: 500 15px/24px var(--font-sans);
+	/* Long names wrap inside the row instead of widening the card. */
+	overflow-wrap: anywhere;
+	transition: background-color var(--duration-fast) var(--ease-out);
+}
+.row-link::after {
+	content: '›';
+	flex: none;
+	color: var(--color-text-muted);
+}
+.row-link:hover {
+	background: var(--color-bg-surface-hover);
+	text-decoration: none;
+}
+.row-link:active {
+	background: var(--color-bg-surface-pressed);
+}
+/* The ring is inset, because the row touches the edges of the card that clips it. */
+.row-link:focus-visible {
+	outline: none;
+	box-shadow: inset var(--focus-ring);
+}
+/* "A disciplina aparece na lista, destacada por um instante" (docs/wireframes.md). */
+.row-link.highlighted {
+	background: var(--color-bg-highlight);
+}
+.waiting-row {
+	display: block;
+	width: 60%;
+	height: var(--space-5);
+	margin: var(--space-4);
+	border-radius: var(--radius-xs);
+	background: var(--color-bg-surface-hover);
+}
+.sentinel {
+	height: 1px;
+}
