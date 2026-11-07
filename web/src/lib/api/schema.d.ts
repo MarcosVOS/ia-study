@@ -352,7 +352,12 @@ export interface components {
          *     request's own q answers 400 invalid_cursor.
          */
         Cursor: string;
-        /** @description Items per page, clamped into 1..100. */
+        /**
+         * @description Items per page. A value outside 1..100 is clamped to the nearest bound
+         *     rather than refused, so the range is not declared as a constraint: there
+         *     is no FieldErrorCode for a range, and ADR-0014 states 100 as a maximum
+         *     and not as an error.
+         */
         Limit: number;
     };
     requestBodies: never;
@@ -607,7 +612,12 @@ export interface operations {
                  *     request's own q answers 400 invalid_cursor.
                  */
                 cursor?: components["parameters"]["Cursor"];
-                /** @description Items per page, clamped into 1..100. */
+                /**
+                 * @description Items per page. A value outside 1..100 is clamped to the nearest bound
+                 *     rather than refused, so the range is not declared as a constraint: there
+                 *     is no FieldErrorCode for a range, and ADR-0014 states 100 as a maximum
+                 *     and not as an error.
+                 */
                 limit?: components["parameters"]["Limit"];
             };
             header?: never;
