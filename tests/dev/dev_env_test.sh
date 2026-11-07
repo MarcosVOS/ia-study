@@ -864,6 +864,317 @@ test_web_account_screens() {
 	echo "screenshots in $dir"
 }
 
+# ---- 0009: subjects ---------------------------------------------------------
+
+# api_call <jar> <method> <path> [json]: echoes the status code and writes the body to
+# $API_BODY_FILE, which api_body reads. The subject proofs read ids and cursors out of
+# the answers, and a variable set here would not survive: every caller takes the code
+# through a command substitution, which is a subshell.
+API_BODY_FILE=""
+api_call() {
+	local jar="$1" method="$2" path="$3" data="${4:-}"
+	if [ -n "$data" ]; then
+		curl -s -o "$API_BODY_FILE" -w '%{http_code}' --max-time 10 -b "$jar" -X "$method" \
+			-H 'Content-Type: application/json' -d "$data" "http://${API_HTTP_ADDR}$path"
+	else
+		curl -s -o "$API_BODY_FILE" -w '%{http_code}' --max-time 10 -b "$jar" -X "$method" \
+			"http://${API_HTTP_ADDR}$path"
+	fi
+}
+
+# api_body: the body of the last api_call.
+api_body() { cat "$API_BODY_FILE"; }
+
+# signup_jar <jar>: a fresh student, logged in, with its cookie in the jar.
+signup_jar() {
+	local code
+	code="$(http_code "http://${API_HTTP_ADDR}/api/users" -c "$1" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"subjects-$(date +%s)-$RANDOM@x.com\",\"password\":\"12345678\"}")"
+	[ "$code" = 201 ] || fail "sign up answered $code"
+}
+
+# The subjects of a student against the stack make dev starts: the create and its
+# duplicate rule, the search, the walk through the pages, the rename and the isolation.
+test_exec_subjects_api() {
+	load_env
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	start_go api
+	wait_code "$(health_url api)/readyz" 200 20
+
+	local mine theirs code id
+	API_BODY_FILE="$(mktemp)"
+	mine="$(mktemp)"
+	theirs="$(mktemp)"
+	signup_jar "$mine"
+	signup_jar "$theirs"
+
+	# Two subjects. The spaces around the name are trimmed and the accents are kept.
+	code="$(api_call "$mine" POST /api/subjects '{"name":"  Gestão e Qualidade de Software  "}')"
+	[ "$code" = 201 ] || fail "the create answered $code: $(api_body)"
+	id="$(api_body | jq -r .id)"
+	[ "$(api_body | jq -r .name)" = "Gestão e Qualidade de Software" ] ||
+		fail "the created name is not the trimmed text: $(api_body)"
+	code="$(api_call "$mine" POST /api/subjects '{"name":"Banco de Dados"}')"
+	[ "$code" = 201 ] || fail "the second create answered $code: $(api_body)"
+
+	# The same name ignoring case and accents is the same name.
+	code="$(api_call "$mine" POST /api/subjects '{"name":"gestao e QUALIDADE de software"}')"
+	[ "$code" = 409 ] || fail "the duplicate answered $code, want 409: $(api_body)"
+	[ "$(api_body | jq -r .code)" = subject_name_taken ] || fail "the duplicate answered $(api_body)"
+
+	# Part of a name, without accents, in any order of the terms.
+	code="$(api_call "$mine" GET "/api/subjects?q=qualidade%20gestao")"
+	[ "$code" = 200 ] || fail "the search answered $code: $(api_body)"
+	[ "$(api_body | jq -r '.items | length')" = 1 ] || fail "the search answered $(api_body)"
+	[ "$(api_body | jq -r '.items[0].id')" = "$id" ] || fail "the search found another subject: $(api_body)"
+
+	# One item per page until the cursor runs out, with nothing repeated and nothing skipped.
+	local seen="" cursor="" path="/api/subjects?limit=1" page item
+	for ((page = 0; page < 10; page++)); do
+		code="$(api_call "$mine" GET "$path")"
+		[ "$code" = 200 ] || fail "page $page answered $code: $(api_body)"
+		[ "$(api_body | jq -r '.items | length')" = 1 ] ||
+			fail "page $page carried $(api_body | jq -r '.items | length') items, want 1"
+		item="$(api_body | jq -r '.items[0].id')"
+		case " $seen " in *" $item "*) fail "page $page repeated $item" ;; esac
+		seen="$seen $item"
+		cursor="$(api_body | jq -r '.next_cursor // empty')"
+		[ -n "$cursor" ] || break
+		path="/api/subjects?limit=1&cursor=$cursor"
+	done
+	[ -z "$cursor" ] || fail "the walk never reached the last page"
+	[ "$(echo $seen | wc -w | tr -d " ")" = 2 ] || fail "the walk saw $(echo $seen | wc -w | tr -d " ") subjects, want 2"
+
+	# The rename, and the subject read back by its id.
+	code="$(api_call "$mine" PATCH "/api/subjects/$id" '{"name":"Qualidade de Software"}')"
+	[ "$code" = 200 ] || fail "the rename answered $code: $(api_body)"
+	[ "$(api_body | jq -r .name)" = "Qualidade de Software" ] || fail "the rename answered $(api_body)"
+	code="$(api_call "$mine" GET "/api/subjects/$id")"
+	[ "$code" = 200 ] || fail "reading it back answered $code: $(api_body)"
+	[ "$(api_body | jq -r .name)" = "Qualidade de Software" ] || fail "the name read back is $(api_body)"
+
+	# Another student's id is not found, exactly as an id nobody has (RNF-18).
+	code="$(api_call "$theirs" GET "/api/subjects/$id")"
+	[ "$code" = 404 ] || fail "another student's subject answered $code, want 404: $(api_body)"
+	[ "$(api_body | jq -r .code)" = not_found ] || fail "the isolation answer is $(api_body)"
+	code="$(api_call "$theirs" PATCH "/api/subjects/$id" '{"name":"Roubada"}')"
+	[ "$code" = 404 ] || fail "renaming another student's subject answered $code, want 404"
+	[ "$(api_call "$mine" GET "/api/subjects/$id")" = 200 ] || fail "the subject did not survive the attempt"
+	[ "$(api_body | jq -r .name)" = "Qualidade de Software" ] || fail "the name changed: $(api_body)"
+
+	rm -f "$mine" "$theirs"
+}
+
+# shot_cookie <jar>: hands the jar's login session to the next Chrome. Each run is a
+# fresh browser with no cookies of its own, so the session travels per shot.
+shot_cookie() {
+	SESSION_COOKIE="$(awk '$6 == "session" { print $7 }' "$1")"
+	export SESSION_COOKIE
+	[ -n "$SESSION_COOKIE" ] || fail "no session cookie to hand to the browser"
+}
+
+# The prelude every shot script shares: it waits for a selector only its own state
+# renders, so a screenshot of the wrong screen fails the proof instead of being saved.
+shot_prelude() {
+	echo "const need = async (sel, what) => {
+			for (let i = 0; i < 40; i++) {
+				if (document.querySelector(sel)) return document.querySelector(sel);
+				await new Promise(r => setTimeout(r, 100));
+			}
+			throw new Error('not in the ' + what + ' state: no ' + sel);
+		};
+		const layout = () => need('.app-header', 'logged-in layout');
+		const type = async (sel, value) => {
+			const i = await need(sel, 'the field ' + sel);
+			i.value = value;
+			i.dispatchEvent(new Event('input', { bubbles: true }));
+			await new Promise(r => setTimeout(r, 200));
+			return i;
+		};
+		const submit = async () => {
+			const b = document.querySelector('dialog[open] .modal-actions button[type=submit]');
+			if (b.disabled) throw new Error('the submit button is still disabled');
+			b.click();
+		};"
+}
+
+# Screenshots of every state of T-05 and M-01 at 1440 x 900, to compare with the drawings
+# of docs/wireframes.md. Writes them to $SHOTS (default /tmp/ia-study-shots).
+test_web_subject_screens() {
+	load_env
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	start_go api
+	start_vite
+	trap 'cleanup; stop_vite; unset SESSION_COOKIE' EXIT
+	wait_code "$(health_url api)/readyz" 200 20
+	wait_code "http://localhost:5173/entrar" 200 30
+
+	local dir="${SHOTS:-/tmp/ia-study-shots}" web="http://localhost:5173"
+	mkdir -p "$dir"
+
+	# One student with no subject for the empty state, and one with two for the rest.
+	local fresh stocked
+	API_BODY_FILE="$(mktemp)"
+	fresh="$(mktemp)"
+	stocked="$(mktemp)"
+	signup_jar "$fresh"
+	signup_jar "$stocked"
+	[ "$(api_call "$stocked" POST /api/subjects '{"name":"Gestão e Qualidade de Software"}')" = 201 ] ||
+		fail "the first subject of the shots: $(api_body)"
+	[ "$(api_call "$stocked" POST /api/subjects '{"name":"Banco de Dados"}')" = 201 ] ||
+		fail "the second subject of the shots: $(api_body)"
+
+	local prelude
+	prelude="$(shot_prelude)"
+	# The transient states, held by a preload script. The logged-in layout asks for
+	# /users/me, which must go through, or the shot would capture the layout's own state
+	# and not the screen's: only the screen's own call is held or failed.
+	local is_list="const isList = r => String(r.url || r).includes('/api/subjects');"
+	local is_create="const isCreate = r => isList(r) && (r.method || '') === 'POST';"
+	local hold_list="$is_list const f = window.fetch; window.fetch = (i, o) => isList(i) ? new Promise(() => {}) : f(i, o);"
+	local fail_list="$is_list const f = window.fetch; window.fetch = (i, o) => isList(i) ? Promise.reject(new TypeError('Failed to fetch')) : f(i, o);"
+	local hold_create="$is_list $is_create const f = window.fetch; window.fetch = (i, o) => isCreate(i) ? new Promise(() => {}) : f(i, o);"
+
+	# The student with no subject: the three steps and the one way to create.
+	shot_cookie "$fresh"
+	node tests/dev/screenshot.mjs "$dir/T-05-empty.png" "$web/" \
+		"(async () => { $prelude await layout(); await need('.start', 'T-05 empty'); })()" || fail "T-05 empty"
+
+	shot_cookie "$stocked"
+	node tests/dev/screenshot.mjs "$dir/T-05-list.png" "$web/" \
+		"(async () => { $prelude await layout(); await need('.row-link', 'T-05 list'); })()" || fail "T-05 list"
+	node tests/dev/screenshot.mjs "$dir/T-05-loading.png" "$web/" \
+		"(async () => { $prelude await layout(); await need('.list[aria-label=\"Carregando as disciplinas\"]', 'T-05 loading'); })()" \
+		"$hold_list" || fail "T-05 loading"
+	node tests/dev/screenshot.mjs "$dir/T-05-failed.png" "$web/" \
+		"(async () => { $prelude await layout(); await need('.subjects [role=alert]', 'T-05 failure'); })()" \
+		"$fail_list" || fail "T-05 failure"
+	node tests/dev/screenshot.mjs "$dir/T-05-search-empty.png" "$web/" \
+		"(async () => { $prelude await need('.row-link', 'T-05 list');
+		 await type('#subject-search', 'zzz');
+		 const p = await need('.nothing', 'T-05 search without result');
+		 if (!p.textContent.includes(\"'zzz'\")) throw new Error('the message reads ' + p.textContent);
+		 })()" || fail "T-05 search without result"
+
+	# M-01, opened from T-05 to create.
+	local open_modal="(await need('.title-row .button-primary', 'T-05 list')).click();
+		 await need('dialog[open]', 'M-01 open');"
+	node tests/dev/screenshot.mjs "$dir/M-01-empty.png" "$web/" \
+		"(async () => { $prelude $open_modal
+		 const t = document.querySelector('dialog[open] h2').textContent.trim();
+		 if (t !== 'Nova disciplina') throw new Error('the modal is titled ' + t);
+		 if (!document.querySelector('dialog[open] .modal-actions button[type=submit]').disabled)
+			throw new Error('Salvar is enabled with an empty field');
+		 })()" || fail "M-01 empty"
+	node tests/dev/screenshot.mjs "$dir/M-01-saving.png" "$web/" \
+		"(async () => { $prelude $open_modal
+		 await type('dialog[open] input[name=name]', 'Redes de Computadores');
+		 await submit();
+		 await need('.modal-actions button[aria-busy=true]', 'M-01 saving');
+		 })()" "$hold_create" || fail "M-01 saving"
+	node tests/dev/screenshot.mjs "$dir/M-01-name-taken.png" "$web/" \
+		"(async () => { $prelude $open_modal
+		 await type('dialog[open] input[name=name]', 'gestao e qualidade de software');
+		 await submit();
+		 const e = await need('.field-error', 'M-01 name taken');
+		 if (e.textContent.trim() !== 'Você já tem uma disciplina com este nome.')
+			throw new Error('the field error reads ' + e.textContent);
+		 })()" || fail "M-01 name taken"
+
+	# The create that works: the notice in the layout's live region.
+	node tests/dev/screenshot.mjs "$dir/T-05-notice.png" "$web/" \
+		"(async () => { $prelude $open_modal
+		 await type('dialog[open] input[name=name]', 'Redes $(date +%s)');
+		 await submit();
+		 const n = await need('[role=status] .notice-text', 'T-05 with the notice');
+		 if (n.textContent.trim() !== 'Disciplina criada') throw new Error('the notice reads ' + n.textContent);
+		 if (!document.querySelector('.row-link.highlighted')) throw new Error('no row is highlighted');
+		 })()" || fail "T-05 notice"
+
+	shots_differ "$dir" T-05-loading T-05-empty T-05-list T-05-failed T-05-search-empty \
+		M-01-empty M-01-saving M-01-name-taken T-05-notice
+	rm -f "$fresh" "$stocked"
+	echo "screenshots in $dir"
+}
+
+# Screenshots of every state of T-06 and of M-01 opened to rename.
+test_web_subject_detail_screens() {
+	load_env
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	start_go api
+	start_vite
+	trap 'cleanup; stop_vite; unset SESSION_COOKIE' EXIT
+	wait_code "$(health_url api)/readyz" 200 20
+	wait_code "http://localhost:5173/entrar" 200 30
+
+	local dir="${SHOTS:-/tmp/ia-study-shots}" web="http://localhost:5173"
+	mkdir -p "$dir"
+
+	local jar id
+	API_BODY_FILE="$(mktemp)"
+	jar="$(mktemp)"
+	signup_jar "$jar"
+	[ "$(api_call "$jar" POST /api/subjects '{"name":"Gestão e Qualidade de Software"}')" = 201 ] ||
+		fail "the subject of the shots: $(api_body)"
+	id="$(api_body | jq -r .id)"
+	shot_cookie "$jar"
+
+	local prelude is_one hold_one fail_one
+	prelude="$(shot_prelude)"
+	is_one="const isOne = r => String(r.url || r).includes('/api/subjects/');"
+	hold_one="$is_one const f = window.fetch; window.fetch = (i, o) => isOne(i) ? new Promise(() => {}) : f(i, o);"
+	fail_one="$is_one const f = window.fetch; window.fetch = (i, o) => isOne(i) ? Promise.reject(new TypeError('Failed to fetch')) : f(i, o);"
+
+	node tests/dev/screenshot.mjs "$dir/T-06-ready.png" "$web/disciplinas/$id" \
+		"(async () => { $prelude await layout();
+		 const h = await need('.title-row h1', 'T-06 ready');
+		 if (h.textContent.trim() !== 'Gestão e Qualidade de Software') throw new Error('the title reads ' + h.textContent);
+		 })()" || fail "T-06 ready"
+	node tests/dev/screenshot.mjs "$dir/T-06-loading.png" "$web/disciplinas/$id" \
+		"(async () => { $prelude await layout(); await need('.waiting-title', 'T-06 loading'); })()" \
+		"$hold_one" || fail "T-06 loading"
+	node tests/dev/screenshot.mjs "$dir/T-06-failed.png" "$web/disciplinas/$id" \
+		"(async () => { $prelude await layout(); await need('.subject [role=alert]', 'T-06 failure'); })()" \
+		"$fail_one" || fail "T-06 failure"
+	# A uuid no subject has answers exactly as another student's would.
+	node tests/dev/screenshot.mjs "$dir/T-06-not-found.png" "$web/disciplinas/0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4cff" \
+		"(async () => { $prelude await layout();
+		 const h = await need('h1', 'T-06 not found');
+		 if (h.textContent.trim() !== 'Não encontrado') throw new Error('the title reads ' + h.textContent);
+		 })()" || fail "T-06 not found"
+	node tests/dev/screenshot.mjs "$dir/M-01-rename.png" "$web/disciplinas/$id" \
+		"(async () => { $prelude await need('.menu button', 'T-06 ready');
+		 document.querySelector('.menu button').click();
+		 (await need('.menu-items button', 'the ⋯ menu open')).click();
+		 await need('dialog[open]', 'M-01 open');
+		 const t = document.querySelector('dialog[open] h2').textContent.trim();
+		 if (t !== 'Renomear') throw new Error('the modal is titled ' + t);
+		 const i = document.querySelector('dialog[open] input[name=name]');
+		 if (i.value !== 'Gestão e Qualidade de Software') throw new Error('the field holds ' + i.value);
+		 })()" || fail "M-01 rename"
+
+	shots_differ "$dir" T-06-loading T-06-ready T-06-not-found T-06-failed M-01-rename
+	rm -f "$jar"
+	echo "screenshots in $dir"
+}
+
+# shots_differ <dir> <name>...: every named shot is a non-empty PNG and no two are the
+# same picture. A script that silently did nothing would otherwise leave copies of one
+# screen and still pass.
+shots_differ() {
+	local dir="$1" shot sum sums=""
+	shift
+	for shot in "$@"; do
+		[ -s "$dir/$shot.png" ] || fail "$shot.png missing"
+		sum="$(cksum < "$dir/$shot.png" | cut -d' ' -f1)"
+		case " $sums " in *" $sum "*) fail "$shot.png is a copy of another state" ;; esac
+		sums="$sums $sum"
+	done
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"
