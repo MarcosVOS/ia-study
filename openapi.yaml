@@ -256,6 +256,123 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
+  /subjects:
+    get:
+      operationId: listSubjects
+      summary: List and search the student's subjects
+      description: |
+        The subjects of the logged-in student, in alphabetical order by the name
+        without case and accents (RF-19), paginated by cursor (ADR-0014). With q,
+        only the subjects whose name contains every word of the term, in any order
+        and ignoring case and accents (RF-18).
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Search term; every word must appear in the name.
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of the student's subjects.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubjectList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createSubject
+      summary: Create a subject
+      description: |
+        Creates a subject for the logged-in student (US-06). The name is stored
+        trimmed; a name the student already has, ignoring case and accents, answers
+        409 subject_name_taken (invariant 3).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubjectName"
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subject"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+  /subjects/{subject_id}:
+    parameters:
+      - name: subject_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getSubject
+      summary: One subject of the student
+      description: |
+        A subject of another student answers 404 not_found, the same as one that
+        never existed (RF-39, RNF-18).
+      responses:
+        "200":
+          description: The subject.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subject"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateSubject
+      summary: Rename a subject
+      description: |
+        Changes the name and nothing else (US-08). The refusals are the ones of
+        creating: 422 on the field and 409 subject_name_taken for a name the
+        student already has.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubjectName"
+      responses:
+        "200":
+          description: Renamed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subject"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     session:
@@ -266,6 +383,28 @@ components:
         The login session cookie (ADR-0006). Without a valid one, every operation not
         marked `security: []` answers 401 unauthenticated. A session last used over an
         hour ago is touched, and the cookie is sent again with a new Max-Age.
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: |
+        Opaque cursor of the next page, as the previous answer's next_cursor
+        (ADR-0014). Absent on the first page. A cursor that does not match the
+        request's own q answers 400 invalid_cursor.
+      schema:
+        type: string
+        maxLength: 500
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Items per page, clamped into 1..100.
+      schema:
+        type: integer
+        default: 50
+        minimum: 1
+        maximum: 100
   responses:
     LoggedIn:
       description: Logged in.
@@ -299,6 +438,50 @@ components:
       properties:
         token:
           type: string
+    SubjectName:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: 1 to 100 characters after trimming both ends.
+    SubjectSummary:
+      type: object
+      description: |
+        One subject in the list of T-05. The counted fields arrive with the items
+        that create their data: the ready PDFs in 0011, the session in 0017.
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    Subject:
+      type: object
+      description: |
+        One subject. Gains document_count, quiz_count, retry_question_count,
+        quiz_in_progress and quiz_preparation in the items that create their data
+        (docs/api-map.md#recursos).
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SubjectList:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubjectSummary"
+        next_cursor:
+          type: string
+          nullable: true
+          description: Cursor of the next page, null on the last one.
     User:
       type: object
       required: [id, email]

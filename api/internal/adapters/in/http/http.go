@@ -8,10 +8,12 @@ import (
 	"log/slog"
 	nethttp "net/http"
 	"runtime/debug"
+	"strings"
 
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 )
 
 // Options configures the public handler.
@@ -20,8 +22,26 @@ type Options struct {
 	// DocsEnabled serves /api/openapi.json and the Scalar page at /api/docs (DEV only).
 	DocsEnabled bool
 	Accounts    *account.Service
+	Subjects    *subject.Service
 	// InsecureCookie leaves Secure off the session cookie (API_INSECURE_COOKIE, DEV).
 	InsecureCookie bool
+}
+
+// Validate reports the services the public handler needs and does not have. Every
+// route of a missing service answers 500, so an assembly that forgot one has to fail
+// where it is built and never serve the route as if it worked.
+func (o Options) Validate() error {
+	var missing []string
+	if o.Accounts == nil {
+		missing = append(missing, "accounts")
+	}
+	if o.Subjects == nil {
+		missing = append(missing, "subjects")
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("http options carry no %s service", strings.Join(missing, " and no "))
+	}
+	return nil
 }
 
 // NewPublicHandler serves the public API on API_HTTP_ADDR. The health probes are
@@ -31,7 +51,7 @@ func NewPublicHandler(o Options) nethttp.Handler {
 }
 
 func newServer(o Options) *server {
-	return &server{logger: o.Logger, accounts: o.Accounts, insecureCookie: o.InsecureCookie}
+	return &server{logger: o.Logger, accounts: o.Accounts, subjects: o.Subjects, insecureCookie: o.InsecureCookie}
 }
 
 func newPublicHandler(o Options, ssi StrictServerInterface) nethttp.Handler {

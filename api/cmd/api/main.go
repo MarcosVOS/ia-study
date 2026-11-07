@@ -17,6 +17,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/s3"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/config"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 )
@@ -55,13 +56,18 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	subjects := subject.New(uow)
 
-	public, internal := handlers(tel, httpin.Options{
-		DocsEnabled: cfg.DocsEnabled, Accounts: accounts, InsecureCookie: cfg.InsecureCookie,
+	public, internal, err := handlers(tel, httpin.Options{
+		DocsEnabled: cfg.DocsEnabled, Accounts: accounts, Subjects: subjects,
+		InsecureCookie: cfg.InsecureCookie,
 	}, health.Checks{
 		"postgres": pool.Ping,
 		"storage":  s3.BucketCheck(storage, cfg.Storage.Bucket),
 	})
+	if err != nil {
+		return err
+	}
 	tel.Logger().Info("api started", "http_addr", cfg.HTTPAddr, "health_addr", cfg.HealthAddr, "otlp_export", tel.Exporting(), "docs_enabled", cfg.DocsEnabled)
 	return serve([]*http.Server{
 		{Addr: cfg.HTTPAddr, Handler: public},
@@ -70,10 +76,15 @@ func run() error {
 }
 
 // handlers builds the public handler, instrumented, and the health handler, which is
-// not: the probes run every few seconds and would bury the real requests.
-func handlers(tel *telemetry.Telemetry, o httpin.Options, checks health.Checks) (public, internal http.Handler) {
+// not: the probes run every few seconds and would bury the real requests. Options that
+// carry no service fail here, so the api exits at startup rather than serving a route
+// that answers 500.
+func handlers(tel *telemetry.Telemetry, o httpin.Options, checks health.Checks) (public, internal http.Handler, err error) {
+	if err := o.Validate(); err != nil {
+		return nil, nil, err
+	}
 	o.Logger = tel.Logger()
-	return tel.Middleware(httpin.NewPublicHandler(o)), health.NewHandler(checks)
+	return tel.Middleware(httpin.NewPublicHandler(o)), health.NewHandler(checks), nil
 }
 
 // serve runs the servers until SIGINT or SIGTERM, or until one of them fails.

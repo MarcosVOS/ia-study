@@ -56,6 +56,7 @@ func OwnedTables(t *testing.T, pool *pgxpool.Pool) []string {
 var OwnershipPath = map[string]string{
 	"sessions":        "user_id = $1::uuid",
 	"password_resets": "user_id = $1::uuid",
+	"subjects":        "user_id = $1::uuid",
 }
 
 // CountOwned counts the rows of table that belong to the student of userID.

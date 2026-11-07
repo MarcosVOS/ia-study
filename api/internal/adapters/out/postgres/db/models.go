@@ -125,6 +125,14 @@ type Session struct {
 	LastUsedAt pgtype.Timestamptz
 }
 
+type Subject struct {
+	ID        pgtype.UUID
+	UserID    pgtype.UUID
+	Name      string
+	NameKey   string
+	CreatedAt pgtype.Timestamptz
+}
+
 type User struct {
 	ID           pgtype.UUID
 	Email        string

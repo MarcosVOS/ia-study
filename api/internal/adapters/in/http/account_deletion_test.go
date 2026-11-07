@@ -211,8 +211,13 @@ func (h accountHarness) logIn(t *testing.T, email, password string) string {
 // something to delete in every table ownedTables finds. Items 0009 onwards extend it.
 func (h accountHarness) fillAccount(t *testing.T, email, password string) {
 	t.Helper()
-	h.logIn(t, email, password)                                          // a second sessions row
-	h.resetLink(t, email, "1 hour")                                      // a password_resets row
+	token := h.logIn(t, email, password) // a second sessions row
+	h.resetLink(t, email, "1 hour")      // a password_resets row
+	if r := h.send(t, "POST", "/api/subjects", subjectBody("Gestão e Qualidade de Software"), token, nil); r.code != 201 {
+		t.Fatalf("fill subjects for %s: status %d body %s", email, r.code, r.body) // a subjects row
+	}
+	// Last: a login succeeded clears the attempts of the email, so the refused one has
+	// to come after every login this fixture makes.
 	h.send(t, "POST", "/api/sessions", credentials(email, "x"), "", nil) // a login_attempts row
 }
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/app"
+	"github.com/MarcosVOS/ia-study/api/internal/domain/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/user"
 	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
 )
@@ -29,6 +30,38 @@ func TestConstraints(t *testing.T) {
 		}
 		if err := create(); !errors.Is(err, user.ErrEmailTaken) {
 			t.Fatalf("second account with the same email: %v, want user.ErrEmailTaken", err)
+		}
+	})
+
+	// C11: the unique index of invariant 3 is what decides a repeated name, so the
+	// constraint it raises has to reach the use case as subject.ErrNameTaken.
+	t.Run("subjects_user_id_name_key_key", func(t *testing.T) {
+		if got := postgres.Constraints["subjects_user_id_name_key_key"]; got != subject.ErrNameTaken {
+			t.Fatalf("Constraints[subjects_user_id_name_key_key] = %v, want subject.ErrNameTaken", got)
+		}
+		pool := testsupport.Postgres(t)
+		uow := newUnitOfWork(t, pool, postgres.Constraints)
+		owner := uuid.NewV7()
+		if err := uow.Do(context.Background(), func(ctx context.Context, tx app.Tx) error {
+			return tx.Users().Create(ctx, user.User{ID: owner, Email: "owner@x.com"}, "hash")
+		}); err != nil {
+			t.Fatal(err)
+		}
+		// The same (user_id, name_key) twice: the second name differs only by case and
+		// accents, which the generated column folds away.
+		create := func(name string) error {
+			return uow.Do(context.Background(), func(ctx context.Context, tx app.Tx) error {
+				return tx.Subjects().Create(ctx, subject.Subject{ID: uuid.NewV7(), UserID: owner, Name: name})
+			})
+		}
+		if err := create("Gestão e Qualidade de Software"); err != nil {
+			t.Fatal(err)
+		}
+		if err := create("GESTAO E QUALIDADE DE SOFTWARE"); !errors.Is(err, subject.ErrNameTaken) {
+			t.Fatalf("second subject with the same name_key: %v, want subject.ErrNameTaken", err)
+		}
+		if n := count(t, pool, `SELECT count(*) FROM subjects`); n != 1 {
+			t.Errorf("subjects rows: %d, want 1", n)
 		}
 	})
 }

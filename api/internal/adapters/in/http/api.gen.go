@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -186,11 +187,46 @@ type Problem struct {
 	Type string `json:"type"`
 }
 
+// Subject One subject. Gains document_count, quiz_count, retry_question_count,
+// quiz_in_progress and quiz_preparation in the items that create their data
+// (docs/api-map.md#recursos).
+type Subject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
+// SubjectList defines model for SubjectList.
+type SubjectList struct {
+	Items []SubjectSummary `json:"items"`
+
+	// NextCursor Cursor of the next page, null on the last one.
+	NextCursor *string `json:"next_cursor"`
+}
+
+// SubjectName defines model for SubjectName.
+type SubjectName struct {
+	// Name 1 to 100 characters after trimming both ends.
+	Name string `json:"name"`
+}
+
+// SubjectSummary One subject in the list of T-05. The counted fields arrive with the items
+// that create their data: the ready PDFs in 0011, the session in 0017.
+type SubjectSummary struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
 // User defines model for User.
 type User struct {
 	Email string             `json:"email"`
 	Id    openapi_types.UUID `json:"id"`
 }
+
+// Cursor defines model for Cursor.
+type Cursor = string
+
+// Limit defines model for Limit.
+type Limit = int
 
 // LoggedIn defines model for LoggedIn.
 type LoggedIn = User
@@ -214,6 +250,20 @@ type DeleteCurrentSessionParams struct {
 	Session *string `form:"session,omitempty" json:"session,omitempty"`
 }
 
+// ListSubjectsParams defines parameters for ListSubjects.
+type ListSubjectsParams struct {
+	// Q Search term; every word must appear in the name.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Cursor Opaque cursor of the next page, as the previous answer's next_cursor
+	// (ADR-0014). Absent on the first page. A cursor that does not match the
+	// request's own q answers 400 invalid_cursor.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Items per page, clamped into 1..100.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // DeleteOwnAccountJSONBody defines parameters for DeleteOwnAccount.
 type DeleteOwnAccountJSONBody struct {
 	Password string `json:"password"`
@@ -233,6 +283,12 @@ type VerifyPasswordResetJSONRequestBody = PasswordResetToken
 
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = Credentials
+
+// CreateSubjectJSONRequestBody defines body for CreateSubject for application/json ContentType.
+type CreateSubjectJSONRequestBody = SubjectName
+
+// UpdateSubjectJSONRequestBody defines body for UpdateSubject for application/json ContentType.
+type UpdateSubjectJSONRequestBody = SubjectName
 
 // CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
 type CreateUserJSONRequestBody = Credentials
@@ -260,6 +316,18 @@ type ServerInterface interface {
 	// DeleteCurrentSession Log out
 	// (DELETE /sessions/current)
 	DeleteCurrentSession(w http.ResponseWriter, r *http.Request, params DeleteCurrentSessionParams)
+	// ListSubjects List and search the student's subjects
+	// (GET /subjects)
+	ListSubjects(w http.ResponseWriter, r *http.Request, params ListSubjectsParams)
+	// CreateSubject Create a subject
+	// (POST /subjects)
+	CreateSubject(w http.ResponseWriter, r *http.Request)
+	// GetSubject One subject of the student
+	// (GET /subjects/{subject_id})
+	GetSubject(w http.ResponseWriter, r *http.Request, subjectId openapi_types.UUID)
+	// UpdateSubject Rename a subject
+	// (PATCH /subjects/{subject_id})
+	UpdateSubject(w http.ResponseWriter, r *http.Request, subjectId openapi_types.UUID)
 	// CreateUser Create an account and log in
 	// (POST /users)
 	CreateUser(w http.ResponseWriter, r *http.Request)
@@ -376,6 +444,155 @@ func (siw *ServerInterfaceWrapper) DeleteCurrentSession(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteCurrentSession(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSubjects operation middleware
+func (siw *ServerInterfaceWrapper) ListSubjects(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSubjectsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSubjects(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSubject operation middleware
+func (siw *ServerInterfaceWrapper) CreateSubject(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSubject(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSubject operation middleware
+func (siw *ServerInterfaceWrapper) GetSubject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "subject_id" -------------
+	var subjectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subject_id", r.PathValue("subject_id"), &subjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subject_id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSubject(w, r, subjectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateSubject operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSubject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "subject_id" -------------
+	var subjectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subject_id", r.PathValue("subject_id"), &subjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subject_id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSubject(w, r, subjectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -568,6 +785,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/password_resets", wrapper.CreatePasswordReset)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/password_resets/verification", wrapper.VerifyPasswordReset)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/password_resets/redemption", wrapper.RedeemPasswordReset)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/subjects", wrapper.ListSubjects)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/subjects", wrapper.CreateSubject)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/subjects/{subject_id}", wrapper.GetSubject)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/subjects/{subject_id}", wrapper.UpdateSubject)
 
 	return m
 }
@@ -1003,6 +1224,313 @@ func (response DeleteCurrentSession403ApplicationProblemPlusJSONResponse) VisitD
 	return err
 }
 
+type ListSubjectsRequestObject struct {
+	Params ListSubjectsParams
+}
+
+type ListSubjectsResponseObject interface {
+	VisitListSubjectsResponse(w http.ResponseWriter) error
+}
+
+type ListSubjects200JSONResponse SubjectList
+
+func (response ListSubjects200JSONResponse) VisitListSubjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSubjects400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListSubjects400ApplicationProblemPlusJSONResponse) VisitListSubjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSubjects401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListSubjects401ApplicationProblemPlusJSONResponse) VisitListSubjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSubjectRequestObject struct {
+	Body *CreateSubjectJSONRequestBody
+}
+
+type CreateSubjectResponseObject interface {
+	VisitCreateSubjectResponse(w http.ResponseWriter) error
+}
+
+type CreateSubject201JSONResponse Subject
+
+func (response CreateSubject201JSONResponse) VisitCreateSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSubject400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSubject400ApplicationProblemPlusJSONResponse) VisitCreateSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSubject401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateSubject401ApplicationProblemPlusJSONResponse) VisitCreateSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSubject403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateSubject403ApplicationProblemPlusJSONResponse) VisitCreateSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSubject409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateSubject409ApplicationProblemPlusJSONResponse) VisitCreateSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSubject422ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateSubject422ApplicationProblemPlusJSONResponse) VisitCreateSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubjectRequestObject struct {
+	SubjectId openapi_types.UUID `json:"subject_id"`
+}
+
+type GetSubjectResponseObject interface {
+	VisitGetSubjectResponse(w http.ResponseWriter) error
+}
+
+type GetSubject200JSONResponse Subject
+
+func (response GetSubject200JSONResponse) VisitGetSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubject401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetSubject401ApplicationProblemPlusJSONResponse) VisitGetSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubject404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetSubject404ApplicationProblemPlusJSONResponse) VisitGetSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSubjectRequestObject struct {
+	SubjectId openapi_types.UUID `json:"subject_id"`
+	Body      *UpdateSubjectJSONRequestBody
+}
+
+type UpdateSubjectResponseObject interface {
+	VisitUpdateSubjectResponse(w http.ResponseWriter) error
+}
+
+type UpdateSubject200JSONResponse Subject
+
+func (response UpdateSubject200JSONResponse) VisitUpdateSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSubject400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateSubject400ApplicationProblemPlusJSONResponse) VisitUpdateSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSubject401ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateSubject401ApplicationProblemPlusJSONResponse) VisitUpdateSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSubject403ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateSubject403ApplicationProblemPlusJSONResponse) VisitUpdateSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSubject404ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateSubject404ApplicationProblemPlusJSONResponse) VisitUpdateSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSubject409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateSubject409ApplicationProblemPlusJSONResponse) VisitUpdateSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSubject422ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateSubject422ApplicationProblemPlusJSONResponse) VisitUpdateSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateUserRequestObject struct {
 	Body *CreateUserJSONRequestBody
 }
@@ -1225,6 +1753,18 @@ type StrictServerInterface interface {
 	// DeleteCurrentSession Log out
 	// (DELETE /sessions/current)
 	DeleteCurrentSession(ctx context.Context, request DeleteCurrentSessionRequestObject) (DeleteCurrentSessionResponseObject, error)
+	// ListSubjects List and search the student's subjects
+	// (GET /subjects)
+	ListSubjects(ctx context.Context, request ListSubjectsRequestObject) (ListSubjectsResponseObject, error)
+	// CreateSubject Create a subject
+	// (POST /subjects)
+	CreateSubject(ctx context.Context, request CreateSubjectRequestObject) (CreateSubjectResponseObject, error)
+	// GetSubject One subject of the student
+	// (GET /subjects/{subject_id})
+	GetSubject(ctx context.Context, request GetSubjectRequestObject) (GetSubjectResponseObject, error)
+	// UpdateSubject Rename a subject
+	// (PATCH /subjects/{subject_id})
+	UpdateSubject(ctx context.Context, request UpdateSubjectRequestObject) (UpdateSubjectResponseObject, error)
 	// CreateUser Create an account and log in
 	// (POST /users)
 	CreateUser(ctx context.Context, request CreateUserRequestObject) (CreateUserResponseObject, error)
@@ -1456,6 +1996,122 @@ func (sh *strictHandler) DeleteCurrentSession(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// ListSubjects operation middleware
+func (sh *strictHandler) ListSubjects(w http.ResponseWriter, r *http.Request, params ListSubjectsParams) {
+	var request ListSubjectsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListSubjects(ctx, request.(ListSubjectsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSubjects")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSubjectsResponseObject); ok {
+		if err := validResponse.VisitListSubjectsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSubject operation middleware
+func (sh *strictHandler) CreateSubject(w http.ResponseWriter, r *http.Request) {
+	var request CreateSubjectRequestObject
+
+	var body CreateSubjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateSubject(ctx, request.(CreateSubjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSubject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSubjectResponseObject); ok {
+		if err := validResponse.VisitCreateSubjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSubject operation middleware
+func (sh *strictHandler) GetSubject(w http.ResponseWriter, r *http.Request, subjectId openapi_types.UUID) {
+	var request GetSubjectRequestObject
+
+	request.SubjectId = subjectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetSubject(ctx, request.(GetSubjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSubject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSubjectResponseObject); ok {
+		if err := validResponse.VisitGetSubjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateSubject operation middleware
+func (sh *strictHandler) UpdateSubject(w http.ResponseWriter, r *http.Request, subjectId openapi_types.UUID) {
+	var request UpdateSubjectRequestObject
+
+	request.SubjectId = subjectId
+
+	var body UpdateSubjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateSubject(ctx, request.(UpdateSubjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateSubject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateSubjectResponseObject); ok {
+		if err := validResponse.VisitUpdateSubjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateUser operation middleware
 func (sh *strictHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var request CreateUserRequestObject
@@ -1547,46 +2203,62 @@ func (sh *strictHandler) DeleteOwnAccount(w http.ResponseWriter, r *http.Request
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"/+EioPtEwf3l/f8NAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

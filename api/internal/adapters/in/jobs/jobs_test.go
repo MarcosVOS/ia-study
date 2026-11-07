@@ -24,6 +24,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/app"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/redact"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
@@ -76,7 +77,7 @@ func newStack(t *testing.T) stack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.h = tel.Middleware(httpin.NewPublicHandler(httpin.Options{Logger: tel.Logger(), Accounts: accounts, InsecureCookie: true}))
+	s.h = tel.Middleware(httpin.NewPublicHandler(httpin.Options{Logger: tel.Logger(), Accounts: accounts, Subjects: subject.New(uow), InsecureCookie: true}))
 
 	client, err := jobs.NewClient(s.pool, jobs.Options{
 		Queues: map[string]int{"email": 4},

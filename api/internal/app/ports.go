@@ -5,6 +5,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/MarcosVOS/ia-study/api/internal/domain/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/user"
 )
 
@@ -20,6 +21,7 @@ type UnitOfWork interface {
 type Tx interface {
 	Jobs() Jobs
 	Users() Users
+	Subjects() Subjects
 }
 
 // Jobs enqueues jobs in the transaction, so a job exists only if its data does
@@ -79,6 +81,38 @@ type Users interface {
 	FindPasswordReset(ctx context.Context, tokenHash []byte, lock bool) (r user.PasswordReset, found bool, err error)
 	// UsePasswordResets marks every unused link of the user as used at at.
 	UsePasswordResets(ctx context.Context, userID uuid.UUID, at time.Time) error
+}
+
+// Subjects is the repository of the Subject aggregate: subjects.
+type Subjects interface {
+	Create(ctx context.Context, s subject.Subject) error
+	// FindByID finds the student's subject; found is false when the student has no
+	// subject with that id, which is also the answer for another student's (RF-39).
+	FindByID(ctx context.Context, userID, id uuid.UUID) (s subject.Subject, found bool, err error)
+	// Rename changes only the name; found is false as in FindByID.
+	Rename(ctx context.Context, userID, id uuid.UUID, name string) (s subject.Subject, found bool, err error)
+	// List returns one page of the student's subjects, in the order of RF-19.
+	List(ctx context.Context, p SubjectPage) ([]SubjectRow, error)
+}
+
+// SubjectPage asks for one page of a student's subjects (ADR-0014).
+type SubjectPage struct {
+	UserID uuid.UUID
+	// Terms all have to appear in the name, ignoring case and accents (RF-18); empty
+	// means no search.
+	Terms []string
+	// AfterNameKey and AfterID are the keyset position of the last item of the previous
+	// page: the empty string and the zero uuid on the first page, which no row carries.
+	AfterNameKey string
+	AfterID      uuid.UUID
+	Limit        int
+}
+
+// SubjectRow is a subject with the name_key the database computed, which the cursor of
+// the next page is built from.
+type SubjectRow struct {
+	Subject subject.Subject
+	NameKey string
 }
 
 // Mailer sends an email.

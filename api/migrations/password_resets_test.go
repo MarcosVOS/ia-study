@@ -92,7 +92,8 @@ func TestPasswordResetsMigrationSchema(t *testing.T) {
 
 func TestPasswordResetsMigrationDown(t *testing.T) {
 	url := upAll(t)
-	if _, err := testsupport.Migrations(t, url).Down(context.Background()); err != nil {
+	// Down to the accounts migration, so this one's down runs whatever came after it.
+	if _, err := testsupport.Migrations(t, url).DownTo(context.Background(), 3); err != nil {
 		t.Fatalf("down: %v", err)
 	}
 	if left := query[string](t, url, `SELECT tablename::text FROM pg_tables WHERE schemaname = 'public'

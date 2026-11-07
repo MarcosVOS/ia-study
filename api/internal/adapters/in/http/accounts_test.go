@@ -21,6 +21,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/argon2"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
 )
@@ -51,7 +52,9 @@ func newAccountHarness(t *testing.T, insecureCookie bool) accountHarness {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tel.Shutdown() })
-	h.h = tel.Middleware(NewPublicHandler(Options{Logger: tel.Logger(), Accounts: accounts, InsecureCookie: insecureCookie}))
+	h.h = tel.Middleware(NewPublicHandler(Options{
+		Logger: tel.Logger(), Accounts: accounts, Subjects: subject.New(uow), InsecureCookie: insecureCookie,
+	}))
 	return accountHarness{harness: h, pool: pool}
 }
 
@@ -682,6 +685,22 @@ func TestSecretsNotInTelemetry(t *testing.T) {
 	if r := h.send(t, "GET", "/api/users/me", "", token, nil); r.code != 200 {
 		t.Fatalf("me: %d", r.code)
 	}
+
+	// The four subject routes of item 0009: the name the student typed and the term they
+	// searched for are theirs, and leave in no span and no log line either (C42).
+	const typedName = "Telemetria Zyxwv de Software"
+	const searchTerm = "zyxwvsearch"
+	id := h.createSubject(t, token, typedName)
+	if r := h.send(t, "GET", "/api/subjects?q="+searchTerm, "", token, nil); r.code != 200 {
+		t.Fatalf("search: %d body %s", r.code, r.body)
+	}
+	if r := h.send(t, "GET", "/api/subjects/"+id, "", token, nil); r.code != 200 {
+		t.Fatalf("get subject: %d", r.code)
+	}
+	if r := h.send(t, "PATCH", "/api/subjects/"+id, subjectBody(typedName+" II"), token, nil); r.code != 200 {
+		t.Fatalf("rename: %d body %s", r.code, r.body)
+	}
+
 	if r := h.send(t, "DELETE", "/api/sessions/current", "", token, nil); r.code != 204 {
 		t.Fatalf("logout: %d", r.code)
 	}
@@ -695,7 +714,7 @@ func TestSecretsNotInTelemetry(t *testing.T) {
 	}
 
 	// The email leaves masked, never whole (ADR-0015, redact.Email).
-	secrets := []string{password, token, signUpToken, deletionToken, "tel@x.com"}
+	secrets := []string{password, token, signUpToken, deletionToken, "tel@x.com", typedName, searchTerm}
 	logs := h.stdout.String()
 	if logs == "" {
 		t.Fatal("no log output: the check would pass vacuously")
