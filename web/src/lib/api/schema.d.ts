@@ -191,6 +191,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List and search the student's subjects
+         * @description The subjects of the logged-in student, in alphabetical order by the name
+         *     without case and accents (RF-19), paginated by cursor (ADR-0014). With q,
+         *     only the subjects whose name contains every word of the term, in any order
+         *     and ignoring case and accents (RF-18).
+         */
+        get: operations["listSubjects"];
+        put?: never;
+        /**
+         * Create a subject
+         * @description Creates a subject for the logged-in student (US-06). The name is stored
+         *     trimmed; a name the student already has, ignoring case and accents, answers
+         *     409 subject_name_taken (invariant 3).
+         */
+        post: operations["createSubject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subjects/{subject_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One subject of the student
+         * @description A subject of another student answers 404 not_found, the same as one that
+         *     never existed (RF-39, RNF-18).
+         */
+        get: operations["getSubject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename a subject
+         * @description Changes the name and nothing else (US-08). The refusals are the ones of
+         *     creating: 422 on the field and 409 subject_name_taken for a name the
+         *     student already has.
+         */
+        patch: operations["updateSubject"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -201,6 +259,34 @@ export interface components {
         };
         PasswordResetToken: {
             token: string;
+        };
+        SubjectName: {
+            /** @description 1 to 100 characters after trimming both ends. */
+            name: string;
+        };
+        /**
+         * @description One subject in the list of T-05. The counted fields arrive with the items
+         *     that create their data: the ready PDFs in 0011, the session in 0017.
+         */
+        SubjectSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        /**
+         * @description One subject. Gains document_count, quiz_count, retry_question_count,
+         *     quiz_in_progress and quiz_preparation in the items that create their data
+         *     (docs/api-map.md#recursos).
+         */
+        Subject: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        SubjectList: {
+            items: components["schemas"]["SubjectSummary"][];
+            /** @description Cursor of the next page, null on the last one. */
+            next_cursor: string | null;
         };
         User: {
             /** Format: uuid */
@@ -259,7 +345,21 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /**
+         * @description Opaque cursor of the next page, as the previous answer's next_cursor
+         *     (ADR-0014). Absent on the first page. A cursor that does not match the
+         *     request's own q answers 400 invalid_cursor.
+         */
+        Cursor: string;
+        /**
+         * @description Items per page. A value outside 1..100 is clamped to the nearest bound
+         *     rather than refused, so the range is not declared as a constraint: there
+         *     is no FieldErrorCode for a range, and ADR-0014 states 100 as a maximum
+         *     and not as an error.
+         */
+        Limit: number;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -498,6 +598,135 @@ export interface operations {
             400: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    listSubjects: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Search term; every word must appear in the name. A term longer than
+                 *     the 100 characters of a name is accepted and matches nothing, rather
+                 *     than being refused, so the length is not declared as a constraint:
+                 *     like limit, nothing validates it, and a declared constraint nobody
+                 *     enforces is one the generated clients would act on.
+                 */
+                q?: string;
+                /**
+                 * @description Opaque cursor of the next page, as the previous answer's next_cursor
+                 *     (ADR-0014). Absent on the first page. A cursor that does not match the
+                 *     request's own q answers 400 invalid_cursor.
+                 */
+                cursor?: components["parameters"]["Cursor"];
+                /**
+                 * @description Items per page. A value outside 1..100 is clamped to the nearest bound
+                 *     rather than refused, so the range is not declared as a constraint: there
+                 *     is no FieldErrorCode for a range, and ADR-0014 states 100 as a maximum
+                 *     and not as an error.
+                 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the student's subjects. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+        };
+    };
+    createSubject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubjectName"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subject"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    getSubject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subject. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subject"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    updateSubject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubjectName"];
+            };
+        };
+        responses: {
+            /** @description Renamed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subject"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
         };
     };

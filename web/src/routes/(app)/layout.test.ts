@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
 import { loadPage } from '#lib/navigation.js';
 import { json, problem, stubFetch, user } from '#lib/testing/http.js';
+import { notice } from '#lib/notice.svelte.js';
 import Layout from './+layout.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -18,6 +19,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.mocked(loadPage).mockClear();
 	vi.mocked(goto).mockClear();
+	notice.clear();
 });
 
 describe('logged-in layout', () => {
@@ -68,6 +70,27 @@ describe('logged-in layout', () => {
 		expect(conta.getAttribute('href')).toBe('/conta');
 		const actions = [...(conta.closest('nav') as HTMLElement).children].map((el) => el.textContent?.trim());
 		expect(actions).toEqual(['Conta', 'Sair']);
+	});
+
+	// The success notice of docs/wireframes.md lives here, once, for every screen that
+	// creates, renames, deletes or reports (item 0009 door 6).
+	it('carries one polite notice region', async () => {
+		stubFetch(json(200, user));
+		renderLayout();
+		await waitFor(() => expect(screen.getByText('child screen')).toBeTruthy());
+
+		// There before any action, and empty: a region inserted with its text is not announced.
+		const regions = screen.getAllByRole('status');
+		expect(regions).toHaveLength(1);
+		expect(regions[0].getAttribute('aria-live')).toBe('polite');
+		expect(regions[0].textContent?.trim()).toBe('');
+
+		const focused = document.activeElement;
+		notice.show('Disciplina criada');
+		await waitFor(() => expect(screen.getByRole('status').textContent?.trim()).toBe('Disciplina criada'));
+		// Polite, so it waits for a pause, and it never takes the focus away.
+		expect(screen.getAllByRole('status')).toHaveLength(1);
+		expect(document.activeElement).toBe(focused);
 	});
 
 	it('logs out with a full page load', async () => {

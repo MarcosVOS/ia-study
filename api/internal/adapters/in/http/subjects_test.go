@@ -1,0 +1,670 @@
+package http
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"uuid"
+)
+
+func subjectBody(name string) string {
+	b, _ := json.Marshal(map[string]string{"name": name})
+	return string(b)
+}
+
+// checkNameError requires a 422 whose errors are exactly one entry on name.
+func checkNameError(t *testing.T, label string, r response, code FieldErrorCode) {
+	t.Helper()
+	checkProblem(t, label, r, 422, ValidationFailed)
+	want := []FieldError{{Field: "name", Code: code}}
+	if r.problem.Errors == nil || !slices.Equal(*r.problem.Errors, want) {
+		t.Errorf("%s: errors %v, want %v", label, r.problem.Errors, want)
+	}
+}
+
+// checkSubjectBody requires exactly the keys id (a UUIDv7) and name.
+func checkSubjectBody(t *testing.T, label string, r response, name string) string {
+	t.Helper()
+	var body map[string]any
+	if err := json.Unmarshal(r.body, &body); err != nil {
+		t.Fatalf("%s: body %q: %v", label, r.body, err)
+	}
+	keys := make([]string, 0, len(body))
+	for k := range body {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	if !slices.Equal(keys, []string{"id", "name"}) {
+		t.Fatalf("%s: body %v, want exactly id and name", label, body)
+	}
+	if body["name"] != name {
+		t.Errorf("%s: name %q, want %q", label, body["name"], name)
+	}
+	id, err := uuid.Parse(body["id"].(string))
+	if err != nil || id[6]>>4 != 7 {
+		t.Fatalf("%s: id %v is not a UUIDv7 (%v)", label, body["id"], err)
+	}
+	return id.String()
+}
+
+// createSubject creates one subject through the route and returns its id.
+func (h accountHarness) createSubject(t *testing.T, token, name string) string {
+	t.Helper()
+	r := h.send(t, "POST", "/api/subjects", subjectBody(name), token, nil)
+	if r.code != 201 {
+		t.Fatalf("create %q: status %d body %s", name, r.code, r.body)
+	}
+	return checkSubjectBody(t, "create "+name, r, name)
+}
+
+// seedSubjects writes n subjects of the student straight to the database, for the list
+// fixtures: the names are Materia 001.. so the alphabetical order is the numeric one.
+func (h accountHarness) seedSubjects(t *testing.T, userID string, n int) {
+	t.Helper()
+	for i := 1; i <= n; i++ {
+		h.exec(t, `INSERT INTO subjects (id, user_id, name) VALUES ($1::uuid, $2::uuid, $3)`,
+			uuid.NewV7().String(), userID, fmt.Sprintf("Materia %03d", i))
+	}
+}
+
+// subjectList is one answer of GET /api/subjects.
+type subjectList struct {
+	Items []struct {
+		Id   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"items"`
+	NextCursor *string `json:"next_cursor"`
+}
+
+func (h accountHarness) list(t *testing.T, token, query string) subjectList {
+	t.Helper()
+	r := h.send(t, "GET", "/api/subjects"+query, "", token, nil)
+	if r.code != 200 {
+		t.Fatalf("list %q: status %d body %s", query, r.code, r.body)
+	}
+	var out subjectList
+	if err := json.Unmarshal(r.body, &out); err != nil {
+		t.Fatalf("list %q: body %q: %v", query, r.body, err)
+	}
+	// Exactly items and next_cursor, and exactly id and name inside an item: a field a
+	// later item adds to the answer by accident is a contract change, not a detail.
+	var raw struct {
+		Items []map[string]json.RawMessage `json:"items"`
+		Rest  map[string]json.RawMessage   `json:"-"`
+	}
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(r.body, &top); err != nil {
+		t.Fatal(err)
+	}
+	keys := make([]string, 0, len(top))
+	for k := range top {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	if !slices.Equal(keys, []string{"items", "next_cursor"}) {
+		t.Fatalf("list %q: body keys %v, want exactly items and next_cursor", query, keys)
+	}
+	if err := json.Unmarshal(r.body, &raw); err != nil {
+		t.Fatal(err)
+	}
+	for i, item := range raw.Items {
+		itemKeys := make([]string, 0, len(item))
+		for k := range item {
+			itemKeys = append(itemKeys, k)
+		}
+		slices.Sort(itemKeys)
+		if !slices.Equal(itemKeys, []string{"id", "name"}) {
+			t.Fatalf("list %q: item %d keys %v, want exactly id and name", query, i, itemKeys)
+		}
+	}
+	return out
+}
+
+func (l subjectList) names() []string {
+	out := make([]string, len(l.Items))
+	for i, it := range l.Items {
+		out[i] = it.Name
+	}
+	return out
+}
+
+const subjectPassword = "12345678"
+
+// TestCreateSubject covers POST /api/subjects at the boundary (US-06).
+func TestCreateSubject(t *testing.T) {
+	t.Run("created", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		id, token := h.signUp(t, "ana@x.com", subjectPassword)
+		r := h.send(t, "POST", "/api/subjects", subjectBody("  Gestão e Qualidade de Software  "), token, nil)
+		if r.code != 201 {
+			t.Fatalf("status %d body %s", r.code, r.body)
+		}
+		// The name is stored trimmed, and name_key is the database's.
+		created := checkSubjectBody(t, "created", r, "Gestão e Qualidade de Software")
+		var name, nameKey string
+		if err := h.pool.QueryRow(t.Context(),
+			`SELECT name, name_key FROM subjects WHERE id = $1::uuid AND user_id = $2::uuid`,
+			created, id).Scan(&name, &nameKey); err != nil {
+			t.Fatal(err)
+		}
+		if name != "Gestão e Qualidade de Software" {
+			t.Errorf("stored name %q", name)
+		}
+		if nameKey != "gestao e qualidade de software" {
+			t.Errorf("stored name_key %q, want %q", nameKey, "gestao e qualidade de software")
+		}
+	})
+
+	t.Run("name_required", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		for _, body := range []string{"{}", `{"name":""}`, `{"name":"   "}`, `{"name":"\t\n"}`} {
+			checkNameError(t, body, h.send(t, "POST", "/api/subjects", body, token, nil), Required)
+		}
+		if n := h.count(t, `SELECT count(*) FROM subjects`); n != 0 {
+			t.Errorf("subjects rows: %d, want 0", n)
+		}
+	})
+
+	t.Run("name_too_long", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		long := strings.Repeat("a", 101)
+		checkNameError(t, "101 characters", h.send(t, "POST", "/api/subjects", subjectBody(long), token, nil), TooLong)
+		if n := h.count(t, `SELECT count(*) FROM subjects`); n != 0 {
+			t.Errorf("subjects rows: %d, want 0", n)
+		}
+		// 100 accented characters are 100 characters, not 200 bytes.
+		accented := strings.Repeat("ç", 100)
+		if r := h.send(t, "POST", "/api/subjects", subjectBody(accented), token, nil); r.code != 201 {
+			t.Fatalf("100 accented characters: status %d body %s", r.code, r.body)
+		}
+	})
+
+	t.Run("name_taken", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		h.createSubject(t, token, "Gestão e Qualidade de Software")
+		// The same name without accents, in another case, and decomposed (NFD).
+		for _, name := range []string{
+			"Gestão e Qualidade de Software",
+			"gestao e qualidade de software",
+			"GESTÃO E QUALIDADE DE SOFTWARE",
+			"Gesta\u0303o e Qualidade de Software",
+		} {
+			r := h.send(t, "POST", "/api/subjects", subjectBody(name), token, nil)
+			checkProblem(t, name, r, 409, SubjectNameTaken)
+		}
+		if n := h.count(t, `SELECT count(*) FROM subjects`); n != 1 {
+			t.Errorf("subjects rows: %d, want 1", n)
+		}
+	})
+
+	t.Run("per_student", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, ana := h.signUp(t, "ana@x.com", subjectPassword)
+		_, bob := h.signUp(t, "bob@x.com", subjectPassword)
+		h.createSubject(t, ana, "Gestão e Qualidade de Software")
+		h.createSubject(t, bob, "Gestão e Qualidade de Software")
+		for label, token := range map[string]string{"ana": ana, "bob": bob} {
+			if got := h.list(t, token, "").names(); !slices.Equal(got, []string{"Gestão e Qualidade de Software"}) {
+				t.Errorf("%s sees %v, want only their own subject", label, got)
+			}
+		}
+	})
+
+	t.Run("unauthenticated", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		h.signUp(t, "ana@x.com", subjectPassword)
+		for label, token := range map[string]string{"no cookie": "", "unknown cookie": "not-a-session"} {
+			r := h.send(t, "POST", "/api/subjects", subjectBody("Redes"), token, nil)
+			checkProblem(t, label, r, 401, Unauthenticated)
+		}
+		if n := h.count(t, `SELECT count(*) FROM subjects`); n != 0 {
+			t.Errorf("subjects rows: %d, want 0", n)
+		}
+	})
+
+	t.Run("malformed", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		for _, body := range []string{"{not json", `{"name":42}`} {
+			checkProblem(t, body, h.send(t, "POST", "/api/subjects", body, token, nil), 400, MalformedRequest)
+		}
+		if n := h.count(t, `SELECT count(*) FROM subjects`); n != 0 {
+			t.Errorf("subjects rows: %d, want 0", n)
+		}
+	})
+}
+
+// TestListSubjects covers GET /api/subjects at the boundary (US-07, RF-18, RF-19).
+func TestListSubjects(t *testing.T) {
+	t.Run("ordered", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		// Created out of order, and two that differ only by accents.
+		for _, name := range []string{"Redes de Computadores", "Álgebra", "Banco de Dados", "Algebra Linear"} {
+			h.createSubject(t, token, name)
+		}
+		got := h.list(t, token, "").names()
+		want := []string{"Álgebra", "Algebra Linear", "Banco de Dados", "Redes de Computadores"}
+		if !slices.Equal(got, want) {
+			t.Errorf("order:\n got %v\nwant %v", got, want)
+		}
+		if l := h.list(t, token, ""); l.NextCursor != nil {
+			t.Errorf("next_cursor %v on the last page, want null", *l.NextCursor)
+		}
+	})
+
+	t.Run("empty", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		r := h.send(t, "GET", "/api/subjects", "", token, nil)
+		if r.code != 200 {
+			t.Fatalf("status %d body %s", r.code, r.body)
+		}
+		// An empty array, never null, so the screen can read items.length.
+		if got := string(r.body); !strings.Contains(got, `"items":[]`) {
+			t.Errorf("body %s, want items []", got)
+		}
+		if l := h.list(t, token, ""); l.NextCursor != nil {
+			t.Errorf("next_cursor %v, want null", *l.NextCursor)
+		}
+	})
+
+	t.Run("limit", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		id, token := h.signUp(t, "ana@x.com", subjectPassword)
+		h.seedSubjects(t, id, 3)
+		two := h.list(t, token, "?limit=2")
+		if len(two.Items) != 2 || two.NextCursor == nil {
+			t.Errorf("limit=2: %d items, next_cursor %v, want 2 items and a cursor", len(two.Items), two.NextCursor)
+		}
+		three := h.list(t, token, "?limit=3")
+		if len(three.Items) != 3 || three.NextCursor != nil {
+			t.Errorf("limit=3: %d items, next_cursor %v, want 3 items and no cursor", len(three.Items), three.NextCursor)
+		}
+	})
+
+	t.Run("limit_bounds", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		id, token := h.signUp(t, "ana@x.com", subjectPassword)
+		h.seedSubjects(t, id, 101)
+		if got := len(h.list(t, token, "").Items); got != 50 {
+			t.Errorf("no limit: %d items, want the default 50", got)
+		}
+		for _, q := range []string{"?limit=0", "?limit=-1"} {
+			if got := len(h.list(t, token, q).Items); got != 1 {
+				t.Errorf("%s: %d items, want 1, the nearest bound", q, got)
+			}
+		}
+		if got := len(h.list(t, token, "?limit=101").Items); got != 100 {
+			t.Errorf("limit=101: %d items, want 100, the nearest bound", got)
+		}
+	})
+
+	t.Run("pages", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		id, token := h.signUp(t, "ana@x.com", subjectPassword)
+		h.seedSubjects(t, id, 51)
+		// Two names sharing a prefix, and two differing only after the 50th character.
+		long := strings.Repeat("z", 50)
+		for _, name := range []string{"Materia 001 extra", long + "a", long + "b"} {
+			h.createSubject(t, token, name)
+		}
+
+		seen := []string{}
+		query, pages := "?limit=10", 0
+		for {
+			page := h.list(t, token, query)
+			seen = append(seen, page.names()...)
+			pages++
+			if page.NextCursor == nil {
+				break
+			}
+			if pages > 20 {
+				t.Fatal("the walk did not end")
+			}
+			query = "?limit=10&cursor=" + *page.NextCursor
+		}
+		if pages != 6 {
+			t.Errorf("%d pages over 54 subjects with limit=10, want 6", pages)
+		}
+		if len(seen) != 54 {
+			t.Errorf("%d items over the walk, want 54", len(seen))
+		}
+		sorted := slices.Clone(seen)
+		slices.Sort(sorted)
+		if slices.Compact(slices.Clone(sorted)) == nil || len(slices.Compact(sorted)) != 54 {
+			t.Errorf("the walk repeated an item: %v", seen)
+		}
+		whole := h.list(t, token, "?limit=100")
+		if !slices.Equal(seen, whole.names()) {
+			t.Errorf("the pages and the single page disagree:\n got %v\nwant %v", seen, whole.names())
+		}
+	})
+
+	t.Run("invalid_cursor", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		id, token := h.signUp(t, "ana@x.com", subjectPassword)
+		h.seedSubjects(t, id, 3)
+		bad := map[string]string{
+			"not base64url":       "not-base64url!",
+			"not the object":      base64.RawURLEncoding.EncodeToString([]byte(`{"x":1}`)),
+			"id is not a uuid":    base64.RawURLEncoding.EncodeToString([]byte(`{"k":"materia 001","i":"abc","q":""}`)),
+			"name_key is missing": base64.RawURLEncoding.EncodeToString([]byte(`{"k":"","i":"` + uuid.NewV7().String() + `","q":""}`)),
+		}
+		for label, cursor := range bad {
+			r := h.send(t, "GET", "/api/subjects?cursor="+cursor, "", token, nil)
+			checkProblem(t, label, r, 400, InvalidCursor)
+		}
+	})
+
+	t.Run("cursor_bound_to_q", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		for _, name := range []string{"Gestão e Qualidade de Software", "Gestão de Projetos", "Redes"} {
+			h.createSubject(t, token, name)
+		}
+		page := h.list(t, token, "?q=gestao&limit=1")
+		if page.NextCursor == nil {
+			t.Fatal("q=gestao with limit=1 gave no next_cursor")
+		}
+		cursor := *page.NextCursor
+		for label, query := range map[string]string{
+			"without q":      "?limit=1&cursor=" + cursor,
+			"with another q": "?q=redes&limit=1&cursor=" + cursor,
+		} {
+			r := h.send(t, "GET", "/api/subjects"+query, "", token, nil)
+			checkProblem(t, label, r, 400, InvalidCursor)
+		}
+		if r := h.send(t, "GET", "/api/subjects?q=gestao&limit=1&cursor="+cursor, "", token, nil); r.code != 200 {
+			t.Errorf("replayed with the same q: status %d body %s", r.code, r.body)
+		}
+	})
+
+	t.Run("search", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		for _, name := range []string{"Gestão e Qualidade de Software", "Banco de Dados", "Redes de Computadores"} {
+			h.createSubject(t, token, name)
+		}
+		cases := map[string][]string{
+			"?q=gestao+qualidade": {"Gestão e Qualidade de Software"},
+			"?q=qualidade":        {"Gestão e Qualidade de Software"},
+			"?q=QUALIDADE+gestao": {"Gestão e Qualidade de Software"},
+			"?q=dados":            {"Banco de Dados"},
+			"?q=gestao+redes":     {},
+			"?q=de":               {"Banco de Dados", "Gestão e Qualidade de Software", "Redes de Computadores"},
+		}
+		for query, want := range cases {
+			got := h.list(t, token, query).names()
+			if len(got) == 0 && len(want) == 0 {
+				continue
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s:\n got %v\nwant %v", query, got, want)
+			}
+		}
+	})
+
+	t.Run("search_edges", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		id, token := h.signUp(t, "ana@x.com", subjectPassword)
+		h.createSubject(t, token, "Redes de Computadores")
+		// Past one page, so "the same next_cursor" compares two cursors and not two nulls.
+		h.seedSubjects(t, id, 51)
+		if got := h.list(t, token, "?q=zzz").names(); len(got) != 0 {
+			t.Errorf("q=zzz: %v, want nothing", got)
+		}
+		if l := h.list(t, token, "?q=zzz"); l.NextCursor != nil {
+			t.Errorf("q=zzz: next_cursor %v, want null", *l.NextCursor)
+		}
+		// Only whitespace is not a search.
+		blank := h.list(t, token, "?q=%20%20")
+		none := h.list(t, token, "")
+		if !slices.Equal(blank.names(), none.names()) {
+			t.Errorf("q of spaces: %v, want the whole list %v", blank.names(), none.names())
+		}
+		if none.NextCursor == nil {
+			t.Fatal("the fixture fits in one page, so the next_cursor comparison would prove nothing")
+		}
+		if blank.NextCursor == nil || *blank.NextCursor != *none.NextCursor {
+			t.Errorf("q of spaces: next_cursor %v, want the same as no q %q", blank.NextCursor, *none.NextCursor)
+		}
+		// A term with the wildcards of LIKE matches them literally, not as wildcards.
+		if got := h.list(t, token, "?q=%25").names(); len(got) != 0 {
+			t.Errorf("q=%%: %v, want nothing", got)
+		}
+		// Longer than any name can be: accepted and matching nothing, which is what the
+		// contract describes now that it declares no length for q.
+		if got := h.list(t, token, "?q="+strings.Repeat("a", 250)).names(); len(got) != 0 {
+			t.Errorf("a 250-character q: %v, want nothing", got)
+		}
+	})
+
+	t.Run("per_student", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, ana := h.signUp(t, "ana@x.com", subjectPassword)
+		_, bob := h.signUp(t, "bob@x.com", subjectPassword)
+		h.createSubject(t, ana, "Gestão e Qualidade de Software")
+		h.createSubject(t, ana, "Banco de Dados")
+		h.createSubject(t, bob, "Redes de Computadores")
+		h.createSubject(t, bob, "Gestão de Projetos")
+		if got := h.list(t, ana, "").names(); len(got) != 2 {
+			t.Errorf("ana sees %v, want her 2 subjects", got)
+		}
+		if n := h.count(t, `SELECT count(*) FROM subjects`); n != 4 {
+			t.Errorf("subjects rows: %d, want 4", n)
+		}
+		// A search that matches the other student's subject finds nothing.
+		if got := h.list(t, ana, "?q=projetos").names(); len(got) != 0 {
+			t.Errorf("ana searching for bob's subject: %v, want nothing", got)
+		}
+	})
+
+	t.Run("unauthenticated", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		for label, token := range map[string]string{"no cookie": "", "unknown cookie": "not-a-session"} {
+			checkProblem(t, label, h.send(t, "GET", "/api/subjects", "", token, nil), 401, Unauthenticated)
+		}
+	})
+}
+
+// TestGetSubject covers GET /api/subjects/{subject_id} at the boundary (US-08).
+func TestGetSubject(t *testing.T) {
+	t.Run("own", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		id := h.createSubject(t, token, "Gestão e Qualidade de Software")
+		r := h.send(t, "GET", "/api/subjects/"+id, "", token, nil)
+		if r.code != 200 {
+			t.Fatalf("status %d body %s", r.code, r.body)
+		}
+		if got := checkSubjectBody(t, "own", r, "Gestão e Qualidade de Software"); got != id {
+			t.Errorf("id %s, want %s", got, id)
+		}
+	})
+
+	t.Run("not_found", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, ana := h.signUp(t, "ana@x.com", subjectPassword)
+		_, bob := h.signUp(t, "bob@x.com", subjectPassword)
+		other := h.createSubject(t, bob, "Redes de Computadores")
+		unknown := uuid.NewV7().String()
+		ofOther := h.send(t, "GET", "/api/subjects/"+other, "", ana, nil)
+		checkProblem(t, "another student's subject", ofOther, 404, NotFound)
+		nobodys := h.send(t, "GET", "/api/subjects/"+unknown, "", ana, nil)
+		checkProblem(t, "an id nobody has", nobodys, 404, NotFound)
+		// The same answer, so the body does not say the subject exists.
+		a, b := ofOther.problem, nobodys.problem
+		a.RequestId, b.RequestId = "", ""
+		if a != b {
+			t.Errorf("another student's subject answers %+v, an unknown id %+v", a, b)
+		}
+	})
+
+	t.Run("bad_id", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		r := h.send(t, "GET", "/api/subjects/not-a-uuid", "", token, nil)
+		checkProblem(t, "not a uuid", r, 400, MalformedRequest)
+	})
+}
+
+// TestUpdateSubject covers PATCH /api/subjects/{subject_id} at the boundary (US-08).
+func TestUpdateSubject(t *testing.T) {
+	t.Run("renamed", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		id := h.createSubject(t, token, "Gestao")
+		var createdAt string
+		if err := h.pool.QueryRow(t.Context(),
+			`SELECT created_at::text FROM subjects WHERE id = $1::uuid`, id).Scan(&createdAt); err != nil {
+			t.Fatal(err)
+		}
+		r := h.send(t, "PATCH", "/api/subjects/"+id, subjectBody("  Qualidade de Software  "), token, nil)
+		if r.code != 200 {
+			t.Fatalf("status %d body %s", r.code, r.body)
+		}
+		if got := checkSubjectBody(t, "renamed", r, "Qualidade de Software"); got != id {
+			t.Errorf("id %s, want %s", got, id)
+		}
+		var name, nameKey, after string
+		if err := h.pool.QueryRow(t.Context(),
+			`SELECT name, name_key, created_at::text FROM subjects WHERE id = $1::uuid`, id).
+			Scan(&name, &nameKey, &after); err != nil {
+			t.Fatal(err)
+		}
+		if name != "Qualidade de Software" || nameKey != "qualidade de software" {
+			t.Errorf("stored %q / %q", name, nameKey)
+		}
+		if after != createdAt {
+			t.Errorf("created_at changed: %s, want %s", after, createdAt)
+		}
+	})
+
+	t.Run("own_name_key", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		id := h.createSubject(t, token, "gestao")
+		r := h.send(t, "PATCH", "/api/subjects/"+id, subjectBody("Gestão"), token, nil)
+		if r.code != 200 {
+			t.Fatalf("correcting the accents: status %d body %s", r.code, r.body)
+		}
+		checkSubjectBody(t, "own name_key", r, "Gestão")
+		// The very same text is a rename too.
+		if r := h.send(t, "PATCH", "/api/subjects/"+id, subjectBody("Gestão"), token, nil); r.code != 200 {
+			t.Fatalf("the same name: status %d body %s", r.code, r.body)
+		}
+	})
+
+	t.Run("name_taken", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		first := h.createSubject(t, token, "Gestão e Qualidade de Software")
+		h.createSubject(t, token, "Banco de Dados")
+		r := h.send(t, "PATCH", "/api/subjects/"+first, subjectBody("banco de dados"), token, nil)
+		checkProblem(t, "the other subject's name", r, 409, SubjectNameTaken)
+		if got := h.list(t, token, "").names(); !slices.Equal(got, []string{"Banco de Dados", "Gestão e Qualidade de Software"}) {
+			t.Errorf("after the refusal: %v, want both names unchanged", got)
+		}
+	})
+
+	t.Run("validation", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		id := h.createSubject(t, token, "Gestão")
+		for _, body := range []string{"{}", `{"name":"   "}`} {
+			checkNameError(t, body, h.send(t, "PATCH", "/api/subjects/"+id, body, token, nil), Required)
+		}
+		long := subjectBody(strings.Repeat("a", 101))
+		checkNameError(t, "101 characters", h.send(t, "PATCH", "/api/subjects/"+id, long, token, nil), TooLong)
+
+		// The 400 of the Surface: a path id that is not a uuid, and a body that is not
+		// the shape the contract declares. Both are malformed requests, not field errors.
+		checkProblem(t, "not a uuid",
+			h.send(t, "PATCH", "/api/subjects/not-a-uuid", subjectBody("Qualidade"), token, nil), 400, MalformedRequest)
+		for _, body := range []string{"{", `{"name":42}`} {
+			checkProblem(t, "malformed "+body,
+				h.send(t, "PATCH", "/api/subjects/"+id, body, token, nil), 400, MalformedRequest)
+		}
+
+		if got := h.list(t, token, "").names(); !slices.Equal(got, []string{"Gestão"}) {
+			t.Errorf("after the refusals: %v, want the name unchanged", got)
+		}
+	})
+
+	t.Run("other_student", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, ana := h.signUp(t, "ana@x.com", subjectPassword)
+		_, bob := h.signUp(t, "bob@x.com", subjectPassword)
+		other := h.createSubject(t, bob, "Redes de Computadores")
+		// Ownership is decided before the name rules, whatever the body carries.
+		for label, body := range map[string]string{
+			"a valid body":    subjectBody("Minha"),
+			"an empty name":   `{"name":""}`,
+			"a name too long": subjectBody(strings.Repeat("a", 101)),
+		} {
+			r := h.send(t, "PATCH", "/api/subjects/"+other, body, ana, nil)
+			checkProblem(t, label, r, 404, NotFound)
+		}
+		if got := h.list(t, bob, "").names(); !slices.Equal(got, []string{"Redes de Computadores"}) {
+			t.Errorf("bob's subject after ana's attempts: %v", got)
+		}
+	})
+}
+
+// TestContractIsolation is the isolation test of RNF-18: every operation of the contract
+// that takes an id answers 404 not_found for an id of another student. The list comes
+// from the contract, so a route added by a later item joins the test by itself; an
+// operation this test does not know how to build a request for fails it by name, which
+// is the cue for the item that added it to register it here.
+func TestContractIsolation(t *testing.T) {
+	h := newAccountHarness(t, false)
+	_, ana := h.signUp(t, "ana@x.com", subjectPassword)
+	_, bob := h.signUp(t, "bob@x.com", subjectPassword)
+
+	// One row of every kind the student owns, created by bob, each keyed by the path
+	// parameter it answers. Items 0011 onwards add their own.
+	owned := map[string]string{
+		"subject_id": h.createSubject(t, bob, "Redes de Computadores"),
+	}
+	// The body each writing operation needs; a read needs none.
+	bodies := map[string]string{
+		"PATCH /subjects/{subject_id}": subjectBody("Minha disciplina"),
+	}
+
+	found := 0
+	for _, op := range operations(t) {
+		params := pathParam.FindAllString(op.path, -1)
+		if len(params) == 0 {
+			continue
+		}
+		found++
+		path := op.path
+		for _, param := range params {
+			name := strings.Trim(param, "{}")
+			id, ok := owned[name]
+			if !ok {
+				t.Errorf("%s %s takes %s and this test has no row of another student for it: create one in owned", op.method, op.path, param)
+				continue
+			}
+			path = strings.Replace(path, param, id, 1)
+		}
+		key := op.method + " " + op.path
+		body, ok := bodies[key]
+		if !ok && (op.method == "POST" || op.method == "PATCH" || op.method == "PUT") {
+			t.Errorf("%s needs a body and this test has none: add one in bodies", key)
+			continue
+		}
+		r := h.send(t, op.method, "/api"+path, body, ana, nil)
+		checkProblem(t, key+" with another student's id", r, 404, NotFound)
+	}
+	if found < 2 {
+		t.Fatalf("the contract walk found %d operations with an id, want at least the two of item 0009", found)
+	}
+}

@@ -15,8 +15,17 @@ import (
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/health"
 	httpin "github.com/MarcosVOS/ia-study/api/internal/adapters/in/http"
+	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 )
+
+// served is the Options every assembly has to carry: one service per aggregate. These
+// tests are about the telemetry wiring and never reach a service, so the zero value of
+// each is enough to get past the startup gate of handlers.
+func served() httpin.Options {
+	return httpin.Options{Accounts: &account.Service{}, Subjects: &subject.Service{}}
+}
 
 func TestHealthNotInstrumented(t *testing.T) {
 	spans := tracetest.NewInMemoryExporter()
@@ -30,7 +39,10 @@ func TestHealthNotInstrumented(t *testing.T) {
 	}
 	defer tel.Shutdown()
 	ok := func(context.Context) error { return nil }
-	public, internal := handlers(tel, httpin.Options{}, health.Checks{"postgres": ok, "storage": ok})
+	public, internal, err := handlers(tel, served(), health.Checks{"postgres": ok, "storage": ok})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	signals := func() (nSpans, nPoints, nLines int) {
 		var rm metricdata.ResourceMetrics
@@ -70,7 +82,10 @@ func TestProblemRequestIDMatchesTrace(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tel.Shutdown()
-	public, _ := handlers(tel, httpin.Options{}, health.Checks{})
+	public, _, err := handlers(tel, served(), health.Checks{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	rec := httptest.NewRecorder()
 	public.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/nope", nil))
 	var problem struct {
@@ -91,5 +106,43 @@ func TestProblemRequestIDMatchesTrace(t *testing.T) {
 	}
 	if access["request_id"] != problem.RequestID {
 		t.Fatalf("access log request_id %v, problem %q", access["request_id"], problem.RequestID)
+	}
+}
+
+// TestOptionsCarrySubjects is the startup configuration of C17: the subject service is
+// built once and reached by every assembly. The api cannot build a handler without it -
+// handlers refuses the Options - so a route that would answer 500 is impossible, and the
+// test harness of internal/adapters/in/http carries the same Options, which is what the
+// HTTP checks exercise.
+func TestOptionsCarrySubjects(t *testing.T) {
+	tel, err := telemetry.New(context.Background(), telemetry.Options{Service: "api", Stdout: &bytes.Buffer{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tel.Shutdown()
+
+	if _, _, err := handlers(tel, served(), health.Checks{}); err != nil {
+		t.Fatalf("Options carrying both services: %v, want nil", err)
+	}
+
+	for name, o := range map[string]httpin.Options{
+		"no subjects": {Accounts: &account.Service{}},
+		"no accounts": {Subjects: &subject.Service{}},
+		"neither":     {},
+	} {
+		public, internal, err := handlers(tel, o, health.Checks{})
+		if err == nil {
+			t.Errorf("%s: handlers returned no error, so the api would start and serve a route that answers 500", name)
+			continue
+		}
+		if public != nil || internal != nil {
+			t.Errorf("%s: handlers returned a handler alongside the error", name)
+		}
+		if !strings.Contains(err.Error(), "service") {
+			t.Errorf("%s: error %q does not name what is missing", name, err)
+		}
+	}
+	if err := (httpin.Options{Accounts: &account.Service{}}).Validate(); err == nil || !strings.Contains(err.Error(), "subjects") {
+		t.Errorf("Validate without the subject service: %v, want an error naming subjects", err)
 	}
 }

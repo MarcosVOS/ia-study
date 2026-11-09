@@ -133,6 +133,7 @@ func TestDeleteAccount(t *testing.T) {
 		// A row in every table the deletion must empty, so the counts below are not
 		// assertions about tables that were empty all along.
 		e.exec(t, `INSERT INTO password_resets (id, user_id) VALUES (uuidv7(), $1::uuid)`, u.ID.String())
+		e.exec(t, `INSERT INTO subjects (id, user_id, name) VALUES (uuidv7(), $1::uuid, 'Gestão e Qualidade de Software')`, u.ID.String())
 		e.failures(t, "race@x.com", 1)
 		filled := map[string]int{"login_attempts": e.count(t, `SELECT count(*) FROM login_attempts WHERE email = $1`, "race@x.com")}
 		for _, table := range testsupport.OwnedTables(t, e.pool) {

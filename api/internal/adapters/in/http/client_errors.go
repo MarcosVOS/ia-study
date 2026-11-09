@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	appsubject "github.com/MarcosVOS/ia-study/api/internal/app/subject"
 )
 
 var requestIDFormat = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -15,6 +16,7 @@ var requestIDFormat = regexp.MustCompile(`^[0-9a-f]{32}$`)
 type server struct {
 	logger         *slog.Logger
 	accounts       *account.Service
+	subjects       *appsubject.Service
 	insecureCookie bool
 }
 

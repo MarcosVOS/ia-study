@@ -15,13 +15,15 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app"
+	"github.com/MarcosVOS/ia-study/api/internal/domain/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/user"
 )
 
 // Constraints maps each domain constraint's name to the domain error its violation
 // means (ADR-0021, rule 4). Each item that adds a constraint adds its entry.
 var Constraints = map[string]error{
-	"users_email_key": user.ErrEmailTaken,
+	"users_email_key":               user.ErrEmailTaken,
+	"subjects_user_id_name_key_key": subject.ErrNameTaken,
 }
 
 var _ app.UnitOfWork = (*UnitOfWork)(nil)

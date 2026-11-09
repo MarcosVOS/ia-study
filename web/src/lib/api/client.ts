@@ -8,6 +8,9 @@ export type Problem = components['schemas']['Problem'];
 export type ErrorCode = components['schemas']['ErrorCode'];
 export type FieldErrorCode = components['schemas']['FieldErrorCode'];
 export type ClientError = components['schemas']['ClientError'];
+export type Subject = components['schemas']['Subject'];
+export type SubjectSummary = components['schemas']['SubjectSummary'];
+export type SubjectList = components['schemas']['SubjectList'];
 
 type Fetch = (input: Request) => Promise<Response>;
 
