@@ -1,7 +1,7 @@
 # The application image (ADR-0020): api, worker and migrate in one image. The
 # executable is chosen by the command, e.g. `docker run <image> worker`.
 
-FROM golang:1.27.3-trixie AS build
+FROM golang:1.27.4-trixie AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
