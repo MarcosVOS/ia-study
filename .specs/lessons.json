@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 12,
+  "next_id": 16,
   "lessons": [
     {
       "id": "L-001",
@@ -202,6 +202,78 @@
       ],
       "created": "2026-10-29T15:09:15Z",
       "last_seen": "2026-10-29T15:09:15Z"
+    },
+    {
+      "id": "L-012",
+      "key": "gate_fail::before a check cites go test run with a subtest name run it and read the count a pattern that matches no subtest exits 0 with no tests to run which is a green check with no test behind it",
+      "text": "Before a check cites go test -run with a subtest name, run it and read the count: a pattern that matches no subtest exits 0 with '[no tests to run]', which is a green check with no test behind it.",
+      "signal": "gate_fail",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "documents"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "api/internal/adapters/in/http/subjects_test.go:537 (api)"
+      ],
+      "created": "2026-11-17T22:36:55Z",
+      "last_seen": "2026-11-17T22:36:55Z"
+    },
+    {
+      "id": "L-013",
+      "key": "surviving_mutant::a count that filters by status needs a case with rows of another status in the same subject or dropping the filter leaves every assertion green",
+      "text": "A count that filters by status needs a case with rows of another status in the same subject, or dropping the filter leaves every assertion green.",
+      "signal": "surviving_mutant",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "documents"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "api/internal/adapters/out/postgres/db/subjects.sql.go:63 (api)"
+      ],
+      "created": "2026-11-17T22:36:55Z",
+      "last_seen": "2026-11-17T22:36:55Z"
+    },
+    {
+      "id": "L-014",
+      "key": "spec_deviation::name the test policy row s file from the code that decides not from the adapter that runs it a dispatch moved into the service layer leaves its branch rows with no own layer proof",
+      "text": "Name the Test policy row's file from the code that decides, not from the adapter that runs it: a dispatch moved into the service layer leaves its branch rows with no own-layer proof.",
+      "signal": "spec_deviation",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "documents"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "api/internal/app/document/document.go:296 (api)"
+      ],
+      "created": "2026-11-17T22:36:55Z",
+      "last_seen": "2026-11-17T22:36:55Z"
+    },
+    {
+      "id": "L-015",
+      "key": "gate_fail::a new migration takes over the last migration from the previous item s test run the whole package not only the proofs a check names because a regression inside an unnamed existing test is invisible to a per proof run",
+      "text": "A new migration takes over 'the last migration' from the previous item's test: run the whole package, not only the proofs a check names, because a regression inside an unnamed existing test is invisible to a per-proof run.",
+      "signal": "gate_fail",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "documents"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "api/migrations/migrations_test.go:110 (api)"
+      ],
+      "created": "2026-11-17T22:36:55Z",
+      "last_seen": "2026-11-17T22:36:55Z"
     }
   ]
 }
