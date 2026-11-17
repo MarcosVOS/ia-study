@@ -107,6 +107,7 @@ student through their owner, so the account deletion cascade reaches them.
 | 3. The object key | `documents/<document_id>.pdf`, the id being the UUIDv7 primary key | A key carrying the subject id or the filename: both change (rename, re-upload) and the object would have to be moved, and the filename is text the student typed |
 | 4. The job identity | River job kind `document.process` in queue `documents`, args `{"document_id": "<uuid>"}` | One kind per outcome: the kind is stored in `river_job` rows and is in flight across a deploy, so splitting it later leaves queued jobs no worker claims |
 | 5. The processing metric | Histogram `document.processing.duration`, unit `s`, attribute `status` with `ready` or `rejected`, recorded from `documents.created_at` to the terminal write | A counter per outcome plus a mean: RNF-05 is a p95 and a mean cannot be turned into one afterwards |
+| 6. The status-to-field equivalences | `CHECK ((status = 'ready') = (page_count IS NOT NULL))` and `CHECK ((status = 'rejected') = (rejection_reason IS NOT NULL))`, with `CHECK (page_count BETWEEN 1 AND 300)` | Leaving the pairing to the application: both tables outlive this feature's code, and the generator of item 0017 reads `page_count` to pick pages from a `ready` PDF, so a row that is `ready` with no count becomes a nil dereference in an item that cannot see this one |
 
 - The `TextExtractor` port, the service and the adapter packages are placement: the repo's
   conventions already answer where they go, and a refactor moves them.
