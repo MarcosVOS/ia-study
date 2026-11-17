@@ -352,6 +352,28 @@ func TestListSubjects(t *testing.T) {
 		}
 	})
 
+	// The count of T-05: only the PDFs a session can use, which is the ready ones.
+	t.Run("ready_document_count", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		id := h.createSubject(t, token, "Gestão e Qualidade de Software")
+
+		if n := readyCount(t, h, token, id); n != 0 {
+			t.Errorf("ready_document_count with no PDF = %d, want 0", n)
+		}
+		for _, name := range []string{"a.pdf", "b.pdf", "c.pdf"} {
+			if r := h.upload(t, token, id, name, pdf(1)); r.code != 201 {
+				t.Fatalf("upload %s: status %d body %s", name, r.code, r.body)
+			}
+		}
+		h.exec(t, `UPDATE documents SET status = 'ready', page_count = 1 WHERE name IN ('a.pdf', 'b.pdf')`)
+		h.exec(t, `UPDATE documents SET status = 'rejected', rejection_reason = 'corrupted' WHERE name = 'c.pdf'`)
+
+		if n := readyCount(t, h, token, id); n != 2 {
+			t.Errorf("ready_document_count = %d, want 2: only the ready ones", n)
+		}
+	})
+
 	t.Run("invalid_cursor", func(t *testing.T) {
 		h := newAccountHarness(t, false)
 		id, token := h.signUp(t, "ana@x.com", subjectPassword)
@@ -491,6 +513,33 @@ func TestGetSubject(t *testing.T) {
 		}
 		if got := checkSubjectBody(t, "own", r, "Gestão e Qualidade de Software"); got != id {
 			t.Errorf("id %s, want %s", got, id)
+		}
+	})
+
+	// The count of docs/api-map.md#recursos: every PDF of the subject, in any status.
+	t.Run("document_count", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		id := h.createSubject(t, token, "Gestão e Qualidade de Software")
+
+		if n := documentCount(t, h.send(t, "GET", "/api/subjects/"+id, "", token, nil)); n != 0 {
+			t.Errorf("document_count of a subject with no PDF = %d, want 0", n)
+		}
+		for _, name := range []string{"a.pdf", "b.pdf", "c.pdf"} {
+			if r := h.upload(t, token, id, name, pdf(1)); r.code != 201 {
+				t.Fatalf("upload %s: status %d body %s", name, r.code, r.body)
+			}
+		}
+		h.exec(t, `UPDATE documents SET status = 'ready', page_count = 1 WHERE name IN ('a.pdf', 'b.pdf')`)
+		h.exec(t, `UPDATE documents SET status = 'rejected', rejection_reason = 'corrupted' WHERE name = 'c.pdf'`)
+
+		if n := documentCount(t, h.send(t, "GET", "/api/subjects/"+id, "", token, nil)); n != 3 {
+			t.Errorf("document_count = %d, want 3: it counts every status", n)
+		}
+		// The rename answers the same count as reading the subject does.
+		renamed := h.send(t, "PATCH", "/api/subjects/"+id, subjectBody("Qualidade de Software"), token, nil)
+		if n := documentCount(t, renamed); n != 3 {
+			t.Errorf("document_count after the rename = %d, want 3", n)
 		}
 	})
 

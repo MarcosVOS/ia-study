@@ -110,6 +110,11 @@ func TestPasswordAndUnreadable(t *testing.T) {
 // A run that hangs is killed by the timeout, and its failure is not the PDF's: a
 // deadline exceeded earns a new attempt instead of refusing the file (ADR-0008, rule 5).
 func TestExtractTimeout(t *testing.T) {
+	// The value of ADR-0023: 30 s, which a run reaches only when it is stuck.
+	if pdftotext.DefaultTimeout != 30*time.Second {
+		t.Errorf("DefaultTimeout is %v, want 30s (ADR-0023)", pdftotext.DefaultTimeout)
+	}
+
 	e := pdftotext.Extractor{Timeout: time.Millisecond}
 	// A PDF large enough that the extraction cannot finish within a millisecond.
 	path := write(t, "big.pdf", testsupport.PDF(pages(300)...))

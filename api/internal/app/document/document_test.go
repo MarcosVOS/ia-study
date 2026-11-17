@@ -160,3 +160,122 @@ func TestUploadRowAndJobAreOneTransaction(t *testing.T) {
 		t.Errorf("%d jobs after the enqueue failed, want 0", jobs)
 	}
 }
+
+// fakeExtractor answers what the test says the PDF has, so the rows of the refusal
+// dispatch that no real PDF reaches - a page count the extraction then disagrees with,
+// and a PDF with no page at all - get an asserted case of their own (Test policy: the
+// dispatch decides, and it owes one case per row at its own layer).
+type fakeExtractor struct {
+	count int
+	texts []string
+	err   error
+	calls int
+}
+
+func (f *fakeExtractor) PageCount(context.Context, string) (int, error) {
+	return f.count, f.err
+}
+
+func (f *fakeExtractor) Pages(context.Context, string) ([]string, error) {
+	f.calls++
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.texts, nil
+}
+
+// TestProcessRefusalDispatch is the own-layer test of Process: one asserted case per row
+// of the dispatch, over a PDF that is really stored and a database that really writes.
+func TestProcessRefusalDispatch(t *testing.T) {
+	pool := testsupport.Postgres(t)
+	cfg := testsupport.Storage(t)
+	store := s3.NewStore(s3.NewClient(cfg), cfg.Bucket)
+	uow, err := postgres.NewUnitOfWork(pool, postgres.Constraints)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	userID, subjectID := uuid.NewV7(), uuid.NewV7()
+	if _, err := pool.Exec(ctx, `INSERT INTO users (id, email, password_hash) VALUES ($1, 'ana@x.com', 'h')`, userID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO subjects (id, user_id, name) VALUES ($1, $2, 'Gestão')`, subjectID, userID); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, c := range []struct {
+		name       string
+		extractor  *fakeExtractor
+		lastTry    bool
+		wantStatus document.Status
+		wantReason document.Reason
+		wantPages  int
+		extracts   int
+	}{
+		{
+			name:       "no page at all",
+			extractor:  &fakeExtractor{count: 0},
+			wantStatus: document.Rejected, wantReason: document.Corrupted,
+		},
+		{
+			name:       "fewer texts than pages",
+			extractor:  &fakeExtractor{count: 3, texts: []string{"uma", "duas"}},
+			wantStatus: document.Rejected, wantReason: document.Corrupted, extracts: 1,
+		},
+		{
+			name:       "over the page limit",
+			extractor:  &fakeExtractor{count: 301},
+			wantStatus: document.Rejected, wantReason: document.TooManyPages,
+		},
+		{
+			name: "pages with text",
+			extractor: &fakeExtractor{count: 2, texts: []string{
+				strings.Repeat("qualidade ", 20), strings.Repeat("software ", 20),
+			}},
+			wantStatus: document.Ready, wantPages: 2, extracts: 1,
+		},
+		{
+			name:       "the extraction keeps failing on the last attempt",
+			extractor:  &fakeExtractor{err: errors.New("the storage is unreachable")},
+			lastTry:    true,
+			wantStatus: document.Rejected, wantReason: document.ProcessingFailed,
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			svc := appdocument.New(uow, store, c.extractor)
+			data := testsupport.PDF("Qualidade de Software")
+			doc, err := svc.Upload(ctx, userID, subjectID, c.name+".pdf", strings.NewReader(string(data)), int64(len(data)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := svc.Process(ctx, doc.ID, c.lastTry)
+			if err != nil {
+				t.Fatalf("Process: %v", err)
+			}
+			if out.Status != c.wantStatus || out.Reason != c.wantReason {
+				t.Errorf("Process answered %s/%s, want %s/%s", out.Status, out.Reason, c.wantStatus, c.wantReason)
+			}
+			if out.Since.IsZero() {
+				t.Error("the outcome carries no instant to measure RNF-05 from")
+			}
+			var status, reason string
+			var pages int
+			if err := pool.QueryRow(ctx, `SELECT d.status, coalesce(d.rejection_reason, ''),
+				(SELECT count(*)::int FROM pages p WHERE p.document_id = d.id)
+				FROM documents d WHERE d.id = $1`, doc.ID).Scan(&status, &reason, &pages); err != nil {
+				t.Fatal(err)
+			}
+			if status != string(c.wantStatus) || reason != string(c.wantReason) {
+				t.Errorf("the row is %s/%s, want %s/%s", status, reason, c.wantStatus, c.wantReason)
+			}
+			if pages != c.wantPages {
+				t.Errorf("%d pages rows, want %d", pages, c.wantPages)
+			}
+			// A PDF over the page limit, and one with no page, are refused without the
+			// text ever being extracted.
+			if c.extractor.calls != c.extracts {
+				t.Errorf("the extraction ran %d times, want %d", c.extractor.calls, c.extracts)
+			}
+		})
+	}
+}

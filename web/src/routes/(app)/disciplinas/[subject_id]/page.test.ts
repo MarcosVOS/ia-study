@@ -251,6 +251,29 @@ describe('T-06 Disciplina', () => {
 		]);
 	});
 
+	// The five reasons of RF-14, each with the sentence of docs/wireframes.md: a student
+	// who cannot see why the PDF was refused has nothing to do about it.
+	it('T-06 names every refusal reason', async () => {
+		const reasons = [
+			['scanned', 'PDF escaneado. Só PDFs com texto selecionável.'],
+			['corrupted', 'PDF corrompido. Envie o arquivo de novo.'],
+			['password_protected', 'PDF protegido por senha. Envie uma cópia sem senha.'],
+			['too_many_pages', 'PDF com mais de 300 páginas. Divida o arquivo.'],
+			['processing_failed', 'Não foi possível processar. Envie de novo.']
+		] as const;
+		const items = reasons.map(([reason], i) =>
+			document_(`aula-0${i + 1}.pdf`, { status: 'rejected', rejection_reason: reason })
+		);
+		stubFetch(...screenAnswers({ items, next_cursor: null }, { ...subject, document_count: 5 }));
+		render(Page);
+
+		const list = await screen.findByRole('list', { name: 'PDFs' });
+		const states = [...list.querySelectorAll('li .state')].map((el) =>
+			(el.textContent ?? '').replace(/\s+/g, ' ').trim()
+		);
+		expect(states).toEqual(reasons.map(([, message]) => `Recusado: ${message}`));
+	});
+
 	it('T-06 lifts the rejected PDFs', async () => {
 		// Out of the alphabetical order of RF-19: what needs the student's attention is
 		// first, and the rest keeps the order the API answered.

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	nethttp "net/http"
@@ -300,6 +301,26 @@ func TestCreateDocument(t *testing.T) {
 		}
 	})
 
+	t.Run("storage_unreachable", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		id := h.createSubject(t, token, "Gestão e Qualidade de Software")
+		// The object is written before the row (ADR-0007), so a storage that refuses it
+		// leaves no PDF in the database and no job in the queue.
+		h.store.fail = errors.New("the bucket is unreachable")
+
+		r := h.upload(t, token, id, "aula-01.pdf", pdf(1))
+		if r.code != 500 {
+			t.Fatalf("status %d body %s, want 500", r.code, r.body)
+		}
+		if n := h.documentRows(t); n != 0 {
+			t.Errorf("%d documents rows after the storage failed, want 0", n)
+		}
+		if n := h.count(t, `SELECT count(*) FROM river_job WHERE kind = 'document.process'`); n != 0 {
+			t.Errorf("%d jobs after the storage failed, want 0", n)
+		}
+	})
+
 	t.Run("no_file_part", func(t *testing.T) {
 		h := newAccountHarness(t, false)
 		_, token := h.signUp(t, "ana@x.com", subjectPassword)
@@ -527,44 +548,6 @@ func TestListDocuments(t *testing.T) {
 			t.Fatalf("another student's subject: status %d code %q, want 404 not_found", r.code, r.problem.Code)
 		}
 	})
-}
-
-// The counts of docs/api-map.md#recursos, which T-05 and T-06 read.
-func TestSubjectDocumentCounts(t *testing.T) {
-	h := newAccountHarness(t, false)
-	_, token := h.signUp(t, "ana@x.com", subjectPassword)
-	id := h.createSubject(t, token, "Gestão e Qualidade de Software")
-
-	sub := checkSubjectBody(t, "subject with no PDF", h.send(t, "GET", "/api/subjects/"+id, "", token, nil),
-		"Gestão e Qualidade de Software")
-	_ = sub
-	if n := documentCount(t, h.send(t, "GET", "/api/subjects/"+id, "", token, nil)); n != 0 {
-		t.Errorf("document_count of a subject with no PDF = %d, want 0", n)
-	}
-	if n := readyCount(t, h, token, id); n != 0 {
-		t.Errorf("ready_document_count with no PDF = %d, want 0", n)
-	}
-
-	for _, name := range []string{"a.pdf", "b.pdf", "c.pdf"} {
-		if r := h.upload(t, token, id, name, pdf(1)); r.code != 201 {
-			t.Fatalf("upload %s: status %d body %s", name, r.code, r.body)
-		}
-	}
-	h.exec(t, `UPDATE documents SET status = 'ready', page_count = 1 WHERE name IN ('a.pdf', 'b.pdf')`)
-	h.exec(t, `UPDATE documents SET status = 'rejected', rejection_reason = 'corrupted' WHERE name = 'c.pdf'`)
-
-	// document_count counts every status; ready_document_count only the ready ones.
-	if n := documentCount(t, h.send(t, "GET", "/api/subjects/"+id, "", token, nil)); n != 3 {
-		t.Errorf("document_count = %d, want 3: it counts every status", n)
-	}
-	if n := readyCount(t, h, token, id); n != 2 {
-		t.Errorf("ready_document_count = %d, want 2: only the ready ones", n)
-	}
-	// The rename answers the same counts as reading the subject does.
-	renamed := h.send(t, "PATCH", "/api/subjects/"+id, subjectBody("Qualidade de Software"), token, nil)
-	if n := documentCount(t, renamed); n != 3 {
-		t.Errorf("document_count after the rename = %d, want 3", n)
-	}
 }
 
 func documentCount(t *testing.T, r response) int {

@@ -3,7 +3,10 @@
 Profile: standard
 Plan: `.specs/features/documents/plan.md`
 
-46 checks in 4 slices · 5 one-way doors · 0 open, of which 0 block
+51 checks in 4 slices · 6 one-way doors · 0 open, of which 0 block
+
+Round 2 of the verification added C47 to C51: the five gaps the Verifier found had no
+proof, and each one's claim was already named in the plan or in a Swept row.
 
 ## Checks
 
@@ -48,6 +51,9 @@ Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestDocumentNameRa
 Proof: `go -C api test ./migrations -run 'TestDocumentsMigrationConstraints' -count=1`
 Proof: `go -C api test ./migrations -run 'TestDocumentsMigrationDown' -count=1`
 
+**C47** - The migration pairs each status with the field only it fills: `ready` with a page count of 1 to 300 and nothing else, `rejected` with one of the five reasons and nothing else (door 6)
+Proof: `go -C api test ./migrations -run 'TestDocumentsMigrationConstraints' -count=1`
+
 ### S2 - processing takes a PDF to ready or rejected · 9 files · 118 KB · ~30k
 
 **C11** - A 15-page PDF whose pages carry text becomes `ready` with `page_count` 15 and exactly 15 `pages` rows numbered 1 to 15, written in one transaction (AC 9)
@@ -90,6 +96,15 @@ Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestProcessDocumentReco
 **C23** - Running the job twice for the same document leaves exactly `page_count` pages
 Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestProcessDocument/rerun_is_idempotent' -count=1`
 
+**C48** - Every row of the refusal dispatch has an asserted case at its own layer: no page at all and fewer texts than pages are `corrupted`, over 300 pages is `too_many_pages` without the text being extracted, pages with text are `ready`, and an extraction that keeps failing on the last attempt is `processing_failed` (Test policy: the dispatch decides)
+Proof: `go -C api test ./internal/app/document -run 'TestProcessRefusalDispatch' -count=1`
+
+**C49** - A storage that refuses the object leaves no `documents` row and no job, because the object is written first (ADR-0007)
+Proof: `go -C api test ./internal/adapters/in/http -run 'TestCreateDocument/storage_unreachable' -count=1`
+
+**C50** - The extraction's timeout is 30 seconds (ADR-0023)
+Proof: `go -C api test ./internal/adapters/out/pdftotext -run 'TestExtractTimeout' -count=1`
+
 **C24** - In DEV, a 300-page PDF of at most 20 MB is `ready` within 10 seconds of the upload's answer (AC 18, RNF-05)
 Proof: `tests/dev/dev_env_test.sh document_ready_under_10s`
 
@@ -122,6 +137,9 @@ Proof: `go -C api test ./internal/adapters/in/http -run 'TestListSubjects/ready_
 
 **C33** - Deleting the account removes the student's `documents` and `pages` rows, and the row-count assertion fails if a new table of the student is left out
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestAccountDeletionLeavesNoRow' -count=1`
+
+**C51** - Each of the five reasons of RF-14 reads on T-06 as the sentence of `docs/wireframes.md`, and not as the code of the API (ADR-0013)
+Proof: `npm --prefix web test -- -t "T-06 names every refusal reason"`
 
 **C45** - Adding `ready_document_count` keeps the subject list answering exactly `items` and `next_cursor`, with an item's key set extended to exactly `id`, `name` and `ready_document_count`, and keeps `400 invalid_cursor` on a foreign cursor (AC 24)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestListSubjects/ordered' -count=1`
@@ -172,6 +190,9 @@ Proof: `npm --prefix web test -- -t "T-06 uploads at most three files at a time"
 | `GET /api/subjects/{subject_id}` statuses (2) | 200 C31 · 404 C30 | - |
 | `GET /api/subjects` statuses (2) | 200 C32 · 400 C45 | - |
 | `rejection_reason` values (5) | `scanned` C13 · `corrupted` C18 · `password_protected` C17 · `too_many_pages` C16 · `processing_failed` C19 | - |
+| refusal messages on T-06 (5) | C51, table-driven over all 5 | - |
+| refusal dispatch rows at its own layer (5) | C48, table-driven over all 5 | - |
+| status-to-field equivalences (2) | `ready` to `page_count` C47 · `rejected` to `rejection_reason` C47 | - |
 | scanned rule edges (4) | 0 of 15 significant C13 · 10 of 15 C14 · exactly half C15 · 49 against 50 characters C15 | - |
 | page-count bound of RNF-07 (2 edges) | 300 C16 · 301 C16 | - |
 | document status transitions (3) | `processing` to `ready` C11 · `processing` to `rejected` C13 · `processing` to nothing, the row is gone C21 | - |
@@ -203,14 +224,14 @@ rows add.
 Evidence:
 
 - `internal/domain/document`: the scanned rule has 2 branch points and 4 interesting edges (none significant, half, over half, the 50-character threshold) -> decides
-- `internal/adapters/in/jobs` document worker: dispatches over 6 outcomes (ready, scanned, too_many_pages, password_protected, corrupted, processing_failed) plus the missing-document guard and the attempt-number guard, 8 branch points -> decides
+- `internal/app/document`: the refusal dispatch lives here, not in the jobs adapter that runs it - it decides over 6 outcomes (ready, scanned, too_many_pages, password_protected, corrupted, processing_failed) plus the missing-document guard and the attempt-number guard, 8 branch points -> decides. The worker itself forwards the outcome to the metric -> instrumentation
 - `internal/adapters/out/pdftotext`: maps exit status and standard error onto 3 outcomes and splits pages on the form feed, 4 branch points -> decides
 - `internal/adapters/in/http/documents.go`: an entry point that rejects 4 inputs and maps 5 statuses, no rule of its own -> entry point that decides nothing
 - `internal/adapters/out/postgres/documents.go`: forwards to generated queries with no conditional -> instrumentation, covered by C26, C34 and the migration checks
 - closest analogue in the repo: `internal/app/account/password_reset.go` with `internal/adapters/in/jobs/jobs_test.go`, the same shape of a job whose failure becomes a domain state, already proven at both levels
 
-Cost: 6 proofs at their own layer (C12, C14, C15, C19, C20, C23) across 3 files, on top of the
-boundary proofs. Without these rows, the scanned rule and the refusal dispatch are proven only by
+Cost: 7 proofs at their own layer (C12, C14, C15, C19, C20, C23, C48) across 4 files, on top of
+the boundary proofs. Without these rows, the scanned rule and the refusal dispatch are proven only by
 the end-to-end path that happens to traverse them, and a second branch being wrong cannot fail
 those tests.
 
@@ -222,7 +243,7 @@ those tests.
 - authorization: C30, over the existing `authenticate` middleware of item 0006
 - concurrency: C9
 - data lifecycle: C33; an object orphaned by a database failure is n/a - item 0015 owns the hourly cleanup, which ADR-0007 accepts
-- dependency failure: C2 for a storage write that fails before any row, C19 for a storage read that keeps failing
+- dependency failure: C49 for a storage write that fails before any row, C19 and C48 for a storage read that keeps failing
 - state transitions: C11, C13, C21
 - observability: C22
 
