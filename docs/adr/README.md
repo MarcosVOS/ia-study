@@ -26,6 +26,7 @@ Um ADR por decisão difícil de reverter. Um ADR aceito não é editado para mud
 | [0020](0020-containers.md) | Containers: dependências no Docker Compose, aplicação direto na máquina no DEV | Aceito; MinIO substituído pelo SeaweedFS (0022) |
 | [0021](0021-hexagonal-architecture.md) | Arquitetura hexagonal no back-end | Aceito |
 | [0022](0022-seaweedfs-dev-storage.md) | SeaweedFS no lugar do MinIO no DEV e nos testes, com o aws-sdk-go-v2 | Aceito |
+| [0023](0023-pdftotext-text-extraction.md) | `pdftotext` do Poppler para extrair o texto das páginas do PDF | Aceito |
 
 ## Modelo
 

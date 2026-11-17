@@ -239,5 +239,4 @@ As URLs das telas ficam em português, porque o aluno as vê; as rotas da API, e
 | Pendência | Bloqueia | Quando |
 | --------- | -------- | ------ |
 | Provedor e modelo de IA (ADR) | O adaptador `ai` e as vagas do worker de questões (ADR-0008) | Spike 0016 do backlog |
-| Extração de texto do PDF (ADR) | O adaptador `TextExtractor`; o `pdftotext` é a candidata (ADR-0009) | Depois de um teste com PDFs reais da disciplina |
 | Hospedagem (ADR) | Produção: domínio, armazenamento, e-mail, coletor, registry da imagem | Fase 4 do roadmap |
