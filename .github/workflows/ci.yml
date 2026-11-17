@@ -150,6 +150,9 @@ jobs:
         with:
           go-version-file: api/go.mod
           cache-dependency-path: api/go.sum
+      # poppler-utils is what the worker extracts text with (ADR-0023), and the image
+      # carries it; qpdf builds the password-protected PDF of the refusal tests.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils qpdf
       - run: go -C api test ./... -count=1
 
   migrations:

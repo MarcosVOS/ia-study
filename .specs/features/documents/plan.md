@@ -72,6 +72,8 @@ The upload answers before the job runs, and nothing pushes the result to the scr
 | stored data | nothing to migrate: `documents` and `pages` are new and empty, and `subjects` is untouched. The counts are computed, not stored |
 | config | `WORKER_QUEUES` in `.env.example` becomes `documents=4,email=4` (ADR-0008). A DEV worker started from an existing `.env` serves no document job, and every upload stays `processing` until that file is updated — the readme's DEV section says so |
 | tests | the account-deletion cascade test of 0008 gains `documents` and `pages`; the RNF-18 isolation test gains the three routes of `Surface` |
+| CI | the `Testes Go` job installs `poppler-utils`, because the extraction tests run the binary the image carries, and `qpdf`, which builds the password-protected PDF of one refusal |
+| front-end | `PaginatedList` gains an optional `order`, which T-06 uses to lift the rejected PDFs; T-05 and T-11 keep the order the API answered |
 | contract | `openapi.yaml` gains the three routes, the `Document` schema and the two count fields; `web/src/lib/api/errors.ts` gains `not_a_pdf`, `file_too_large` and `document_name_taken` |
 
 ## Relations

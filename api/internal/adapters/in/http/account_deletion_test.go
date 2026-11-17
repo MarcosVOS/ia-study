@@ -211,11 +211,15 @@ func (h accountHarness) logIn(t *testing.T, email, password string) string {
 // something to delete in every table ownedTables finds. Items 0009 onwards extend it.
 func (h accountHarness) fillAccount(t *testing.T, email, password string) {
 	t.Helper()
-	token := h.logIn(t, email, password) // a second sessions row
-	h.resetLink(t, email, "1 hour")      // a password_resets row
-	if r := h.send(t, "POST", "/api/subjects", subjectBody("Gestão e Qualidade de Software"), token, nil); r.code != 201 {
-		t.Fatalf("fill subjects for %s: status %d body %s", email, r.code, r.body) // a subjects row
-	}
+	token := h.logIn(t, email, password)                                     // a second sessions row
+	h.resetLink(t, email, "1 hour")                                          // a password_resets row
+	subjectID := h.createSubject(t, token, "Gestão e Qualidade de Software") // a subjects row
+	doc := checkDocumentBody(t, "fill documents for "+email,
+		h.upload(t, token, subjectID, "aula-01.pdf", pdf(2))) // a documents row
+	// A pages row, which only the worker writes: here the fixture stands in for it.
+	h.exec(t, `UPDATE documents SET status = 'ready', page_count = 2 WHERE id = $1::uuid`, doc.ID)
+	h.exec(t, `INSERT INTO pages (id, document_id, number, text)
+		VALUES (uuidv7(), $1::uuid, 1, 'texto da página 1'), (uuidv7(), $1::uuid, 2, 'texto da página 2')`, doc.ID)
 	// Last: a login succeeded clears the attempts of the email, so the refused one has
 	// to come after every login this fixture makes.
 	h.send(t, "POST", "/api/sessions", credentials(email, "x"), "", nil) // a login_attempts row

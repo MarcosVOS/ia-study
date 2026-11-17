@@ -27,7 +27,9 @@ func (q *Queries) CreateSubject(ctx context.Context, arg CreateSubjectParams) er
 }
 
 const findSubject = `-- name: FindSubject :one
-SELECT id, user_id, name FROM subjects WHERE user_id = $1 AND id = $2
+SELECT s.id, s.user_id, s.name,
+  (SELECT count(*) FROM documents d WHERE d.subject_id = s.id)::int AS document_count
+FROM subjects s WHERE s.user_id = $1 AND s.id = $2
 `
 
 type FindSubjectParams struct {
@@ -36,27 +38,37 @@ type FindSubjectParams struct {
 }
 
 type FindSubjectRow struct {
-	ID     pgtype.UUID
-	UserID pgtype.UUID
-	Name   string
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	Name          string
+	DocumentCount int32
 }
 
+// The counts of docs/api-map.md#recursos are read here and never stored, so they cannot
+// drift from the tables that hold the data.
 func (q *Queries) FindSubject(ctx context.Context, arg FindSubjectParams) (FindSubjectRow, error) {
 	row := q.db.QueryRow(ctx, findSubject, arg.UserID, arg.ID)
 	var i FindSubjectRow
-	err := row.Scan(&i.ID, &i.UserID, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.DocumentCount,
+	)
 	return i, err
 }
 
 const listSubjects = `-- name: ListSubjects :many
-SELECT id, user_id, name, name_key FROM subjects
-WHERE user_id = $1
-  AND (name_key, id) > ($2::text, $3::uuid)
+SELECT s.id, s.user_id, s.name, s.name_key,
+  (SELECT count(*) FROM documents d WHERE d.subject_id = s.id AND d.status = 'ready')::int AS ready_document_count
+FROM subjects s
+WHERE s.user_id = $1
+  AND (s.name_key, s.id) > ($2::text, $3::uuid)
   AND NOT EXISTS (
     SELECT 1 FROM unnest($4::text[]) AS term
-    WHERE strpos(name_key, immutable_unaccent(lower(term))) = 0
+    WHERE strpos(s.name_key, immutable_unaccent(lower(term))) = 0
   )
-ORDER BY name_key, id
+ORDER BY s.name_key, s.id
 LIMIT $5
 `
 
@@ -69,10 +81,11 @@ type ListSubjectsParams struct {
 }
 
 type ListSubjectsRow struct {
-	ID      pgtype.UUID
-	UserID  pgtype.UUID
-	Name    string
-	NameKey string
+	ID                 pgtype.UUID
+	UserID             pgtype.UUID
+	Name               string
+	NameKey            string
+	ReadyDocumentCount int32
 }
 
 // One page of a student's subjects, in the order of RF-19 with the id as the
@@ -100,6 +113,7 @@ func (q *Queries) ListSubjects(ctx context.Context, arg ListSubjectsParams) ([]L
 			&i.UserID,
 			&i.Name,
 			&i.NameKey,
+			&i.ReadyDocumentCount,
 		); err != nil {
 			return nil, err
 		}
@@ -112,25 +126,32 @@ func (q *Queries) ListSubjects(ctx context.Context, arg ListSubjectsParams) ([]L
 }
 
 const renameSubject = `-- name: RenameSubject :one
-UPDATE subjects SET name = $3 WHERE user_id = $1 AND id = $2
-RETURNING id, user_id, name
+UPDATE subjects SET name = $1 WHERE user_id = $2 AND subjects.id = $3
+RETURNING subjects.id, subjects.user_id, subjects.name,
+  (SELECT count(*) FROM documents d WHERE d.subject_id = subjects.id)::int AS document_count
 `
 
 type RenameSubjectParams struct {
+	Name   string
 	UserID pgtype.UUID
 	ID     pgtype.UUID
-	Name   string
 }
 
 type RenameSubjectRow struct {
-	ID     pgtype.UUID
-	UserID pgtype.UUID
-	Name   string
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	Name          string
+	DocumentCount int32
 }
 
 func (q *Queries) RenameSubject(ctx context.Context, arg RenameSubjectParams) (RenameSubjectRow, error) {
-	row := q.db.QueryRow(ctx, renameSubject, arg.UserID, arg.ID, arg.Name)
+	row := q.db.QueryRow(ctx, renameSubject, arg.Name, arg.UserID, arg.ID)
 	var i RenameSubjectRow
-	err := row.Scan(&i.ID, &i.UserID, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.DocumentCount,
+	)
 	return i, err
 }

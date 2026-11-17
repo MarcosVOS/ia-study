@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	appdocument "github.com/MarcosVOS/ia-study/api/internal/app/document"
 	appsubject "github.com/MarcosVOS/ia-study/api/internal/app/subject"
 )
 
@@ -17,6 +18,7 @@ type server struct {
 	logger         *slog.Logger
 	accounts       *account.Service
 	subjects       *appsubject.Service
+	documents      *appdocument.Service
 	insecureCookie bool
 }
 

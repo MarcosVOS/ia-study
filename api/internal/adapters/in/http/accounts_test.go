@@ -22,6 +22,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/argon2"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
@@ -31,7 +32,8 @@ var base64url43 = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 
 type accountHarness struct {
 	harness
-	pool *pgxpool.Pool
+	pool  *pgxpool.Pool
+	store *memoryStore
 }
 
 // newAccountHarness builds the handler as the api serves it, through NewPublicHandler,
@@ -53,10 +55,14 @@ func newAccountHarness(t *testing.T, insecureCookie bool) accountHarness {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tel.Shutdown() })
+	store := &memoryStore{}
+	// The routes of this package never extract text: the worker does, and its own tests
+	// run the real pdftotext over the real storage (ADR-0017).
 	h.h = tel.Middleware(NewPublicHandler(Options{
-		Logger: tel.Logger(), Accounts: accounts, Subjects: subject.New(uow), InsecureCookie: insecureCookie,
+		Logger: tel.Logger(), Accounts: accounts, Subjects: subject.New(uow),
+		Documents: document.New(uow, store, nil), InsecureCookie: insecureCookie,
 	}))
-	return accountHarness{harness: h, pool: pool}
+	return accountHarness{harness: h, pool: pool, store: store}
 }
 
 // send runs one request with optional session cookie and extra headers.

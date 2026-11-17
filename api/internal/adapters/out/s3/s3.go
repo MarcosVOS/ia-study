@@ -3,11 +3,13 @@ package s3
 
 import (
 	"context"
+	"io"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
+	"github.com/MarcosVOS/ia-study/api/internal/app"
 	"github.com/MarcosVOS/ia-study/api/internal/config"
 )
 
@@ -30,4 +32,38 @@ func BucketCheck(client *s3.Client, bucket string) func(context.Context) error {
 		_, err := client.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String(bucket)})
 		return err
 	}
+}
+
+// Store implements app.ObjectStore on one bucket (ADR-0007): the uploaded PDFs, under a
+// key derived from the PDF's id.
+type Store struct {
+	client *s3.Client
+	bucket string
+}
+
+var _ app.ObjectStore = Store{}
+
+// NewStore binds a client to the bucket its objects live in.
+func NewStore(client *s3.Client, bucket string) Store {
+	return Store{client: client, bucket: bucket}
+}
+
+// Put stores size bytes read from body under key. The size is required: the request is
+// signed, and a stream of unknown length would have to be buffered again here.
+func (s Store) Put(ctx context.Context, key string, body io.Reader, size int64) error {
+	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket: aws.String(s.bucket), Key: aws.String(key), Body: body, ContentLength: &size,
+	})
+	return err
+}
+
+// Get opens what key holds; the caller closes it.
+func (s Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
+	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.bucket), Key: aws.String(key),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out.Body, nil
 }

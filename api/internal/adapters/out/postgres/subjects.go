@@ -25,28 +25,34 @@ func (r subjects) Create(ctx context.Context, s subject.Subject) error {
 	})
 }
 
-func (r subjects) FindByID(ctx context.Context, userID, id uuid.UUID) (subject.Subject, bool, error) {
+func (r subjects) FindByID(ctx context.Context, userID, id uuid.UUID) (app.SubjectDetailRow, bool, error) {
 	row, err := r.q.FindSubject(ctx, db.FindSubjectParams{UserID: pgUUID(userID), ID: pgUUID(id)})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return subject.Subject{}, false, nil
+		return app.SubjectDetailRow{}, false, nil
 	}
 	if err != nil {
-		return subject.Subject{}, false, err
+		return app.SubjectDetailRow{}, false, err
 	}
-	return subject.Subject{ID: row.ID.Bytes, UserID: row.UserID.Bytes, Name: row.Name}, true, nil
+	return app.SubjectDetailRow{
+		Subject:       subject.Subject{ID: row.ID.Bytes, UserID: row.UserID.Bytes, Name: row.Name},
+		DocumentCount: int(row.DocumentCount),
+	}, true, nil
 }
 
-func (r subjects) Rename(ctx context.Context, userID, id uuid.UUID, name string) (subject.Subject, bool, error) {
+func (r subjects) Rename(ctx context.Context, userID, id uuid.UUID, name string) (app.SubjectDetailRow, bool, error) {
 	row, err := r.q.RenameSubject(ctx, db.RenameSubjectParams{
 		UserID: pgUUID(userID), ID: pgUUID(id), Name: name,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return subject.Subject{}, false, nil
+		return app.SubjectDetailRow{}, false, nil
 	}
 	if err != nil {
-		return subject.Subject{}, false, err
+		return app.SubjectDetailRow{}, false, err
 	}
-	return subject.Subject{ID: row.ID.Bytes, UserID: row.UserID.Bytes, Name: row.Name}, true, nil
+	return app.SubjectDetailRow{
+		Subject:       subject.Subject{ID: row.ID.Bytes, UserID: row.UserID.Bytes, Name: row.Name},
+		DocumentCount: int(row.DocumentCount),
+	}, true, nil
 }
 
 func (r subjects) List(ctx context.Context, p app.SubjectPage) ([]app.SubjectRow, error) {
@@ -68,8 +74,9 @@ func (r subjects) List(ctx context.Context, p app.SubjectPage) ([]app.SubjectRow
 	out := make([]app.SubjectRow, len(rows))
 	for i, row := range rows {
 		out[i] = app.SubjectRow{
-			Subject: subject.Subject{ID: row.ID.Bytes, UserID: row.UserID.Bytes, Name: row.Name},
-			NameKey: row.NameKey,
+			Subject:            subject.Subject{ID: row.ID.Bytes, UserID: row.UserID.Bytes, Name: row.Name},
+			NameKey:            row.NameKey,
+			ReadyDocumentCount: int(row.ReadyDocumentCount),
 		}
 	}
 	return out, nil

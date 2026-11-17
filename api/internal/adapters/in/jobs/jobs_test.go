@@ -15,15 +15,19 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	httpin "github.com/MarcosVOS/ia-study/api/internal/adapters/in/http"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/jobs"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/argon2"
+	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/pdftotext"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
+	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/s3"
 	"github.com/MarcosVOS/ia-study/api/internal/app"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/redact"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
@@ -56,15 +60,24 @@ type stack struct {
 	h         http.Handler
 	pool      *pgxpool.Pool
 	mail      *mailer
+	store     app.ObjectStore
 	stdout    *bytes.Buffer
 	spans     *tracetest.InMemoryExporter
+	metrics   *sdkmetric.ManualReader
 	completed <-chan *river.Event
 }
 
 func newStack(t *testing.T) stack {
 	t.Helper()
-	s := stack{pool: testsupport.Postgres(t), mail: &mailer{}, stdout: &bytes.Buffer{}, spans: tracetest.NewInMemoryExporter()}
-	tel, err := telemetry.New(context.Background(), telemetry.Options{Service: "api", Stdout: s.stdout, SpanExporter: s.spans})
+	s := stack{
+		pool: testsupport.Postgres(t), mail: &mailer{}, stdout: &bytes.Buffer{},
+		spans: tracetest.NewInMemoryExporter(), metrics: sdkmetric.NewManualReader(),
+	}
+	storage := testsupport.Storage(t)
+	s.store = s3.NewStore(s3.NewClient(storage), storage.Bucket)
+	tel, err := telemetry.New(context.Background(), telemetry.Options{
+		Service: "api", Stdout: s.stdout, SpanExporter: s.spans, MetricReader: s.metrics,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,12 +90,17 @@ func newStack(t *testing.T) stack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.h = tel.Middleware(httpin.NewPublicHandler(httpin.Options{Logger: tel.Logger(), Accounts: accounts, Subjects: subject.New(uow), InsecureCookie: true}))
+	documents := document.New(uow, s.store, pdftotext.Extractor{})
+	s.h = tel.Middleware(httpin.NewPublicHandler(httpin.Options{
+		Logger: tel.Logger(), Accounts: accounts, Subjects: subject.New(uow),
+		Documents: documents, InsecureCookie: true,
+	}))
 
 	client, err := jobs.NewClient(s.pool, jobs.Options{
-		Queues: map[string]int{"email": 4},
-		Resets: account.NewResets(uow, s.mail, "http://localhost:5173"),
-		Logger: tel.Logger(),
+		Queues:    map[string]int{"email": 4, "documents": 4},
+		Resets:    account.NewResets(uow, s.mail, "http://localhost:5173"),
+		Documents: documents,
+		Logger:    tel.Logger(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +152,10 @@ func (s stack) waitForMail(t *testing.T, n int) []app.Message {
 var linkRE = regexp.MustCompile(`http://localhost:5173/nova-senha#token=([A-Za-z0-9_-]{43})`)
 
 func TestClientConfig(t *testing.T) {
-	c := jobs.Config(jobs.Options{Queues: map[string]int{"email": 4, "documents": 2}})
+	c, err := jobs.Config(jobs.Options{Queues: map[string]int{"email": 4, "documents": 2}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	got := map[string]int{}
 	for name, q := range c.Queues {
 		got[name] = q.MaxWorkers

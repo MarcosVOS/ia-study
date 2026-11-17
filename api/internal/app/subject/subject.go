@@ -8,15 +8,19 @@ import (
 	"uuid"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app"
+	"github.com/MarcosVOS/ia-study/api/internal/app/listing"
 	domain "github.com/MarcosVOS/ia-study/api/internal/domain/subject"
 )
 
-// Page sizes of the list (ADR-0014): a limit outside the range is clamped, because the
-// contract has no field-error code for a range.
+// The page size and the cursor are the ones every list shares (ADR-0014).
 const (
-	DefaultLimit = 50
-	MaxLimit     = 100
+	DefaultLimit = listing.DefaultLimit
+	MaxLimit     = listing.MaxLimit
 )
+
+// ErrInvalidCursor is listing's, re-exported so a caller of this service handles one
+// error value (ADR-0014).
+var ErrInvalidCursor = listing.ErrInvalidCursor
 
 // Service runs the subject use cases.
 type Service struct{ uow app.UnitOfWork }
@@ -26,33 +30,41 @@ func New(uow app.UnitOfWork) *Service { return &Service{uow: uow} }
 
 // Create creates the student's subject. The unique index decides a repeated name, so a
 // concurrent pair of requests cannot both win (invariant 3).
-func (s *Service) Create(ctx context.Context, userID uuid.UUID, name string) (domain.Subject, error) {
+func (s *Service) Create(ctx context.Context, userID uuid.UUID, name string) (Detail, error) {
 	name = domain.NormalizeName(name)
 	if err := domain.ValidateName(name); err != nil {
-		return domain.Subject{}, err
+		return Detail{}, err
 	}
 	sub := domain.Subject{ID: uuid.NewV7(), UserID: userID, Name: name}
 	if err := s.uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
 		return tx.Subjects().Create(ctx, sub)
 	}); err != nil {
-		return domain.Subject{}, err
+		return Detail{}, err
 	}
-	return sub, nil
+	// A subject that has just been created holds no PDF yet.
+	return Detail{Subject: sub}, nil
 }
 
-// Get reads one subject of the student; another student's id is ErrNotFound, the same as
-// an id nobody has (RF-39).
-func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (domain.Subject, error) {
-	var out domain.Subject
+// Detail is a subject with the counts its screen shows (docs/api-map.md#recursos). The
+// counts are read, never stored, and grow with the items that create their data.
+type Detail struct {
+	Subject       domain.Subject
+	DocumentCount int
+}
+
+// Get reads one subject of the student with its counts; another student's id is
+// ErrNotFound, the same as an id nobody has (RF-39).
+func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (Detail, error) {
+	var out Detail
 	err := s.uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
-		sub, found, err := tx.Subjects().FindByID(ctx, userID, id)
+		row, found, err := tx.Subjects().FindByID(ctx, userID, id)
 		if err != nil {
 			return err
 		}
 		if !found {
 			return domain.ErrNotFound
 		}
-		out = sub
+		out = Detail{Subject: row.Subject, DocumentCount: row.DocumentCount}
 		return nil
 	})
 	return out, err
@@ -61,9 +73,9 @@ func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (domain.Subject
 // Rename changes the name of the student's subject and nothing else (US-08). Ownership
 // is decided before the name rules, so another student's id answers not-found whatever
 // the body carries.
-func (s *Service) Rename(ctx context.Context, userID, id uuid.UUID, name string) (domain.Subject, error) {
+func (s *Service) Rename(ctx context.Context, userID, id uuid.UUID, name string) (Detail, error) {
 	name = domain.NormalizeName(name)
-	var out domain.Subject
+	var out Detail
 	err := s.uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
 		if _, found, err := tx.Subjects().FindByID(ctx, userID, id); err != nil {
 			return err
@@ -73,14 +85,14 @@ func (s *Service) Rename(ctx context.Context, userID, id uuid.UUID, name string)
 		if err := domain.ValidateName(name); err != nil {
 			return err
 		}
-		sub, found, err := tx.Subjects().Rename(ctx, userID, id, name)
+		row, found, err := tx.Subjects().Rename(ctx, userID, id, name)
 		if err != nil {
 			return err
 		}
 		if !found {
 			return domain.ErrNotFound
 		}
-		out = sub
+		out = Detail{Subject: row.Subject, DocumentCount: row.DocumentCount}
 		return nil
 	})
 	return out, err
@@ -89,8 +101,14 @@ func (s *Service) Rename(ctx context.Context, userID, id uuid.UUID, name string)
 // Page is one page of the list, with the cursor of the next one (ADR-0014). NextCursor
 // is empty on the last page.
 type Page struct {
-	Items      []domain.Subject
+	Items      []Summary
 	NextCursor string
+}
+
+// Summary is one subject in the list, with the count T-05 shows.
+type Summary struct {
+	Subject            domain.Subject
+	ReadyDocumentCount int
 }
 
 // List answers one page of the student's subjects, filtered by the search term (RF-18)
@@ -99,13 +117,13 @@ type Page struct {
 // search is ErrInvalidCursor.
 func (s *Service) List(ctx context.Context, userID uuid.UUID, q, cursor string, limit int) (Page, error) {
 	terms := strings.Fields(q)
-	page := app.SubjectPage{UserID: userID, Terms: terms, Limit: clamp(limit)}
+	page := app.SubjectPage{UserID: userID, Terms: terms, Limit: listing.Clamp(limit)}
 	if cursor != "" {
-		after, err := decodeCursor(cursor, terms)
+		after, err := listing.Decode(cursor, terms)
 		if err != nil {
 			return Page{}, err
 		}
-		page.AfterNameKey, page.AfterID = after.nameKey, after.id
+		page.AfterNameKey, page.AfterID = after.Key, after.ID
 	}
 	// One row more than the page, so the next cursor exists exactly when an item follows.
 	page.Limit++
@@ -117,26 +135,14 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, q, cursor string, 
 	}); err != nil {
 		return Page{}, err
 	}
-	out := Page{Items: make([]domain.Subject, 0, len(rows))}
+	out := Page{Items: make([]Summary, 0, len(rows))}
 	if len(rows) == page.Limit {
 		last := rows[len(rows)-2]
-		out.NextCursor = encodeCursor(last.NameKey, last.Subject.ID, terms)
+		out.NextCursor = listing.Encode(last.NameKey, last.Subject.ID, terms)
 		rows = rows[:len(rows)-1]
 	}
 	for _, row := range rows {
-		out.Items = append(out.Items, row.Subject)
+		out.Items = append(out.Items, Summary{Subject: row.Subject, ReadyDocumentCount: row.ReadyDocumentCount})
 	}
 	return out, nil
-}
-
-// clamp holds the limit inside 1..100. An absent limit is DefaultLimit, resolved by the
-// caller, because only it can tell an absent parameter from a limit of zero.
-func clamp(limit int) int {
-	switch {
-	case limit < 1:
-		return 1
-	case limit > MaxLimit:
-		return MaxLimit
-	}
-	return limit
 }
