@@ -30,15 +30,42 @@ function component(name: string): string {
 /**
  * The design system has no border-width and no breakpoint token: app.css writes every
  * hairline as a literal 1px and every breakpoint in px, so both are the convention and
- * not drift. Everything else a screen declares has to be a token.
+ * not drift. The dashed 1.5px of the Dropzone is the same case - the Figma file draws it
+ * as a raw width and exposes no variable for it (frame 31:1239). Everything else a
+ * screen declares has to be a token.
  */
 function conventions(rules: string): string {
-	return rules.replace(/\bborder(-[a-z]+)?:\s*1px/g, 'border:').replace(/@media[^{]*/g, '@media ');
+	return rules
+		.replace(/\bborder(-[a-z]+)?:\s*1(\.5)?px/g, 'border:')
+		.replace(/@media[^{]*/g, '@media ');
 }
 
 function appCss(): string {
 	return readFileSync(fileURLToPath(new URL('./app.css', import.meta.url)), 'utf8');
 }
+
+describe('design system page', () => {
+	// The values are the Figma variables of the Badge (4:141) and the Dropzone (31:1239),
+	// read from the file on 2026-11-17. A token whose value drifts from the page is drift
+	// nobody would see on a screenshot of one screen.
+	it('the tokens of the design system page', () => {
+		const css = appCss();
+		for (const [token, value] of [
+			['--color-bg-subtle', '#f3f0e9'],
+			['--color-bg-warning-subtle', '#fbf3e2'],
+			['--color-text-warning', '#9a6210']
+		]) {
+			const primitive = css.match(new RegExp(`\\${token}:\\s*var\\((--[a-z0-9-]+)\\)`))?.[1];
+			expect(primitive, `${token} is not defined from a primitive`).toBeTruthy();
+			const hex = css.match(new RegExp(`\\${primitive}:\\s*(#[0-9a-f]{6})`))?.[1];
+			expect(hex, `${token} -> ${primitive}`).toBe(value);
+		}
+		// Badge: the tone carries the meaning and the text says the state in words.
+		for (const tone of ['badge-danger', 'badge-warning']) {
+			expect(css, tone).toMatch(new RegExp(`\\.${tone}\\s*\\{[^}]*background:[^}]*color:`, 's'));
+		}
+	});
+});
 
 describe('focus ring', () => {
 	// The global :focus-visible ring is a box-shadow, so a later rule of the same weight that
@@ -80,7 +107,9 @@ describe('design tokens', () => {
 		const sources: Record<string, string> = {
 			'(app)/+page.svelte': screen('(app)/+page.svelte'),
 			'(app)/disciplinas/[subject_id]/+page.svelte': screen('(app)/disciplinas/[subject_id]/+page.svelte'),
+			'components/dropzone.svelte': component('dropzone.svelte'),
 			'components/notice.svelte': component('notice.svelte'),
+			'components/pdf-row.svelte': component('pdf-row.svelte'),
 			'components/paginated-list.svelte': component('paginated-list.svelte'),
 			'components/subject-name-modal.svelte': component('subject-name-modal.svelte')
 		};

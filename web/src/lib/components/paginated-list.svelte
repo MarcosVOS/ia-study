@@ -31,9 +31,14 @@
 		 * answered, which is the order of RF-19.
 		 */
 		order?: (a: T, b: T) => number;
+		/**
+		 * Rows that belong to this list and not to a page: the uploads in flight of T-06,
+		 * which the screen owns. They are rendered first, inside the same list.
+		 */
+		lead?: Snippet;
 	}
 
-	let { first, fetchPage, row, waiting, label, order }: Props = $props();
+	let { first, fetchPage, row, waiting, label, order, lead }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	let items = $state<T[]>([...first.items]);
@@ -70,6 +75,7 @@
 </script>
 
 <ul class="list" aria-label={label}>
+	{@render lead?.()}
 	{#each rows as item (item)}
 		<li class="list-row">{@render row(item)}</li>
 	{/each}

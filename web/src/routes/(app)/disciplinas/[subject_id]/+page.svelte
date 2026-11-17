@@ -14,7 +14,9 @@
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
 	import type { Document, DocumentList, ErrorCode, Subject } from '#lib/api/client.js';
 	import chevronLeft from '#lib/assets/icons/chevron-left.svg';
+	import Dropzone from '#lib/components/dropzone.svelte';
 	import PaginatedList from '#lib/components/paginated-list.svelte';
+	import PdfRow from '#lib/components/pdf-row.svelte';
 	import SubjectNameModal from '#lib/components/subject-name-modal.svelte';
 	import { notice } from '#lib/notice.svelte.js';
 
@@ -201,9 +203,11 @@
 		return weight(a) - weight(b) || byName.compare(a.name, b.name);
 	}
 
-	function pages(document: Document): string {
-		if (document.status === 'rejected') return `Recusado: ${rejectionMessages[document.rejection_reason ?? 'processing_failed']}`;
-		if (document.status === 'processing') return 'processando…';
+	function detail(document: Document): string {
+		if (document.status === 'rejected') {
+			return `Recusado: ${rejectionMessages[document.rejection_reason ?? 'processing_failed']}`;
+		}
+		if (document.status === 'processing') return 'Extraindo o texto do PDF';
 		return document.page_count === 1 ? '1 página' : `${document.page_count} páginas`;
 	}
 
@@ -283,12 +287,13 @@
 			ondragleave={() => (over = false)}
 			ondrop={dropped}
 		>
-			<header class="title-row">
-				<h2 class="heading-h2" id="documents-title">PDFs ({subject.document_count})</h2>
-				{#if chrome}
+			{#if chrome}
+				<header class="title-row">
+					<h2 class="heading-h2" id="documents-title">PDFs</h2>
+					<span class="count body-m">{subject.document_count}</span>
 					<button class="button button-primary" type="button" onclick={pick}>Enviar PDFs</button>
-				{/if}
-			</header>
+				</header>
+			{/if}
 
 			<!-- The picker of the browser, opened by the buttons above and below. -->
 			<input
@@ -331,22 +336,6 @@
 					</div>
 				{/if}
 
-				{#if uploads.length > 0}
-					<ul class="list uploads" aria-label="Envios em andamento">
-						{#each uploads as upload (upload.key)}
-							<li class="list-row upload">
-								<span class="name">enviando {upload.file.name}</span>
-								<progress
-									class="progress"
-									max="1"
-									value={upload.progress}
-									aria-label="Progresso do envio de {upload.file.name}"
-								></progress>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-
 				{#if documents === 'loading'}
 					<ul class="list" aria-label="Carregando os PDFs">
 						{#each [...Array(3).keys()] as index (index)}
@@ -356,17 +345,10 @@
 				{:else if emptyDocuments && searching}
 					<p class="body-m nothing">Nada encontrado para '{searched}'</p>
 					<button class="button button-secondary" type="button" onclick={clearSearch}>Limpar busca</button>
-				{:else if emptyDocuments}
-					<section class="start" aria-labelledby="start-title">
-						<h3 class="heading-h3" id="start-title">Envie o primeiro PDF da disciplina</h3>
-						<p class="body-m">As questões são tiradas dele. Arraste os arquivos para cá ou</p>
-						<button class="button button-primary" type="button" onclick={pick}>Escolher PDFs</button>
-						<p class="body-s secondary">Só PDFs com texto selecionável (não escaneados), de até 20&nbsp;MB.</p>
-					</section>
+				{:else if emptyDocuments && uploads.length === 0}
+					<Dropzone variant="empty" choose={pick} {over} />
 				{:else}
-					<button class="drop" type="button" onclick={pick}>
-						Solte os PDFs aqui ou escolha os arquivos. Só PDFs com texto selecionável.
-					</button>
+					<Dropzone choose={pick} {over} />
 					<!-- A new first page - a search, or an upload that landed - re-seeds the pages. -->
 					{#key first}
 						<PaginatedList
@@ -376,6 +358,7 @@
 							order={attentionFirst}
 							row={documentRow}
 							waiting={waitingRow}
+							lead={uploadRows}
 						/>
 					{/key}
 				{/if}
@@ -384,11 +367,21 @@
 	{/if}
 </div>
 
+{#snippet uploadRows()}
+	{#each uploads as upload (upload.key)}
+		<li class="list-row">
+			<PdfRow
+				name={upload.file.name}
+				state="uploading"
+				detail="Enviando…"
+				progress={upload.progress}
+			/>
+		</li>
+	{/each}
+{/snippet}
+
 {#snippet documentRow(document: Document)}
-	<div class="document" class:rejected={document.status === 'rejected'}>
-		<span class="name">{document.name}</span>
-		<span class="state body-s">{pages(document)}</span>
-	</div>
+	<PdfRow name={document.name} state={document.status} detail={detail(document)} />
 {/snippet}
 
 {#snippet waitingRow()}
@@ -476,69 +469,16 @@
 	.nothing {
 		color: var(--color-text-secondary);
 	}
-	.drop {
-		width: 100%;
-		padding: var(--space-4);
-		border: 1px dashed var(--color-border-default);
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--color-text-secondary);
-		text-align: center;
-		cursor: pointer;
-		touch-action: manipulation;
-		transition-property: border-color, color;
-		transition-duration: 120ms;
+	/* Frame 9:334: the count sits beside the heading and the button at the far end. */
+	.documents .title-row {
+		justify-content: flex-start;
+		gap: var(--space-2);
 	}
-	.drop:hover,
-	.documents.over .drop {
-		border-color: var(--color-border-strong);
-		color: var(--color-text-primary);
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.drop {
-			transition-duration: 0ms;
-		}
-	}
-	.uploads {
-		width: 100%;
-	}
-	.upload,
-	.document {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: var(--space-4);
-		width: 100%;
-	}
-	.name {
-		/* A long filename wraps instead of pushing the state off the row. */
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-	.state {
-		flex: none;
-		color: var(--color-text-secondary);
+	.count {
+		color: var(--color-text-muted);
 		font-variant-numeric: tabular-nums;
 	}
-	.document.rejected .state {
-		color: var(--color-text-danger);
-	}
-	.progress {
-		/* Takes the free space of its row, which keeps the bar token-sized. */
-		flex: 1 1 auto;
-		min-width: 0;
-		max-width: 40%;
-		height: var(--space-2);
-	}
-	.start {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: var(--space-3);
-		width: 100%;
-		padding: var(--space-16) var(--space-4);
-		border: 1px dashed var(--color-border-default);
-		border-radius: var(--radius-md);
-		text-align: center;
+	.documents .title-row .button {
+		margin-left: auto;
 	}
 </style>

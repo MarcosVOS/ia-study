@@ -240,14 +240,24 @@ describe('T-06 Disciplina', () => {
 		stubFetch(...screenAnswers({ items, next_cursor: null }, { ...subject, document_count: 4 }));
 		render(Page);
 
-		await screen.findByRole('heading', { level: 2, name: 'PDFs (4)' });
+		await screen.findByRole('heading', { level: 2, name: 'PDFs' });
 		const list = await screen.findByRole('list', { name: 'PDFs' });
-		const rows = [...list.querySelectorAll('li')].map((li) => (li.textContent ?? '').replace(/\s+/g, ' ').trim());
+		const rows = [...list.querySelectorAll('li')].map((li) => ({
+			name: li.querySelector('.name')?.textContent?.trim(),
+			detail: li.querySelector('.detail')?.textContent?.trim(),
+			badge: li.querySelector('.badge')?.textContent?.trim(),
+			danger: li.querySelector('.file-icon')?.classList.contains('danger') ?? false
+		}));
 		expect(rows).toEqual([
-			'aula-04.pdf Recusado: PDF escaneado. Só PDFs com texto selecionável.',
-			'aula-01.pdf 24 páginas',
-			'aula-02-uma.pdf 1 página',
-			'aula-03.pdf processando…'
+			{
+				name: 'aula-04.pdf',
+				detail: 'Recusado: PDF escaneado. Só PDFs com texto selecionável.',
+				badge: 'recusado',
+				danger: true
+			},
+			{ name: 'aula-01.pdf', detail: '24 páginas', badge: undefined, danger: false },
+			{ name: 'aula-02-uma.pdf', detail: '1 página', badge: undefined, danger: false },
+			{ name: 'aula-03.pdf', detail: 'Extraindo o texto do PDF', badge: 'processando', danger: false }
 		]);
 	});
 
@@ -268,7 +278,7 @@ describe('T-06 Disciplina', () => {
 		render(Page);
 
 		const list = await screen.findByRole('list', { name: 'PDFs' });
-		const states = [...list.querySelectorAll('li .state')].map((el) =>
+		const states = [...list.querySelectorAll('li .detail')].map((el) =>
 			(el.textContent ?? '').replace(/\s+/g, ' ').trim()
 		);
 		expect(states).toEqual(reasons.map(([, message]) => `Recusado: ${message}`));
@@ -294,14 +304,29 @@ describe('T-06 Disciplina', () => {
 		stubFetch(...screenAnswers());
 		render(Page);
 
-		await screen.findByRole('heading', { level: 3, name: 'Envie o primeiro PDF da disciplina' });
-		expect(screen.getByRole('button', { name: 'Escolher PDFs' })).toBeTruthy();
-		expect(screen.getByRole('heading', { level: 2, name: 'PDFs (0)' })).toBeTruthy();
-		// Neither the search nor the header button: there is nothing to search yet.
+		const title = await screen.findByRole('heading', {
+			level: 3,
+			name: 'Envie o primeiro PDF da disciplina'
+		});
+		// The parts of the dropzone, in the order frame 31:1333 draws them.
+		const zone = title.closest('.dropzone') as HTMLElement;
+		expect(zone).toBeTruthy();
+		expect([...zone.children].map((el) => el.tagName.toLowerCase())).toEqual([
+			'img',
+			'h3',
+			'p',
+			'button',
+			'p'
+		]);
+		expect([...zone.querySelectorAll('p')].map((el) => el.textContent?.trim())).toEqual([
+			'As questões são tiradas dele. Arraste os arquivos para cá ou',
+			'Só PDFs com texto selecionável (não escaneados).'
+		]);
+		expect(zone.querySelector('button')?.textContent?.trim()).toBe('Escolher PDFs');
+		// Neither the search nor the header: there is nothing to search yet.
 		expect(screen.queryByLabelText('Buscar PDF')).toBeNull();
 		expect(screen.queryByRole('button', { name: 'Enviar PDFs' })).toBeNull();
 		expect(screen.queryByRole('list', { name: 'PDFs' })).toBeNull();
-		expect(document.body.textContent).toMatch(/texto selecionável/);
 	});
 
 	it('T-06 shows waiting lines while the PDFs load', async () => {
@@ -364,10 +389,17 @@ describe('T-06 Disciplina', () => {
 		await screen.findByRole('list', { name: 'PDFs' });
 
 		choose([file('aula-02.pdf'), file('aula-03.pdf')]);
-		const lines = await screen.findByRole('list', { name: 'Envios em andamento' });
+		// One list on the screen, with the uploads as its first rows (frame 9:334).
+		await waitFor(() => expect(screen.getAllByRole('list', { name: 'PDFs' })).toHaveLength(1));
+		const lines = screen.getByRole('list', { name: 'PDFs' });
 		expect([...lines.querySelectorAll('li .name')].map((el) => el.textContent?.trim())).toEqual([
-			'enviando aula-02.pdf',
-			'enviando aula-03.pdf'
+			'aula-02.pdf',
+			'aula-03.pdf',
+			'aula-01.pdf'
+		]);
+		expect([...lines.querySelectorAll('li .detail')].slice(0, 2).map((el) => el.textContent?.trim())).toEqual([
+			'Enviando…',
+			'Enviando…'
 		]);
 		expect(uploads).toHaveLength(2);
 		expect(uploads[0].url).toBe(`http://localhost:3000/api/subjects/${subject.id}/documents`);
@@ -381,15 +413,19 @@ describe('T-06 Disciplina', () => {
 			expect(bars[1].value).toBe(0);
 		});
 
-		// Answered: the line goes away and the PDF joins the list as processing.
+		// Answered: the upload row gives way to the PDF's own row, as processing.
 		uploads[0].respond(201, document_('aula-02.pdf'));
 		await waitFor(() => {
-			const names = [...screen.getByRole('list', { name: 'PDFs' }).querySelectorAll('li .name')].map((el) =>
-				el.textContent?.trim()
-			);
-			expect(names).toEqual(['aula-01.pdf', 'aula-02.pdf']);
+			const rows = [...screen.getByRole('list', { name: 'PDFs' }).querySelectorAll('li')].map((li) => ({
+				name: li.querySelector('.name')?.textContent?.trim(),
+				detail: li.querySelector('.detail')?.textContent?.trim()
+			}));
+			expect(rows).toEqual([
+				{ name: 'aula-03.pdf', detail: 'Enviando…' },
+				{ name: 'aula-01.pdf', detail: '2 páginas' },
+				{ name: 'aula-02.pdf', detail: 'Extraindo o texto do PDF' }
+			]);
 		});
-		expect([...screen.getByRole('list', { name: 'Envios em andamento' }).querySelectorAll('li')]).toHaveLength(1);
 	});
 
 	it('T-06 reports why an upload was refused', async () => {
@@ -417,7 +453,7 @@ describe('T-06 Disciplina', () => {
 			});
 
 			await waitFor(() => expect(notice.text, refusal.code).toBe(refusal.message));
-			expect(screen.queryByRole('list', { name: 'Envios em andamento' }), refusal.code).toBeNull();
+			expect(screen.queryByRole('list', { name: 'PDFs' }), refusal.code).toBeNull();
 			unmount();
 		}
 	});
@@ -434,7 +470,7 @@ describe('T-06 Disciplina', () => {
 		uploads[0].drop();
 
 		await waitFor(() => expect(notice.text).toBe('O envio falhou, tente de novo.'));
-		expect(screen.queryByRole('list', { name: 'Envios em andamento' })).toBeNull();
+		expect(screen.queryByRole('list', { name: 'PDFs' })).toBeNull();
 	});
 
 	it('T-06 uploads at most three files at a time', async () => {
@@ -446,7 +482,7 @@ describe('T-06 Disciplina', () => {
 		choose([1, 2, 3, 4, 5, 6].map((n) => file(`aula-0${n}.pdf`)));
 		// Six lines, because the student chose six files; three requests, because the
 		// other three wait their turn (the plan's upload assumption).
-		const lines = await screen.findByRole('list', { name: 'Envios em andamento' });
+		const lines = await screen.findByRole('list', { name: 'PDFs' });
 		expect(lines.querySelectorAll('li')).toHaveLength(6);
 		await waitFor(() => expect(uploads).toHaveLength(3));
 
@@ -454,6 +490,57 @@ describe('T-06 Disciplina', () => {
 		uploads[0].respond(201, document_('aula-01.pdf'));
 		await waitFor(() => expect(uploads).toHaveLength(4));
 		expect(uploads[3].file?.name).toBe('aula-04.pdf');
+	});
+
+	it('T-06 draws a subject with no PDF as the design does', async () => {
+		stubFetch(...screenAnswers());
+		render(Page);
+		await screen.findByRole('heading', { level: 3, name: 'Envie o primeiro PDF da disciplina' });
+
+		// Frame 31:1333: the content is the back link, the title row and the dropzone.
+		const content = document.querySelector('.subject') as HTMLElement;
+		const blocks = [...content.children].map((el) => el.tagName.toLowerCase() + '.' + el.className.split(' ')[0]);
+		expect(blocks).toEqual(['a.back', 'header.title-row', 'section.documents']);
+		const block = content.querySelector('.documents') as HTMLElement;
+		expect([...block.children].map((el) => el.className.split(' ')[0])).toEqual([
+			'visually-hidden',
+			'dropzone'
+		]);
+		// The design draws no PDFs heading over a subject that has none.
+		expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+	});
+
+	it('T-06 draws a subject with PDFs as the design does', async () => {
+		const items = [
+			document_('aula-01.pdf', { status: 'ready', page_count: 24 }),
+			document_('aula-02.pdf', { status: 'rejected', rejection_reason: 'scanned' })
+		];
+		stubFetch(...screenAnswers({ items, next_cursor: null }, { ...subject, document_count: 2 }));
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+
+		// Frame 9:334: the PDFs heading with the count beside it and the button, then the
+		// search field, then the compact dropzone, then one list.
+		const block = document.querySelector('.documents') as HTMLElement;
+		expect([...block.children].map((el) => el.className.split(' ')[0])).toEqual([
+			'title-row',
+			'visually-hidden',
+			'field',
+			'dropzone',
+			'list'
+		]);
+		const header = block.querySelector('.title-row') as HTMLElement;
+		expect([...header.children].map((el) => el.textContent?.trim())).toEqual([
+			'PDFs',
+			'2',
+			'Enviar PDFs'
+		]);
+		expect(header.querySelector('h2')?.textContent?.trim()).toBe('PDFs');
+		// The rejected PDF comes first, out of the alphabetical order (item 0011).
+		expect([...block.querySelectorAll('li .name')].map((el) => el.textContent?.trim())).toEqual([
+			'aula-02.pdf',
+			'aula-01.pdf'
+		]);
 	});
 
 	it('follows the wireframe drawing', async () => {
@@ -466,17 +553,16 @@ describe('T-06 Disciplina', () => {
 		pending.resolve(json(200, subject));
 		await screen.findByRole('heading', { level: 1, name: subject.name });
 
-		// Sucesso with no PDF: "< Disciplinas", the name, the "⋯" menu and the invitation
-		// to send the first PDF, which carries the only button of the block.
+		// Sucesso with no PDF: frame 31:1333 - the way back, the name, the "⋯" menu and
+		// the dropzone, which carries the only button of the block.
 		await waitFor(() =>
 			expect(arrangement(document.body)).toEqual([
 				'a Disciplinas',
 				`h1 ${subject.name}`,
 				'button-ghost ⋯',
-				'h2 PDFs (0)',
 				'p As questões são tiradas dele. Arraste os arquivos para cá ou',
 				'button-primary Escolher PDFs',
-				'p Só PDFs com texto selecionável (não escaneados), de até 20 MB.'
+				'p Só PDFs com texto selecionável (não escaneados).'
 			])
 		);
 		loading.unmount();

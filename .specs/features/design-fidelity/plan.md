@@ -64,6 +64,8 @@ about what T-06 does changes, only what it is made of. The `PaginatedList` of it
 | --- | --- | --- |
 | 1. The design authority and the profile it forces | The `CLAUDE.md` rule: "o Figma ... é a fonte da verdade de toda tela ... roda o `tlc-spec-lean` no perfil `ui`", with the frame id of every screen | Leaving it to each item's judgement: items 0009 and 0011 both chose `standard` and both shipped a screen nobody compared, which is the evidence that judgement is not the mechanism |
 
+| 2. The monospace face of the design system | `@fontsource-variable/geist-mono` as a dependency of `web`, imported by `app.css` as `--font-mono: 'Geist Mono Variable', ui-monospace, monospace` | The sans with `font-variant-numeric: tabular-nums`: it stops the percentage jiggling, which is the mechanical reason, but the design system defines a `Mono/S` style and T-09's "Questão 3 de 10" and T-10's score read in it too, so the face would be missing the moment a later screen asks for it |
+
 - The two components are placement: a refactor moves them, and no item outside this one
   consumes them yet.
 
