@@ -57,6 +57,9 @@ var OwnershipPath = map[string]string{
 	"sessions":        "user_id = $1::uuid",
 	"password_resets": "user_id = $1::uuid",
 	"subjects":        "user_id = $1::uuid",
+	"documents":       "subject_id IN (SELECT id FROM subjects WHERE user_id = $1::uuid)",
+	"pages": "document_id IN (SELECT d.id FROM documents d JOIN subjects s ON s.id = d.subject_id " +
+		"WHERE s.user_id = $1::uuid)",
 }
 
 // CountOwned counts the rows of table that belong to the student of userID.

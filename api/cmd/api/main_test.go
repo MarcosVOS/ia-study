@@ -16,6 +16,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/health"
 	httpin "github.com/MarcosVOS/ia-study/api/internal/adapters/in/http"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 )
@@ -24,7 +25,9 @@ import (
 // tests are about the telemetry wiring and never reach a service, so the zero value of
 // each is enough to get past the startup gate of handlers.
 func served() httpin.Options {
-	return httpin.Options{Accounts: &account.Service{}, Subjects: &subject.Service{}}
+	return httpin.Options{
+		Accounts: &account.Service{}, Subjects: &subject.Service{}, Documents: &document.Service{},
+	}
 }
 
 func TestHealthNotInstrumented(t *testing.T) {
@@ -109,11 +112,11 @@ func TestProblemRequestIDMatchesTrace(t *testing.T) {
 	}
 }
 
-// TestOptionsCarrySubjects is the startup configuration of C17: the subject service is
-// built once and reached by every assembly. The api cannot build a handler without it -
-// handlers refuses the Options - so a route that would answer 500 is impossible, and the
-// test harness of internal/adapters/in/http carries the same Options, which is what the
-// HTTP checks exercise.
+// TestOptionsCarrySubjects is the startup configuration of C17 of item 0009 and C25 of
+// item 0011: each service is built once and reached by every assembly. The api cannot
+// build a handler without one - handlers refuses the Options - so a route that would
+// answer 500 is impossible, and the test harness of internal/adapters/in/http carries
+// the same Options, which is what the HTTP checks exercise.
 func TestOptionsCarrySubjects(t *testing.T) {
 	tel, err := telemetry.New(context.Background(), telemetry.Options{Service: "api", Stdout: &bytes.Buffer{}})
 	if err != nil {
@@ -126,9 +129,10 @@ func TestOptionsCarrySubjects(t *testing.T) {
 	}
 
 	for name, o := range map[string]httpin.Options{
-		"no subjects": {Accounts: &account.Service{}},
-		"no accounts": {Subjects: &subject.Service{}},
-		"neither":     {},
+		"no subjects":  {Accounts: &account.Service{}, Documents: &document.Service{}},
+		"no accounts":  {Subjects: &subject.Service{}, Documents: &document.Service{}},
+		"no documents": {Accounts: &account.Service{}, Subjects: &subject.Service{}},
+		"none":         {},
 	} {
 		public, internal, err := handlers(tel, o, health.Checks{})
 		if err == nil {
@@ -142,7 +146,12 @@ func TestOptionsCarrySubjects(t *testing.T) {
 			t.Errorf("%s: error %q does not name what is missing", name, err)
 		}
 	}
-	if err := (httpin.Options{Accounts: &account.Service{}}).Validate(); err == nil || !strings.Contains(err.Error(), "subjects") {
+	if err := (httpin.Options{Accounts: &account.Service{}, Documents: &document.Service{}}).Validate(); err == nil ||
+		!strings.Contains(err.Error(), "subjects") {
 		t.Errorf("Validate without the subject service: %v, want an error naming subjects", err)
+	}
+	if err := (httpin.Options{Accounts: &account.Service{}, Subjects: &subject.Service{}}).Validate(); err == nil ||
+		!strings.Contains(err.Error(), "documents") {
+		t.Errorf("Validate without the document service: %v, want an error naming documents", err)
 	}
 }

@@ -2,9 +2,12 @@ package app
 
 import (
 	"context"
+	"errors"
+	"io"
 	"time"
 	"uuid"
 
+	"github.com/MarcosVOS/ia-study/api/internal/domain/document"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/user"
 )
@@ -22,6 +25,7 @@ type Tx interface {
 	Jobs() Jobs
 	Users() Users
 	Subjects() Subjects
+	Documents() Documents
 }
 
 // Jobs enqueues jobs in the transaction, so a job exists only if its data does
@@ -86,11 +90,13 @@ type Users interface {
 // Subjects is the repository of the Subject aggregate: subjects.
 type Subjects interface {
 	Create(ctx context.Context, s subject.Subject) error
-	// FindByID finds the student's subject; found is false when the student has no
-	// subject with that id, which is also the answer for another student's (RF-39).
-	FindByID(ctx context.Context, userID, id uuid.UUID) (s subject.Subject, found bool, err error)
-	// Rename changes only the name; found is false as in FindByID.
-	Rename(ctx context.Context, userID, id uuid.UUID, name string) (s subject.Subject, found bool, err error)
+	// FindByID finds the student's subject with the counts its screen shows; found is
+	// false when the student has no subject with that id, which is also the answer for
+	// another student's (RF-39).
+	FindByID(ctx context.Context, userID, id uuid.UUID) (s SubjectDetailRow, found bool, err error)
+	// Rename changes only the name and answers the subject with its counts; found is
+	// false as in FindByID.
+	Rename(ctx context.Context, userID, id uuid.UUID, name string) (s SubjectDetailRow, found bool, err error)
 	// List returns one page of the student's subjects, in the order of RF-19.
 	List(ctx context.Context, p SubjectPage) ([]SubjectRow, error)
 }
@@ -109,11 +115,95 @@ type SubjectPage struct {
 }
 
 // SubjectRow is a subject with the name_key the database computed, which the cursor of
-// the next page is built from.
+// the next page is built from, and the count the list shows.
 type SubjectRow struct {
-	Subject subject.Subject
-	NameKey string
+	Subject            subject.Subject
+	NameKey            string
+	ReadyDocumentCount int
 }
+
+// SubjectDetailRow is a subject with the counts of its own screen. The counts are read
+// from the tables that hold the data, never stored.
+type SubjectDetailRow struct {
+	Subject       subject.Subject
+	DocumentCount int
+}
+
+// Documents is the repository of the Document aggregate: documents and pages.
+type Documents interface {
+	// Create inserts the PDF as processing. A name another processing or ready PDF of
+	// the subject already holds is document.ErrNameTaken, which the partial unique index
+	// decides (invariant 4).
+	Create(ctx context.Context, d document.Document) error
+	// FindByID finds the student's PDF; found is false when the student has none with
+	// that id, which is also the answer for another student's (RF-39).
+	FindByID(ctx context.Context, userID, id uuid.UUID) (d document.Document, found bool, err error)
+	// LockByID finds the PDF by its id alone and locks its row until the transaction
+	// ends. The worker runs for no student, and the row may have been deleted while the
+	// job waited.
+	LockByID(ctx context.Context, id uuid.UUID) (d document.Document, found bool, err error)
+	// NameTaken reports whether a processing or ready PDF of the subject already holds
+	// this name, ignoring case and accents. The index decides a race; this read is what
+	// keeps an upload refused for a repeated name from leaving an object behind
+	// (invariant 4, ADR-0007).
+	NameTaken(ctx context.Context, subjectID uuid.UUID, name string) (bool, error)
+	// List returns one page of a subject's PDFs, in the order of RF-19.
+	List(ctx context.Context, p DocumentPage) ([]DocumentRow, error)
+	// SetReady stores the text of every page and leaves the PDF ready with its page
+	// count. It replaces the pages it finds, so running the same job twice leaves one
+	// set of pages (invariant 19).
+	SetReady(ctx context.Context, id uuid.UUID, pages []document.Page) error
+	// SetRejected leaves the PDF rejected with the reason of RF-14.
+	SetRejected(ctx context.Context, id uuid.UUID, reason document.Reason) error
+}
+
+// DocumentPage asks for one page of a subject's PDFs (ADR-0014).
+type DocumentPage struct {
+	UserID    uuid.UUID
+	SubjectID uuid.UUID
+	// Terms all have to appear in the name, ignoring case and accents (RF-18); empty
+	// means no search.
+	Terms []string
+	// AfterNameKey and AfterID are the keyset position of the last item of the previous
+	// page: the empty string and the zero uuid on the first page, which no row carries.
+	AfterNameKey string
+	AfterID      uuid.UUID
+	Limit        int
+}
+
+// DocumentRow is a PDF with the name_key the database computed, which the cursor of the
+// next page is built from.
+type DocumentRow struct {
+	Document document.Document
+	NameKey  string
+}
+
+// ObjectStore holds the uploaded PDFs outside the database (ADR-0007). The key is
+// derived from the PDF's id, never from the name the student uploaded.
+type ObjectStore interface {
+	// Put stores size bytes read from body under key.
+	Put(ctx context.Context, key string, body io.Reader, size int64) error
+	// Get opens what key holds; the caller closes it.
+	Get(ctx context.Context, key string) (io.ReadCloser, error)
+}
+
+// TextExtractor reads the text of a PDF held in a local file (ADR-0023): pdftotext runs
+// as a separate process, which reads a file and not a stream.
+type TextExtractor interface {
+	// PageCount reports how many pages the PDF at path has, extracting no text, so a
+	// PDF over the limit of RNF-07 is refused without reading it whole.
+	PageCount(ctx context.Context, path string) (int, error)
+	// Pages returns the text of each page of the PDF at path, in order, one entry per
+	// page.
+	Pages(ctx context.Context, path string) ([]string, error)
+}
+
+// What a TextExtractor reports about the PDF itself, which the worker turns into a
+// refusal reason (RF-14). Any other error is the extraction failing, not the PDF.
+var (
+	ErrPDFPassword   = errors.New("pdf is password protected")
+	ErrPDFUnreadable = errors.New("pdf could not be read")
+)
 
 // Mailer sends an email.
 type Mailer interface {

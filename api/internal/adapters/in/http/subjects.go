@@ -28,8 +28,12 @@ func nameProblem(ctx context.Context, err error) (Problem, bool) {
 	return Problem{}, false
 }
 
-func toSubject(s subject.Subject) Subject {
-	return Subject{Id: openapi_types.UUID(s.ID), Name: s.Name}
+func toSubject(d appsubject.Detail) Subject {
+	return Subject{
+		Id:            openapi_types.UUID(d.Subject.ID),
+		Name:          d.Subject.Name,
+		DocumentCount: d.DocumentCount,
+	}
 }
 
 // ListSubjects answers one page of the student's subjects (US-07, ADR-0014).
@@ -50,7 +54,11 @@ func (s *server) ListSubjects(ctx context.Context, req ListSubjectsRequestObject
 	}
 	items := make([]SubjectSummary, len(page.Items))
 	for i, sub := range page.Items {
-		items[i] = SubjectSummary{Id: openapi_types.UUID(sub.ID), Name: sub.Name}
+		items[i] = SubjectSummary{
+			Id:                 openapi_types.UUID(sub.Subject.ID),
+			Name:               sub.Subject.Name,
+			ReadyDocumentCount: sub.ReadyDocumentCount,
+		}
 	}
 	body := SubjectList{Items: items}
 	if page.NextCursor != "" {

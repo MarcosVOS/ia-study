@@ -22,6 +22,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 )
 
 // Retention keeps completed, cancelled and discarded jobs (ADR-0008, rule 6).
@@ -30,13 +31,15 @@ const Retention = 7 * 24 * time.Hour
 // Options is what the worker runs with.
 type Options struct {
 	// Queues maps each queue to its slots (WORKER_QUEUES).
-	Queues map[string]int
-	Resets *account.Resets
-	Logger *slog.Logger
+	Queues    map[string]int
+	Resets    *account.Resets
+	Documents *document.Service
+	Logger    *slog.Logger
 }
 
-// Config is the River configuration of the worker.
-func Config(o Options) *river.Config {
+// Config is the River configuration of the worker. It fails when a worker of a queue it
+// serves cannot be built, so a worker process never starts with a queue nobody works.
+func Config(o Options) (*river.Config, error) {
 	queues := make(map[string]river.QueueConfig, len(o.Queues))
 	for name, slots := range o.Queues {
 		queues[name] = river.QueueConfig{MaxWorkers: slots}
@@ -44,6 +47,11 @@ func Config(o Options) *river.Config {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &passwordResetRequest{resets: o.Resets})
 	river.AddWorker(workers, &passwordResetEmail{resets: o.Resets})
+	docs, err := newProcessDocument(o.Documents)
+	if err != nil {
+		return nil, err
+	}
+	river.AddWorker(workers, docs)
 	return &river.Config{
 		Queues:                      queues,
 		Workers:                     workers,
@@ -52,12 +60,16 @@ func Config(o Options) *river.Config {
 		DiscardedJobRetentionPeriod: Retention,
 		Middleware:                  []rivertype.Middleware{river.WorkerMiddlewareFunc(traced)},
 		Logger:                      o.Logger,
-	}
+	}, nil
 }
 
 // NewClient builds the worker's River client on pool; Start runs it.
 func NewClient(pool *pgxpool.Pool, o Options) (*river.Client[pgx.Tx], error) {
-	return river.NewClient(riverpgxv5.New(pool), Config(o))
+	cfg, err := Config(o)
+	if err != nil {
+		return nil, err
+	}
+	return river.NewClient(riverpgxv5.New(pool), cfg)
 }
 
 // traced runs a job inside a span named after its kind, whose parent is the span that

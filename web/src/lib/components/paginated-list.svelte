@@ -26,9 +26,14 @@
 		waiting: Snippet;
 		/** The accessible name of the list. */
 		label: string;
+		/**
+		 * Orders the rows already loaded. Without it they stay in the order the API
+		 * answered, which is the order of RF-19.
+		 */
+		order?: (a: T, b: T) => number;
 	}
 
-	let { first, fetchPage, row, waiting, label }: Props = $props();
+	let { first, fetchPage, row, waiting, label, order }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	let items = $state<T[]>([...first.items]);
@@ -36,6 +41,7 @@
 	let cursor = $state<string | null>(first.next_cursor ?? null);
 	let pending = $state(false);
 	let sentinel = $state<HTMLElement>();
+	const rows = $derived(order ? [...items].sort(order) : items);
 
 	async function next() {
 		// The sentinel can report visible again while a page is in flight, and once the
@@ -64,7 +70,7 @@
 </script>
 
 <ul class="list" aria-label={label}>
-	{#each items as item (item)}
+	{#each rows as item (item)}
 		<li class="list-row">{@render row(item)}</li>
 	{/each}
 	{#if pending}

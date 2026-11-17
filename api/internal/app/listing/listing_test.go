@@ -1,4 +1,4 @@
-package subject
+package listing
 
 import (
 	"encoding/base64"
@@ -8,7 +8,7 @@ import (
 	"uuid"
 )
 
-// TestCursor is C23: the cursor codec is a pure rule, so it is proven here, at its own
+// TestCursor is C23 of item 0009: the cursor codec is a pure rule, so it is proven here, at its own
 // layer, with one case per rejection reason. It is an internal test because the codec is
 // not part of the service's interface: what leaves is an opaque string (door 2).
 
@@ -17,11 +17,11 @@ func TestCursor(t *testing.T) {
 
 	t.Run("round_trip", func(t *testing.T) {
 		for _, terms := range [][]string{nil, {}, {"gestao"}, {"gestao", "qualidade"}} {
-			got, err := decodeCursor(encodeCursor("banco de dados", id, terms), terms)
+			got, err := Decode(Encode("banco de dados", id, terms), terms)
 			if err != nil {
 				t.Fatalf("terms %v: %v", terms, err)
 			}
-			if got.nameKey != "banco de dados" || got.id != id {
+			if got.Key != "banco de dados" || got.ID != id {
 				t.Errorf("terms %v: decoded %+v, want %q and %v", terms, got, "banco de dados", id)
 			}
 		}
@@ -29,7 +29,7 @@ func TestCursor(t *testing.T) {
 
 	t.Run("is_opaque", func(t *testing.T) {
 		// base64url without padding, so it needs no escaping in a query string.
-		s := encodeCursor("banco de dados", id, []string{"gestao"})
+		s := Encode("banco de dados", id, []string{"gestao"})
 		if strings.ContainsAny(s, "=+/") {
 			t.Errorf("cursor %q is not base64url without padding", s)
 		}
@@ -46,8 +46,8 @@ func TestCursor(t *testing.T) {
 		"no ordering key":        b64(`{"k":"","i":"` + id.String() + `","q":""}`),
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := decodeCursor(c, nil); !errors.Is(err, ErrInvalidCursor) {
-				t.Errorf("decodeCursor(%q) = %v, want ErrInvalidCursor", c, err)
+			if _, err := Decode(c, nil); !errors.Is(err, ErrInvalidCursor) {
+				t.Errorf("Decode(%q) = %v, want ErrInvalidCursor", c, err)
 			}
 		})
 	}
@@ -56,20 +56,20 @@ func TestCursor(t *testing.T) {
 	// position in an ordering the search defines, so replaying it elsewhere would skip
 	// or repeat items (door 2).
 	t.Run("bound_to_the_search", func(t *testing.T) {
-		withQ := encodeCursor("banco", id, []string{"gestao"})
-		withoutQ := encodeCursor("banco", id, nil)
+		withQ := Encode("banco", id, []string{"gestao"})
+		withoutQ := Encode("banco", id, nil)
 
-		if _, err := decodeCursor(withQ, nil); !errors.Is(err, ErrInvalidCursor) {
+		if _, err := Decode(withQ, nil); !errors.Is(err, ErrInvalidCursor) {
 			t.Errorf("a cursor of a search replayed with no search = %v, want ErrInvalidCursor", err)
 		}
-		if _, err := decodeCursor(withQ, []string{"redes"}); !errors.Is(err, ErrInvalidCursor) {
+		if _, err := Decode(withQ, []string{"redes"}); !errors.Is(err, ErrInvalidCursor) {
 			t.Errorf("a cursor of a search replayed with another = %v, want ErrInvalidCursor", err)
 		}
-		if _, err := decodeCursor(withoutQ, []string{"gestao"}); !errors.Is(err, ErrInvalidCursor) {
+		if _, err := Decode(withoutQ, []string{"gestao"}); !errors.Is(err, ErrInvalidCursor) {
 			t.Errorf("a cursor of no search replayed with one = %v, want ErrInvalidCursor", err)
 		}
 		// The same terms retyped with different spacing are the same search.
-		if _, err := decodeCursor(withQ, strings.Fields("  gestao  ")); err != nil {
+		if _, err := Decode(withQ, strings.Fields("  gestao  ")); err != nil {
 			t.Errorf("the same search with other spacing = %v, want nil", err)
 		}
 	})

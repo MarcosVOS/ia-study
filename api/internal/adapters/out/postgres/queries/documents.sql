@@ -1,0 +1,55 @@
+-- name: CreateDocument :exec
+INSERT INTO documents (id, subject_id, name) VALUES ($1, $2, $3);
+
+-- The student's PDF, by the subject that holds it: another student's id answers no row,
+-- exactly as an id nobody has (RF-39).
+-- name: FindDocument :one
+SELECT d.id, d.subject_id, d.name, d.status, d.rejection_reason, d.page_count, d.created_at
+FROM documents d JOIN subjects s ON s.id = d.subject_id
+WHERE s.user_id = $1 AND d.id = $2;
+
+-- The worker's read: by id alone, because a job belongs to no student, and locked so the
+-- terminal write and the job's completion are decided together (ADR-0008, rule 2).
+-- name: LockDocument :one
+SELECT id, subject_id, name, status, rejection_reason, page_count, created_at
+FROM documents WHERE id = $1 FOR UPDATE;
+
+-- One page of a subject's PDFs, in every status, ordered as in ListSubjects: the search
+-- and the keyset position work the same way (RF-18, RF-19, ADR-0014). The join keeps the
+-- page scoped to the owner even though the caller already checked the subject.
+-- name: ListDocuments :many
+SELECT d.id, d.subject_id, d.name, d.name_key, d.status, d.rejection_reason, d.page_count, d.created_at
+FROM documents d JOIN subjects s ON s.id = d.subject_id
+WHERE s.user_id = sqlc.arg(user_id)
+  AND d.subject_id = sqlc.arg(subject_id)
+  AND (d.name_key, d.id) > (sqlc.arg(after_name_key)::text, sqlc.arg(after_id)::uuid)
+  AND NOT EXISTS (
+    SELECT 1 FROM unnest(sqlc.arg(terms)::text[]) AS term
+    WHERE strpos(d.name_key, immutable_unaccent(lower(term))) = 0
+  )
+ORDER BY d.name_key, d.id
+LIMIT sqlc.arg(page_limit);
+
+-- name: SetDocumentReady :exec
+UPDATE documents SET status = 'ready', rejection_reason = NULL, page_count = $2 WHERE id = $1;
+
+-- name: SetDocumentRejected :exec
+UPDATE documents SET status = 'rejected', rejection_reason = $2, page_count = NULL WHERE id = $1;
+
+-- name: DeleteDocumentPages :exec
+DELETE FROM pages WHERE document_id = $1;
+
+-- One statement for every page of the PDF: a 300-page PDF is one round trip, inside the
+-- transaction that leaves it ready (invariant 19).
+-- name: InsertPages :exec
+INSERT INTO pages (id, document_id, number, text)
+SELECT unnest(sqlc.arg(ids)::uuid[]), sqlc.arg(document_id), unnest(sqlc.arg(numbers)::int[]), unnest(sqlc.arg(texts)::text[]);
+
+-- Invariant 4: the name is held by a processing or a ready PDF of the subject, with the
+-- comparison of the generated column.
+-- name: DocumentNameTaken :one
+SELECT EXISTS (
+  SELECT 1 FROM documents
+  WHERE subject_id = sqlc.arg(subject_id) AND name_key = immutable_unaccent(lower(sqlc.arg(name)::text))
+    AND status IN ('processing', 'ready')
+);

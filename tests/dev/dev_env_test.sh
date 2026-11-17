@@ -1175,6 +1175,80 @@ shots_differ() {
 	done
 }
 
+# ---- item 0011: send and list PDFs -------------------------------------------
+
+# documents_stack brings up the DEV stack with the api and the worker, and answers the
+# cookie of a student who has one subject. The PDFs need both processes: the api stores
+# the object and queues the job, the worker extracts the text.
+documents_stack() {
+	load_env
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	start_go api
+	start_go worker
+	local p
+	for p in api worker; do wait_code "$(health_url $p)/readyz" 200 20; done
+}
+
+# A PDF at the page limit of RNF-07 is ready within the 10 s of RNF-05, measured from the
+# answer of the upload, in the DEV stack with the real storage and the real pdftotext
+# (item 0011, AC 18).
+test_document_ready_under_10s() {
+	documents_stack
+	local api="http://${API_HTTP_ADDR}" email="pdf-$(date +%s)-$RANDOM@x.com" jar code
+	jar="$(mktemp)"
+	code="$(http_code "$api/api/users" -c "$jar" -X POST -H 'Content-Type: application/json' \
+		-d "{\"email\":\"$email\",\"password\":\"12345678\"}")"
+	[ "$code" = 201 ] || fail "sign up answered $code"
+	local subject
+	subject="$(curl -s -b "$jar" -X POST "$api/api/subjects" -H 'Content-Type: application/json' \
+		-d '{"name":"Gestão e Qualidade de Software"}' | jq -r .id)"
+	[ -n "$subject" ] && [ "$subject" != null ] || fail "no subject created"
+
+	local pdf="$(mktemp -t ia-study-XXXXXX).pdf"
+	go -C api run ./internal/testsupport/genpdf -pages 300 -out "$pdf" || fail "build the 300-page PDF"
+	[ "$(wc -c < "$pdf")" -le $((20 * 1024 * 1024)) ] || fail "the fixture is over the 20 MB of RNF-07"
+
+	local answer id status started elapsed
+	answer="$(curl -s -b "$jar" -X POST "$api/api/subjects/$subject/documents" -F "file=@$pdf")"
+	started="$(date +%s%N)"
+	id="$(echo "$answer" | jq -r .id)"
+	[ -n "$id" ] && [ "$id" != null ] || fail "the upload answered $answer"
+	[ "$(echo "$answer" | jq -r .status)" = processing ] || fail "the upload answered $answer, want processing"
+
+	local i
+	for ((i = 0; i < 120; i++)); do
+		status="$(curl -s -b "$jar" "$api/api/documents/$id" | jq -r .status)"
+		[ "$status" != processing ] && break
+		sleep 0.25
+	done
+	elapsed=$((($(date +%s%N) - started) / 1000000))
+	rm -f "$pdf"
+	[ "$status" = ready ] || fail "the PDF is $status after ${elapsed} ms, want ready"
+	[ "$elapsed" -le 10000 ] || fail "the PDF took ${elapsed} ms to be ready, want at most 10000 (RNF-05)"
+	local pages
+	pages="$(curl -s -b "$jar" "$api/api/documents/$id" | jq -r .page_count)"
+	[ "$pages" = 300 ] || fail "page_count is $pages, want 300"
+	echo "ready in ${elapsed} ms"
+}
+
+# The worker a developer starts from .env.example serves the documents queue: without it
+# every upload would stay processing for ever (item 0011, door 4).
+test_worker_serves_documents_queue() {
+	grep -qE '^WORKER_QUEUES=.*documents=' .env.example || fail ".env.example does not ask for the documents queue"
+	documents_stack
+	local i queues=
+	for ((i = 0; i < 40; i++)); do
+		queues="$(psql_dev "SELECT string_agg(name, ',' ORDER BY name) FROM river_queue")"
+		case ",$queues," in *,documents,*) break ;; esac
+		sleep 0.25
+	done
+	case ",$queues," in
+	*,documents,*) ;;
+	*) fail "the worker reports the queues '$queues' after 10 s, want the documents queue among them" ;;
+	esac
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"

@@ -134,6 +134,11 @@ func TestDeleteAccount(t *testing.T) {
 		// assertions about tables that were empty all along.
 		e.exec(t, `INSERT INTO password_resets (id, user_id) VALUES (uuidv7(), $1::uuid)`, u.ID.String())
 		e.exec(t, `INSERT INTO subjects (id, user_id, name) VALUES (uuidv7(), $1::uuid, 'Gestão e Qualidade de Software')`, u.ID.String())
+		e.exec(t, `INSERT INTO documents (id, subject_id, name, status, page_count)
+			SELECT uuidv7(), id, 'aula-01.pdf', 'ready', 2 FROM subjects WHERE user_id = $1::uuid`, u.ID.String())
+		e.exec(t, `INSERT INTO pages (id, document_id, number, text)
+			SELECT uuidv7(), d.id, 1, 'texto da página' FROM documents d
+			JOIN subjects s ON s.id = d.subject_id WHERE s.user_id = $1::uuid`, u.ID.String())
 		e.failures(t, "race@x.com", 1)
 		filled := map[string]int{"login_attempts": e.count(t, `SELECT count(*) FROM login_attempts WHERE email = $1`, "race@x.com")}
 		for _, table := range testsupport.OwnedTables(t, e.pool) {

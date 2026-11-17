@@ -59,10 +59,28 @@ func (ns NullRiverJobState) Value() (driver.Value, error) {
 	return string(ns.RiverJobState), nil
 }
 
+type Document struct {
+	ID              pgtype.UUID
+	SubjectID       pgtype.UUID
+	Name            string
+	NameKey         string
+	Status          string
+	RejectionReason pgtype.Text
+	PageCount       pgtype.Int4
+	CreatedAt       pgtype.Timestamptz
+}
+
 type LoginAttempt struct {
 	ID          int64
 	Email       string
 	AttemptedAt pgtype.Timestamptz
+}
+
+type Page struct {
+	ID         pgtype.UUID
+	DocumentID pgtype.UUID
+	Number     int32
+	Text       string
 }
 
 type PasswordReset struct {

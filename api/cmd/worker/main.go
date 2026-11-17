@@ -14,10 +14,12 @@ import (
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/health"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/jobs"
+	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/pdftotext"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/s3"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/smtp"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/config"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 )
@@ -57,9 +59,10 @@ func run() error {
 		return err
 	}
 	queue, err := jobs.NewClient(pool, jobs.Options{
-		Queues: cfg.Queues,
-		Resets: account.NewResets(uow, mailer, cfg.WebBaseURL),
-		Logger: tel.Logger(),
+		Queues:    cfg.Queues,
+		Resets:    account.NewResets(uow, mailer, cfg.WebBaseURL),
+		Documents: document.New(uow, s3.NewStore(storage, cfg.Storage.Bucket), pdftotext.Extractor{}),
+		Logger:    tel.Logger(),
 	})
 	if err != nil {
 		return err

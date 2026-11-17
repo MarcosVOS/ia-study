@@ -14,9 +14,11 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/health"
 	httpin "github.com/MarcosVOS/ia-study/api/internal/adapters/in/http"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/argon2"
+	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/pdftotext"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/s3"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/config"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
@@ -57,9 +59,10 @@ func run() error {
 		return err
 	}
 	subjects := subject.New(uow)
+	documents := document.New(uow, s3.NewStore(storage, cfg.Storage.Bucket), pdftotext.Extractor{})
 
 	public, internal, err := handlers(tel, httpin.Options{
-		DocsEnabled: cfg.DocsEnabled, Accounts: accounts, Subjects: subjects,
+		DocsEnabled: cfg.DocsEnabled, Accounts: accounts, Subjects: subjects, Documents: documents,
 		InsecureCookie: cfg.InsecureCookie,
 	}, health.Checks{
 		"postgres": pool.Ping,

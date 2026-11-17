@@ -60,7 +60,7 @@ func (e env) count(t *testing.T, sql string, args ...any) int {
 func names(p appsubject.Page) []string {
 	out := make([]string, len(p.Items))
 	for i, s := range p.Items {
-		out[i] = s.Name
+		out[i] = s.Subject.Name
 	}
 	return out
 }
@@ -87,10 +87,10 @@ func TestCreate(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Name != "Gestão e Qualidade de Software" {
-			t.Errorf("Name = %q, want the name trimmed at both ends", got.Name)
+		if got.Subject.Name != "Gestão e Qualidade de Software" {
+			t.Errorf("Name = %q, want the name trimmed at both ends", got.Subject.Name)
 		}
-		if got.UserID != ana || got.ID == (uuid.UUID{}) {
+		if got.Subject.UserID != ana || got.Subject.ID == (uuid.UUID{}) {
 			t.Errorf("Subject = %+v, want the student's id and a new id", got)
 		}
 		if n := e.count(t, `SELECT count(*) FROM subjects WHERE user_id = $1::uuid`, ana.String()); n != 1 {
@@ -258,7 +258,7 @@ func TestGet(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := e.svc.Get(ctx, ana, created.ID)
+		got, err := e.svc.Get(ctx, ana, created.Subject.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -275,7 +275,7 @@ func TestGet(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := e.svc.Get(ctx, ana, his.ID); !errors.Is(err, subject.ErrNotFound) {
+		if _, err := e.svc.Get(ctx, ana, his.Subject.ID); !errors.Is(err, subject.ErrNotFound) {
 			t.Errorf("another student's id = %v, want subject.ErrNotFound", err)
 		}
 		// The same answer as an id nobody has, which is what RF-39 requires.
@@ -295,11 +295,11 @@ func TestRename(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := e.svc.Rename(ctx, ana, created.ID, "  Banco de Dados II  ")
+		got, err := e.svc.Rename(ctx, ana, created.Subject.ID, "  Banco de Dados II  ")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Name != "Banco de Dados II" || got.ID != created.ID {
+		if got.Subject.Name != "Banco de Dados II" || got.Subject.ID != created.Subject.ID {
 			t.Errorf("Rename = %+v, want the same id with the trimmed new name", got)
 		}
 	})
@@ -311,12 +311,12 @@ func TestRename(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := e.svc.Rename(ctx, ana, created.ID, "Gestão")
+		got, err := e.svc.Rename(ctx, ana, created.Subject.ID, "Gestão")
 		if err != nil {
 			t.Fatalf("renaming to its own name_key: %v, want nil", err)
 		}
-		if got.Name != "Gestão" {
-			t.Errorf("Name = %q, want Gestão", got.Name)
+		if got.Subject.Name != "Gestão" {
+			t.Errorf("Name = %q, want Gestão", got.Subject.Name)
 		}
 	})
 
@@ -330,7 +330,7 @@ func TestRename(t *testing.T) {
 		if _, err := e.svc.Create(ctx, ana, "Redes de Computadores"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := e.svc.Rename(ctx, ana, one.ID, "REDES DE COMPUTADORES"); !errors.Is(err, subject.ErrNameTaken) {
+		if _, err := e.svc.Rename(ctx, ana, one.Subject.ID, "REDES DE COMPUTADORES"); !errors.Is(err, subject.ErrNameTaken) {
 			t.Errorf("rename onto another subject's name_key = %v, want subject.ErrNameTaken", err)
 		}
 		if n := e.count(t, `SELECT count(*) FROM subjects WHERE user_id = $1::uuid AND name = 'Banco de Dados'`, ana.String()); n != 1 {
@@ -345,7 +345,7 @@ func TestRename(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := e.svc.Rename(ctx, ana, created.ID, "   "); !errors.Is(err, subject.ErrRequired) {
+		if _, err := e.svc.Rename(ctx, ana, created.Subject.ID, "   "); !errors.Is(err, subject.ErrRequired) {
 			t.Errorf("rename to whitespace = %v, want subject.ErrRequired", err)
 		}
 	})
@@ -361,11 +361,11 @@ func TestRename(t *testing.T) {
 		// Ownership is decided before the name rules, so an invalid body is still a
 		// not-found and never tells Ana the subject exists.
 		for _, name := range []string{"Qualquer Nome", "   "} {
-			if _, err := e.svc.Rename(ctx, ana, his.ID, name); !errors.Is(err, subject.ErrNotFound) {
+			if _, err := e.svc.Rename(ctx, ana, his.Subject.ID, name); !errors.Is(err, subject.ErrNotFound) {
 				t.Errorf("rename of another student's subject to %q = %v, want subject.ErrNotFound", name, err)
 			}
 		}
-		if n := e.count(t, `SELECT count(*) FROM subjects WHERE id = $1::uuid AND name = 'Banco de Dados'`, his.ID.String()); n != 1 {
+		if n := e.count(t, `SELECT count(*) FROM subjects WHERE id = $1::uuid AND name = 'Banco de Dados'`, his.Subject.ID.String()); n != 1 {
 			t.Error("Bob's subject was renamed by Ana")
 		}
 	})

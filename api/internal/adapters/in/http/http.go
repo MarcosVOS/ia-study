@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
+	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 )
 
@@ -23,6 +24,7 @@ type Options struct {
 	DocsEnabled bool
 	Accounts    *account.Service
 	Subjects    *subject.Service
+	Documents   *document.Service
 	// InsecureCookie leaves Secure off the session cookie (API_INSECURE_COOKIE, DEV).
 	InsecureCookie bool
 }
@@ -38,6 +40,9 @@ func (o Options) Validate() error {
 	if o.Subjects == nil {
 		missing = append(missing, "subjects")
 	}
+	if o.Documents == nil {
+		missing = append(missing, "documents")
+	}
 	if len(missing) > 0 {
 		return fmt.Errorf("http options carry no %s service", strings.Join(missing, " and no "))
 	}
@@ -51,7 +56,10 @@ func NewPublicHandler(o Options) nethttp.Handler {
 }
 
 func newServer(o Options) *server {
-	return &server{logger: o.Logger, accounts: o.Accounts, subjects: o.Subjects, insecureCookie: o.InsecureCookie}
+	return &server{
+		logger: o.Logger, accounts: o.Accounts, subjects: o.Subjects, documents: o.Documents,
+		insecureCookie: o.InsecureCookie,
+	}
 }
 
 func newPublicHandler(o Options, ssi StrictServerInterface) nethttp.Handler {

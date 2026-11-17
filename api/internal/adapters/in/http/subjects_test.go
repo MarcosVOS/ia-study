@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"uuid"
+
+	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
 )
 
 func subjectBody(name string) string {
@@ -25,7 +27,8 @@ func checkNameError(t *testing.T, label string, r response, code FieldErrorCode)
 	}
 }
 
-// checkSubjectBody requires exactly the keys id (a UUIDv7) and name.
+// checkSubjectBody requires exactly the keys id (a UUIDv7), name and document_count,
+// the count item 0011 added to the answer.
 func checkSubjectBody(t *testing.T, label string, r response, name string) string {
 	t.Helper()
 	var body map[string]any
@@ -37,8 +40,8 @@ func checkSubjectBody(t *testing.T, label string, r response, name string) strin
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
-	if !slices.Equal(keys, []string{"id", "name"}) {
-		t.Fatalf("%s: body %v, want exactly id and name", label, body)
+	if !slices.Equal(keys, []string{"document_count", "id", "name"}) {
+		t.Fatalf("%s: body %v, want exactly document_count, id and name", label, body)
 	}
 	if body["name"] != name {
 		t.Errorf("%s: name %q, want %q", label, body["name"], name)
@@ -89,8 +92,9 @@ func (h accountHarness) list(t *testing.T, token, query string) subjectList {
 	if err := json.Unmarshal(r.body, &out); err != nil {
 		t.Fatalf("list %q: body %q: %v", query, r.body, err)
 	}
-	// Exactly items and next_cursor, and exactly id and name inside an item: a field a
-	// later item adds to the answer by accident is a contract change, not a detail.
+	// Exactly items and next_cursor, and exactly id, name and ready_document_count
+	// inside an item: a field a later item adds to the answer by accident is a contract
+	// change, not a detail.
 	var raw struct {
 		Items []map[string]json.RawMessage `json:"items"`
 		Rest  map[string]json.RawMessage   `json:"-"`
@@ -116,8 +120,9 @@ func (h accountHarness) list(t *testing.T, token, query string) subjectList {
 			itemKeys = append(itemKeys, k)
 		}
 		slices.Sort(itemKeys)
-		if !slices.Equal(itemKeys, []string{"id", "name"}) {
-			t.Fatalf("list %q: item %d keys %v, want exactly id and name", query, i, itemKeys)
+		if !slices.Equal(itemKeys, []string{"id", "name", "ready_document_count"}) {
+			t.Fatalf("list %q: item %d keys %v, want exactly id, name and ready_document_count",
+				query, i, itemKeys)
 		}
 	}
 	return out
@@ -347,6 +352,28 @@ func TestListSubjects(t *testing.T) {
 		}
 	})
 
+	// The count of T-05: only the PDFs a session can use, which is the ready ones.
+	t.Run("ready_document_count", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		id := h.createSubject(t, token, "Gestão e Qualidade de Software")
+
+		if n := readyCount(t, h, token, id); n != 0 {
+			t.Errorf("ready_document_count with no PDF = %d, want 0", n)
+		}
+		for _, name := range []string{"a.pdf", "b.pdf", "c.pdf"} {
+			if r := h.upload(t, token, id, name, pdf(1)); r.code != 201 {
+				t.Fatalf("upload %s: status %d body %s", name, r.code, r.body)
+			}
+		}
+		h.exec(t, `UPDATE documents SET status = 'ready', page_count = 1 WHERE name IN ('a.pdf', 'b.pdf')`)
+		h.exec(t, `UPDATE documents SET status = 'rejected', rejection_reason = 'corrupted' WHERE name = 'c.pdf'`)
+
+		if n := readyCount(t, h, token, id); n != 2 {
+			t.Errorf("ready_document_count = %d, want 2: only the ready ones", n)
+		}
+	})
+
 	t.Run("invalid_cursor", func(t *testing.T) {
 		h := newAccountHarness(t, false)
 		id, token := h.signUp(t, "ana@x.com", subjectPassword)
@@ -486,6 +513,33 @@ func TestGetSubject(t *testing.T) {
 		}
 		if got := checkSubjectBody(t, "own", r, "Gestão e Qualidade de Software"); got != id {
 			t.Errorf("id %s, want %s", got, id)
+		}
+	})
+
+	// The count of docs/api-map.md#recursos: every PDF of the subject, in any status.
+	t.Run("document_count", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		id := h.createSubject(t, token, "Gestão e Qualidade de Software")
+
+		if n := documentCount(t, h.send(t, "GET", "/api/subjects/"+id, "", token, nil)); n != 0 {
+			t.Errorf("document_count of a subject with no PDF = %d, want 0", n)
+		}
+		for _, name := range []string{"a.pdf", "b.pdf", "c.pdf"} {
+			if r := h.upload(t, token, id, name, pdf(1)); r.code != 201 {
+				t.Fatalf("upload %s: status %d body %s", name, r.code, r.body)
+			}
+		}
+		h.exec(t, `UPDATE documents SET status = 'ready', page_count = 1 WHERE name IN ('a.pdf', 'b.pdf')`)
+		h.exec(t, `UPDATE documents SET status = 'rejected', rejection_reason = 'corrupted' WHERE name = 'c.pdf'`)
+
+		if n := documentCount(t, h.send(t, "GET", "/api/subjects/"+id, "", token, nil)); n != 3 {
+			t.Errorf("document_count = %d, want 3: it counts every status", n)
+		}
+		// The rename answers the same count as reading the subject does.
+		renamed := h.send(t, "PATCH", "/api/subjects/"+id, subjectBody("Qualidade de Software"), token, nil)
+		if n := documentCount(t, renamed); n != 3 {
+			t.Errorf("document_count after the rename = %d, want 3", n)
 		}
 	})
 
@@ -630,12 +684,23 @@ func TestContractIsolation(t *testing.T) {
 
 	// One row of every kind the student owns, created by bob, each keyed by the path
 	// parameter it answers. Items 0011 onwards add their own.
+	hisSubject := h.createSubject(t, bob, "Redes de Computadores")
+	hisDocument := checkDocumentBody(t, "bob's PDF", h.upload(t, bob, hisSubject, "aula-01.pdf", pdf(1)))
 	owned := map[string]string{
-		"subject_id": h.createSubject(t, bob, "Redes de Computadores"),
+		"subject_id":  hisSubject,
+		"document_id": hisDocument.ID,
 	}
 	// The body each writing operation needs; a read needs none.
 	bodies := map[string]string{
 		"PATCH /subjects/{subject_id}": subjectBody("Minha disciplina"),
+	}
+	// An operation whose body is not JSON says how to send it, because the body of a
+	// JSON string cannot stand for a multipart upload.
+	senders := map[string]func(t *testing.T, path string) response{
+		"POST /subjects/{subject_id}/documents": func(t *testing.T, path string) response {
+			body, contentType := testsupport.Multipart(t, "file", "aula-02.pdf", pdf(1))
+			return h.sendRaw(t, "POST", "/api"+path, body, contentType, ana)
+		},
 	}
 
 	found := 0
@@ -656,15 +721,19 @@ func TestContractIsolation(t *testing.T) {
 			path = strings.Replace(path, param, id, 1)
 		}
 		key := op.method + " " + op.path
+		if send, ok := senders[key]; ok {
+			checkProblem(t, key+" with another student's id", send(t, path), 404, NotFound)
+			continue
+		}
 		body, ok := bodies[key]
 		if !ok && (op.method == "POST" || op.method == "PATCH" || op.method == "PUT") {
-			t.Errorf("%s needs a body and this test has none: add one in bodies", key)
+			t.Errorf("%s needs a body and this test has none: add one in bodies or a sender in senders", key)
 			continue
 		}
 		r := h.send(t, op.method, "/api"+path, body, ana, nil)
 		checkProblem(t, key+" with another student's id", r, 404, NotFound)
 	}
-	if found < 2 {
-		t.Fatalf("the contract walk found %d operations with an id, want at least the two of item 0009", found)
+	if found < 5 {
+		t.Fatalf("the contract walk found %d operations with an id, want at least the two of item 0009 and the three of 0011", found)
 	}
 }

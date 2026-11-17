@@ -80,6 +80,30 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: C16 - api/internal/app/account/deletion_test.go:137 (postgres)
 - last seen: 2026-10-29T15:09:15Z
 
+### L-012 - Before a check cites go test -run with a subtest name, run it and read the count: a pattern that matches no subtest exits 0 with '[no tests to run]', which is a green check with no test behind it.
+- signal: `gate_fail` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: documents
+- evidence: api/internal/adapters/in/http/subjects_test.go:537 (api)
+- last seen: 2026-11-17T22:36:55Z
+
+### L-013 - A count that filters by status needs a case with rows of another status in the same subject, or dropping the filter leaves every assertion green.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: documents
+- evidence: api/internal/adapters/out/postgres/db/subjects.sql.go:63 (api)
+- last seen: 2026-11-17T22:36:55Z
+
+### L-014 - Name the Test policy row's file from the code that decides, not from the adapter that runs it: a dispatch moved into the service layer leaves its branch rows with no own-layer proof.
+- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: documents
+- evidence: api/internal/app/document/document.go:296 (api)
+- last seen: 2026-11-17T22:36:55Z
+
+### L-015 - A new migration takes over 'the last migration' from the previous item's test: run the whole package, not only the proofs a check names, because a regression inside an unnamed existing test is invisible to a per-proof run.
+- signal: `gate_fail` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: documents
+- evidence: api/migrations/migrations_test.go:110 (api)
+- last seen: 2026-11-17T22:36:55Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

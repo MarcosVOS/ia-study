@@ -13,10 +13,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/oapi-codegen/runtime"
@@ -26,6 +28,54 @@ import (
 const (
 	SessionScopes sessionContextKey = "session.Scopes"
 )
+
+// Defines values for DocumentRejectionReason.
+const (
+	Corrupted         DocumentRejectionReason = "corrupted"
+	PasswordProtected DocumentRejectionReason = "password_protected"
+	ProcessingFailed  DocumentRejectionReason = "processing_failed"
+	Scanned           DocumentRejectionReason = "scanned"
+	TooManyPages      DocumentRejectionReason = "too_many_pages"
+)
+
+// Valid indicates whether the value is a known member of the DocumentRejectionReason enum.
+func (e DocumentRejectionReason) Valid() bool {
+	switch e {
+	case Corrupted:
+		return true
+	case PasswordProtected:
+		return true
+	case ProcessingFailed:
+		return true
+	case Scanned:
+		return true
+	case TooManyPages:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentStatus.
+const (
+	Processing DocumentStatus = "processing"
+	Ready      DocumentStatus = "ready"
+	Rejected   DocumentStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the DocumentStatus enum.
+func (e DocumentStatus) Valid() bool {
+	switch e {
+	case Processing:
+		return true
+	case Ready:
+		return true
+	case Rejected:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for ErrorCode.
 const (
@@ -153,6 +203,37 @@ type Credentials struct {
 	Password string `json:"password"`
 }
 
+// Document One PDF of a subject. page_count is filled only while ready and
+// rejection_reason only while rejected (docs/data-model.md).
+type Document struct {
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Name The uploaded filename, 1 to 255 characters after trimming both ends.
+	Name string `json:"name"`
+
+	// PageCount 1 to 300 pages (RNF-07), null outside ready.
+	PageCount *int `json:"page_count"`
+
+	// RejectionReason The reason of RF-14, null outside rejected.
+	RejectionReason *DocumentRejectionReason `json:"rejection_reason"`
+	Status          DocumentStatus           `json:"status"`
+}
+
+// DocumentRejectionReason The reason of RF-14, null outside rejected.
+type DocumentRejectionReason string
+
+// DocumentStatus defines model for Document.Status.
+type DocumentStatus string
+
+// DocumentList defines model for DocumentList.
+type DocumentList struct {
+	Items []Document `json:"items"`
+
+	// NextCursor Cursor of the next page, null on the last one.
+	NextCursor *string `json:"next_cursor"`
+}
+
 // ErrorCode defines model for ErrorCode.
 type ErrorCode string
 
@@ -187,12 +268,14 @@ type Problem struct {
 	Type string `json:"type"`
 }
 
-// Subject One subject. Gains document_count, quiz_count, retry_question_count,
-// quiz_in_progress and quiz_preparation in the items that create their data
+// Subject One subject. Gains quiz_count, retry_question_count, quiz_in_progress and
+// quiz_preparation in the items that create their data
 // (docs/api-map.md#recursos).
 type Subject struct {
-	Id   openapi_types.UUID `json:"id"`
-	Name string             `json:"name"`
+	// DocumentCount The subject's PDFs in every status, for M-02 of item 0014.
+	DocumentCount int                `json:"document_count"`
+	Id            openapi_types.UUID `json:"id"`
+	Name          string             `json:"name"`
 }
 
 // SubjectList defines model for SubjectList.
@@ -209,11 +292,14 @@ type SubjectName struct {
 	Name string `json:"name"`
 }
 
-// SubjectSummary One subject in the list of T-05. The counted fields arrive with the items
-// that create their data: the ready PDFs in 0011, the session in 0017.
+// SubjectSummary One subject in the list of T-05. The session fields arrive with item 0017,
+// which creates their data.
 type SubjectSummary struct {
 	Id   openapi_types.UUID `json:"id"`
 	Name string             `json:"name"`
+
+	// ReadyDocumentCount The subject's PDFs that are ready, the ones a session can use.
+	ReadyDocumentCount int `json:"ready_document_count"`
 }
 
 // User defines model for User.
@@ -271,6 +357,29 @@ type ListSubjectsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListDocumentsParams defines parameters for ListDocuments.
+type ListDocumentsParams struct {
+	// Q Search term; every word must appear in the name, as in listSubjects.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Cursor Opaque cursor of the next page, as the previous answer's next_cursor
+	// (ADR-0014). Absent on the first page. A cursor that does not match the
+	// request's own q answers 400 invalid_cursor.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Items per page. A value outside 1..100 is clamped to the nearest bound
+	// rather than refused, so the range is not declared as a constraint: there
+	// is no FieldErrorCode for a range, and ADR-0014 states 100 as a maximum
+	// and not as an error.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CreateDocumentMultipartBody defines parameters for CreateDocument.
+type CreateDocumentMultipartBody struct {
+	// File The PDF, at most 20 MB (RNF-07).
+	File openapi_types.File `json:"file"`
+}
+
 // DeleteOwnAccountJSONBody defines parameters for DeleteOwnAccount.
 type DeleteOwnAccountJSONBody struct {
 	Password string `json:"password"`
@@ -297,6 +406,9 @@ type CreateSubjectJSONRequestBody = SubjectName
 // UpdateSubjectJSONRequestBody defines body for UpdateSubject for application/json ContentType.
 type UpdateSubjectJSONRequestBody = SubjectName
 
+// CreateDocumentMultipartRequestBody defines body for CreateDocument for multipart/form-data ContentType.
+type CreateDocumentMultipartRequestBody CreateDocumentMultipartBody
+
 // CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
 type CreateUserJSONRequestBody = Credentials
 
@@ -308,6 +420,9 @@ type ServerInterface interface {
 	// ReportClientError Record an unhandled JavaScript error from the front-end
 	// (POST /client_errors)
 	ReportClientError(w http.ResponseWriter, r *http.Request)
+	// GetDocument One PDF of the student
+	// (GET /documents/{document_id})
+	GetDocument(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID)
 	// CreatePasswordReset Ask for a password reset link
 	// (POST /password_resets)
 	CreatePasswordReset(w http.ResponseWriter, r *http.Request)
@@ -335,6 +450,12 @@ type ServerInterface interface {
 	// UpdateSubject Rename a subject
 	// (PATCH /subjects/{subject_id})
 	UpdateSubject(w http.ResponseWriter, r *http.Request, subjectId openapi_types.UUID)
+	// ListDocuments List and search the PDFs of a subject
+	// (GET /subjects/{subject_id}/documents)
+	ListDocuments(w http.ResponseWriter, r *http.Request, subjectId openapi_types.UUID, params ListDocumentsParams)
+	// CreateDocument Send a PDF to a subject
+	// (POST /subjects/{subject_id}/documents)
+	CreateDocument(w http.ResponseWriter, r *http.Request, subjectId openapi_types.UUID)
 	// CreateUser Create an account and log in
 	// (POST /users)
 	CreateUser(w http.ResponseWriter, r *http.Request)
@@ -360,6 +481,38 @@ func (siw *ServerInterfaceWrapper) ReportClientError(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReportClientError(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDocument operation middleware
+func (siw *ServerInterfaceWrapper) GetDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "document_id" -------------
+	var documentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "document_id", r.PathValue("document_id"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "document_id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDocument(w, r, documentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -609,6 +762,112 @@ func (siw *ServerInterfaceWrapper) UpdateSubject(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListDocuments operation middleware
+func (siw *ServerInterfaceWrapper) ListDocuments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "subject_id" -------------
+	var subjectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subject_id", r.PathValue("subject_id"), &subjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subject_id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDocumentsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDocuments(w, r, subjectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDocument operation middleware
+func (siw *ServerInterfaceWrapper) CreateDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "subject_id" -------------
+	var subjectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subject_id", r.PathValue("subject_id"), &subjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subject_id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDocument(w, r, subjectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateUser operation middleware
 func (siw *ServerInterfaceWrapper) CreateUser(w http.ResponseWriter, r *http.Request) {
 
@@ -796,6 +1055,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/subjects", wrapper.CreateSubject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/subjects/{subject_id}", wrapper.GetSubject)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/subjects/{subject_id}", wrapper.UpdateSubject)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/subjects/{subject_id}/documents", wrapper.ListDocuments)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/subjects/{subject_id}/documents", wrapper.CreateDocument)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/documents/{document_id}", wrapper.GetDocument)
 
 	return m
 }
@@ -877,6 +1139,58 @@ func (response ReportClientError429ApplicationProblemPlusJSONResponse) VisitRepo
 		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
 	}
 	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDocumentRequestObject struct {
+	DocumentId openapi_types.UUID `json:"document_id"`
+}
+
+type GetDocumentResponseObject interface {
+	VisitGetDocumentResponse(w http.ResponseWriter) error
+}
+
+type GetDocument200JSONResponse Document
+
+func (response GetDocument200JSONResponse) VisitGetDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDocument401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetDocument401ApplicationProblemPlusJSONResponse) VisitGetDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDocument404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetDocument404ApplicationProblemPlusJSONResponse) VisitGetDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -1538,6 +1852,196 @@ func (response UpdateSubject422ApplicationProblemPlusJSONResponse) VisitUpdateSu
 	return err
 }
 
+type ListDocumentsRequestObject struct {
+	SubjectId openapi_types.UUID `json:"subject_id"`
+	Params    ListDocumentsParams
+}
+
+type ListDocumentsResponseObject interface {
+	VisitListDocumentsResponse(w http.ResponseWriter) error
+}
+
+type ListDocuments200JSONResponse DocumentList
+
+func (response ListDocuments200JSONResponse) VisitListDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDocuments400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListDocuments400ApplicationProblemPlusJSONResponse) VisitListDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDocuments401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListDocuments401ApplicationProblemPlusJSONResponse) VisitListDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDocuments404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListDocuments404ApplicationProblemPlusJSONResponse) VisitListDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDocumentRequestObject struct {
+	SubjectId openapi_types.UUID `json:"subject_id"`
+	Body      *multipart.Reader
+}
+
+type CreateDocumentResponseObject interface {
+	VisitCreateDocumentResponse(w http.ResponseWriter) error
+}
+
+type CreateDocument201JSONResponse Document
+
+func (response CreateDocument201JSONResponse) VisitCreateDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDocument400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDocument400ApplicationProblemPlusJSONResponse) VisitCreateDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDocument401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateDocument401ApplicationProblemPlusJSONResponse) VisitCreateDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDocument403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateDocument403ApplicationProblemPlusJSONResponse) VisitCreateDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDocument404ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateDocument404ApplicationProblemPlusJSONResponse) VisitCreateDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDocument409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateDocument409ApplicationProblemPlusJSONResponse) VisitCreateDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDocument413ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateDocument413ApplicationProblemPlusJSONResponse) VisitCreateDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDocument415ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateDocument415ApplicationProblemPlusJSONResponse) VisitCreateDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateUserRequestObject struct {
 	Body *CreateUserJSONRequestBody
 }
@@ -1745,6 +2249,9 @@ type StrictServerInterface interface {
 	// ReportClientError Record an unhandled JavaScript error from the front-end
 	// (POST /client_errors)
 	ReportClientError(ctx context.Context, request ReportClientErrorRequestObject) (ReportClientErrorResponseObject, error)
+	// GetDocument One PDF of the student
+	// (GET /documents/{document_id})
+	GetDocument(ctx context.Context, request GetDocumentRequestObject) (GetDocumentResponseObject, error)
 	// CreatePasswordReset Ask for a password reset link
 	// (POST /password_resets)
 	CreatePasswordReset(ctx context.Context, request CreatePasswordResetRequestObject) (CreatePasswordResetResponseObject, error)
@@ -1772,6 +2279,12 @@ type StrictServerInterface interface {
 	// UpdateSubject Rename a subject
 	// (PATCH /subjects/{subject_id})
 	UpdateSubject(ctx context.Context, request UpdateSubjectRequestObject) (UpdateSubjectResponseObject, error)
+	// ListDocuments List and search the PDFs of a subject
+	// (GET /subjects/{subject_id}/documents)
+	ListDocuments(ctx context.Context, request ListDocumentsRequestObject) (ListDocumentsResponseObject, error)
+	// CreateDocument Send a PDF to a subject
+	// (POST /subjects/{subject_id}/documents)
+	CreateDocument(ctx context.Context, request CreateDocumentRequestObject) (CreateDocumentResponseObject, error)
 	// CreateUser Create an account and log in
 	// (POST /users)
 	CreateUser(ctx context.Context, request CreateUserRequestObject) (CreateUserResponseObject, error)
@@ -1846,6 +2359,32 @@ func (sh *strictHandler) ReportClientError(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReportClientErrorResponseObject); ok {
 		if err := validResponse.VisitReportClientErrorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDocument operation middleware
+func (sh *strictHandler) GetDocument(w http.ResponseWriter, r *http.Request, documentId openapi_types.UUID) {
+	var request GetDocumentRequestObject
+
+	request.DocumentId = documentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetDocument(ctx, request.(GetDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDocumentResponseObject); ok {
+		if err := validResponse.VisitGetDocumentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2119,6 +2658,66 @@ func (sh *strictHandler) UpdateSubject(w http.ResponseWriter, r *http.Request, s
 	}
 }
 
+// ListDocuments operation middleware
+func (sh *strictHandler) ListDocuments(w http.ResponseWriter, r *http.Request, subjectId openapi_types.UUID, params ListDocumentsParams) {
+	var request ListDocumentsRequestObject
+
+	request.SubjectId = subjectId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListDocuments(ctx, request.(ListDocumentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDocuments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDocumentsResponseObject); ok {
+		if err := validResponse.VisitListDocumentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateDocument operation middleware
+func (sh *strictHandler) CreateDocument(w http.ResponseWriter, r *http.Request, subjectId openapi_types.UUID) {
+	var request CreateDocumentRequestObject
+
+	request.SubjectId = subjectId
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateDocument(ctx, request.(CreateDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDocumentResponseObject); ok {
+		if err := validResponse.VisitCreateDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateUser operation middleware
 func (sh *strictHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var request CreateUserRequestObject
@@ -2210,65 +2809,78 @@ func (sh *strictHandler) DeleteOwnAccount(w http.ResponseWriter, r *http.Request
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"nkT0rip6uH74vwEA",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

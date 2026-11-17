@@ -4,5 +4,8 @@
 // copy of the SQL that could drift from the generated one.
 package db
 
-// ListSubjectsSQL is the text of the ListSubjects statement (C30).
+// ListSubjectsSQL is the text of the ListSubjects statement (C30 of item 0009).
 const ListSubjectsSQL = listSubjects
+
+// ListDocumentsSQL is the text of the ListDocuments statement (C34 of item 0011).
+const ListDocumentsSQL = listDocuments

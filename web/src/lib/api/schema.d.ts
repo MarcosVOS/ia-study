@@ -249,6 +249,66 @@ export interface paths {
         patch: operations["updateSubject"];
         trace?: never;
     };
+    "/subjects/{subject_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List and search the PDFs of a subject
+         * @description The PDFs of the subject in every status, in alphabetical order by the name
+         *     without case and accents (RF-19), paginated by cursor (ADR-0014). With q,
+         *     only the PDFs whose name contains every word of the term, in any order and
+         *     ignoring case and accents (RF-18). A subject of another student answers 404
+         *     not_found (RF-39, RNF-18).
+         */
+        get: operations["listDocuments"];
+        put?: never;
+        /**
+         * Send a PDF to a subject
+         * @description One upload per file (US-10). The answer is the PDF as processing: the text of
+         *     each page is extracted in the background, and the PDF then becomes ready or
+         *     rejected with the reason (RF-13, RF-14). The name is the uploaded filename, so
+         *     the body has no name field. Refused on the spot: a file that is not a PDF
+         *     (415 not_a_pdf), one over 20 MB (413 file_too_large, RNF-07) and a name another
+         *     processing or ready PDF of the subject already has (409 document_name_taken,
+         *     invariant 4). An upload interrupted before the end stores nothing (RF-15).
+         */
+        post: operations["createDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One PDF of the student
+         * @description Read after the event of item 0012 says the PDF changed, and by T-06 on its next
+         *     load. A PDF of another student answers 404 not_found, the same as one that never
+         *     existed (RF-39, RNF-18).
+         */
+        get: operations["getDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -265,26 +325,56 @@ export interface components {
             name: string;
         };
         /**
-         * @description One subject in the list of T-05. The counted fields arrive with the items
-         *     that create their data: the ready PDFs in 0011, the session in 0017.
+         * @description One subject in the list of T-05. The session fields arrive with item 0017,
+         *     which creates their data.
          */
         SubjectSummary: {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @description The subject's PDFs that are ready, the ones a session can use. */
+            ready_document_count: number;
         };
         /**
-         * @description One subject. Gains document_count, quiz_count, retry_question_count,
-         *     quiz_in_progress and quiz_preparation in the items that create their data
+         * @description One subject. Gains quiz_count, retry_question_count, quiz_in_progress and
+         *     quiz_preparation in the items that create their data
          *     (docs/api-map.md#recursos).
          */
         Subject: {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @description The subject's PDFs in every status, for M-02 of item 0014. */
+            document_count: number;
         };
         SubjectList: {
             items: components["schemas"]["SubjectSummary"][];
+            /** @description Cursor of the next page, null on the last one. */
+            next_cursor: string | null;
+        };
+        /**
+         * @description One PDF of a subject. page_count is filled only while ready and
+         *     rejection_reason only while rejected (docs/data-model.md).
+         */
+        Document: {
+            /** Format: uuid */
+            id: string;
+            /** @description The uploaded filename, 1 to 255 characters after trimming both ends. */
+            name: string;
+            /** @enum {string} */
+            status: "processing" | "ready" | "rejected";
+            /**
+             * @description The reason of RF-14, null outside rejected.
+             * @enum {string|null}
+             */
+            rejection_reason: "scanned" | "corrupted" | "password_protected" | "too_many_pages" | "processing_failed" | null;
+            /** @description 1 to 300 pages (RNF-07), null outside ready. */
+            page_count: number | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        DocumentList: {
+            items: components["schemas"]["Document"][];
             /** @description Cursor of the next page, null on the last one. */
             next_cursor: string | null;
         };
@@ -728,6 +818,110 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+        };
+    };
+    listDocuments: {
+        parameters: {
+            query?: {
+                /** @description Search term; every word must appear in the name, as in listSubjects. */
+                q?: string;
+                /**
+                 * @description Opaque cursor of the next page, as the previous answer's next_cursor
+                 *     (ADR-0014). Absent on the first page. A cursor that does not match the
+                 *     request's own q answers 400 invalid_cursor.
+                 */
+                cursor?: components["parameters"]["Cursor"];
+                /**
+                 * @description Items per page. A value outside 1..100 is clamped to the nearest bound
+                 *     rather than refused, so the range is not declared as a constraint: there
+                 *     is no FieldErrorCode for a range, and ADR-0014 states 100 as a maximum
+                 *     and not as an error.
+                 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                subject_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the subject's PDFs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    createDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The PDF, at most 20 MB (RNF-07).
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored and queued for processing. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            415: components["responses"]["Problem"];
+        };
+    };
+    getDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
 }

@@ -38,6 +38,10 @@ func (t recordingTx) Subjects() app.Subjects {
 	t.u.calls = append(t.u.calls, "Subjects")
 	return nil
 }
+func (t recordingTx) Documents() app.Documents {
+	t.u.calls = append(t.u.calls, "Documents")
+	return nil
+}
 func (t recordingTx) Enqueue(_ context.Context, job app.Job) error {
 	t.u.calls = append(t.u.calls, "Enqueue "+job.Kind())
 	return nil
