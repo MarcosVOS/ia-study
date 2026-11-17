@@ -18,7 +18,7 @@ O número é a ordem. Um item só começa quando os itens de "Depende de" estão
 | 0008 | [Excluir conta](0008-excluir-conta.md) | 1 | US-05 | [x] |
 | 0009 | [Disciplinas: criar, listar, buscar e renomear](0009-disciplinas.md) | 1 | US-06, US-07, US-08 | [x] |
 | 0010 | [Spike: extração de texto do PDF](0010-spike-extracao-de-texto-do-pdf.md) | 1 | — | [x] |
-| 0011 | [Enviar e listar PDFs](0011-enviar-e-listar-pdfs.md) | 1 | US-10, US-11 | [ ] |
+| 0011 | [Enviar e listar PDFs](0011-enviar-e-listar-pdfs.md) | 1 | US-10, US-11 | [x] |
 | 0012 | [Canal de eventos](0012-canal-de-eventos.md) | 1 | US-10 | [ ] |
 | 0013 | [Apagar PDF](0013-apagar-pdf.md) | 1 | US-12 (parte), US-10 | [ ] |
 | 0014 | [Apagar disciplina](0014-apagar-disciplina.md) | 1 | US-09 | [ ] |

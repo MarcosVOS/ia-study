@@ -64,8 +64,10 @@
 
 		// The created subject takes its place in the loaded page instead of the screen
 		// reloading it, so the student sees where it landed. A later page reorders it
-		// correctly on the next load, as the plan's rename assumption records.
-		const items = [...first.items, data].sort((a, b) => byName.compare(a.name, b.name));
+		// correctly on the next load, as the plan's rename assumption records. It holds no
+		// PDF yet, which is the count the list shows (item 0011).
+		const created = { id: data.id, name: data.name, ready_document_count: 0 };
+		const items = [...first.items, created].sort((a, b) => byName.compare(a.name, b.name));
 		first = { ...first, items };
 		highlighted = data.id;
 		setTimeout(() => (highlighted = ''), NOTICE_MS);

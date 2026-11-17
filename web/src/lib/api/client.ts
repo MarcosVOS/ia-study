@@ -11,6 +11,8 @@ export type ClientError = components['schemas']['ClientError'];
 export type Subject = components['schemas']['Subject'];
 export type SubjectSummary = components['schemas']['SubjectSummary'];
 export type SubjectList = components['schemas']['SubjectList'];
+export type Document = components['schemas']['Document'];
+export type DocumentList = components['schemas']['DocumentList'];
 
 type Fetch = (input: Request) => Promise<Response>;
 

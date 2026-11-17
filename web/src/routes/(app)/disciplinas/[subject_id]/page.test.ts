@@ -4,11 +4,36 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { arrangement } from '#lib/testing/arrangement.js';
 import { modals, stubDialog } from '#lib/testing/dialog.js';
 import { deferred, description, json, problem, stubFetch } from '#lib/testing/http.js';
+import { stubXhr } from '#lib/testing/xhr.js';
 import { loadPage } from '#lib/navigation.js';
 import { notice } from '#lib/notice.svelte.js';
 import Page from './+page.svelte';
 
-const subject = { id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c01', name: 'Gestão e Qualidade de Software' };
+const subject = {
+	id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c01',
+	name: 'Gestão e Qualidade de Software',
+	document_count: 0
+};
+
+/** The PDFs of the subject, as the collection answers them (US-11). */
+const noDocuments = { items: [], next_cursor: null };
+
+function document_(name: string, over: Partial<Record<string, unknown>> = {}) {
+	return {
+		id: `0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c${(90 + name.length).toString(16)}`,
+		name,
+		status: 'processing',
+		rejection_reason: null,
+		page_count: null,
+		created_at: '2026-11-17T10:00:00Z',
+		...over
+	};
+}
+
+/** The two answers T-06 reads when it opens: the subject, then its PDFs. */
+function screenAnswers(docs: unknown = noDocuments, sub: unknown = subject) {
+	return [json(200, sub), json(200, docs)] as const;
+}
 
 vi.mock('#lib/navigation.js', () => ({ loadPage: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { params: { subject_id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c01' } } }));
@@ -22,6 +47,18 @@ afterEach(() => {
 	notice.clear();
 	document.querySelectorAll('dialog').forEach((d) => d.remove());
 });
+
+/** A PDF the student picked, as the browser hands it to the screen. */
+function file(name: string): File {
+	return new File(['%PDF-1.7 ...'], name, { type: 'application/pdf' });
+}
+
+/** Chooses files in the picker of the screen, which is what the two buttons open. */
+function choose(files: File[]): void {
+	const picker = document.querySelector('input[type="file"]') as HTMLInputElement;
+	Object.defineProperty(picker, 'files', { value: files, configurable: true });
+	picker.dispatchEvent(new Event('change', { bubbles: true }));
+}
 
 const heading = () => screen.getByRole('heading', { level: 1 });
 const menuButton = () => screen.getByRole('button', { name: 'Ações da disciplina' });
@@ -37,7 +74,7 @@ async function chooseRename(): Promise<void> {
 describe('T-06 Disciplina', () => {
 	it('shows the loading state', async () => {
 		const pending = deferred();
-		const requests = stubFetch(pending.promise);
+		const requests = stubFetch(pending.promise, json(200, noDocuments));
 		render(Page);
 
 		expect(screen.getByRole('status').textContent).toBe('Carregando…');
@@ -48,11 +85,14 @@ describe('T-06 Disciplina', () => {
 
 		pending.resolve(json(200, subject));
 		await screen.findByRole('heading', { level: 1, name: subject.name });
-		expect(requests).toHaveLength(1);
+		// The PDFs are read after the subject, so the screen of a missing subject asks
+		// for nothing else.
+		await waitFor(() => expect(requests).toHaveLength(2));
+		expect(new URL(requests[1].url).pathname).toBe(`/api/subjects/${subject.id}/documents`);
 	});
 
 	it('shows the subject', async () => {
-		stubFetch(json(200, subject));
+		stubFetch(...screenAnswers());
 		render(Page);
 
 		await screen.findByRole('heading', { level: 1, name: subject.name });
@@ -68,8 +108,9 @@ describe('T-06 Disciplina', () => {
 		const entries = screen.getByRole('list', { name: 'Ações da disciplina' });
 		expect([...entries.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Renomear']);
 
-		// The session, "Praticar", PDF and history blocks arrive with later items.
-		expect(document.body.textContent).not.toMatch(/Praticar|Nova sessão|PDFs|Histórico|Retomar/);
+		// The session, "Praticar" and history blocks arrive with later items; the PDFs are
+		// this item's.
+		expect(document.body.textContent).not.toMatch(/Praticar|Nova sessão|Histórico|Retomar/);
 	});
 
 	it('shows not found', async () => {
@@ -86,7 +127,7 @@ describe('T-06 Disciplina', () => {
 
 	it('retries after a failure', async () => {
 		for (const first of [problem(500, 'internal_error'), () => Promise.reject(new TypeError('Failed to fetch'))]) {
-			const requests = stubFetch(first, json(200, subject));
+			const requests = stubFetch(first, ...screenAnswers());
 			const { unmount } = render(Page);
 
 			const alert = await screen.findByRole('alert');
@@ -95,7 +136,7 @@ describe('T-06 Disciplina', () => {
 
 			await fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
 			await screen.findByRole('heading', { level: 1, name: subject.name });
-			expect(requests).toHaveLength(2);
+			await waitFor(() => expect(requests).toHaveLength(3));
 
 			unmount();
 			vi.unstubAllGlobals();
@@ -114,7 +155,7 @@ describe('T-06 Disciplina', () => {
 	});
 
 	it('opens M-01 to rename', async () => {
-		stubFetch(json(200, subject));
+		stubFetch(...screenAnswers());
 		render(Page);
 		await screen.findByRole('heading', { level: 1, name: subject.name });
 
@@ -129,7 +170,7 @@ describe('T-06 Disciplina', () => {
 
 	it('renames the subject', async () => {
 		const renamed = { ...subject, name: 'Qualidade de Software' };
-		const requests = stubFetch(json(200, subject), json(200, renamed));
+		const requests = stubFetch(...screenAnswers(), json(200, renamed));
 		const first = render(Page);
 		await screen.findByRole('heading', { level: 1, name: subject.name });
 
@@ -137,8 +178,8 @@ describe('T-06 Disciplina', () => {
 		await fireEvent.input(screen.getByLabelText('Nome'), { target: { value: renamed.name } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
-		await waitFor(() => expect(requests).toHaveLength(2));
-		expect(`${requests[1].method} ${new URL(requests[1].url).pathname}`).toBe(
+		await waitFor(() => expect(requests).toHaveLength(3));
+		expect(`${requests[2].method} ${new URL(requests[2].url).pathname}`).toBe(
 			`PATCH /api/subjects/${subject.id}`
 		);
 		await waitFor(() => expect(document.querySelector('dialog')?.open).toBeFalsy());
@@ -163,7 +204,7 @@ describe('T-06 Disciplina', () => {
 
 		for (const { answer, message } of refusals) {
 			vi.unstubAllGlobals();
-			stubFetch(json(200, subject), answer);
+			stubFetch(...screenAnswers(), answer);
 			const { unmount } = render(Page);
 			await screen.findByRole('heading', { level: 1, name: subject.name });
 
@@ -185,22 +226,236 @@ describe('T-06 Disciplina', () => {
 		}
 	});
 
+
+	// The PDFs of the subject (US-10, US-11). The test names carry the screen, because
+	// the proofs of .specs/features/documents/checks.md select them by name.
+
+	it('T-06 shows each PDF by status', async () => {
+		const items = [
+			document_('aula-01.pdf', { status: 'ready', page_count: 24 }),
+			document_('aula-02-uma.pdf', { status: 'ready', page_count: 1 }),
+			document_('aula-03.pdf'),
+			document_('aula-04.pdf', { status: 'rejected', rejection_reason: 'scanned' })
+		];
+		stubFetch(...screenAnswers({ items, next_cursor: null }, { ...subject, document_count: 4 }));
+		render(Page);
+
+		await screen.findByRole('heading', { level: 2, name: 'PDFs (4)' });
+		const list = await screen.findByRole('list', { name: 'PDFs' });
+		const rows = [...list.querySelectorAll('li')].map((li) => (li.textContent ?? '').replace(/\s+/g, ' ').trim());
+		expect(rows).toEqual([
+			'aula-04.pdf Recusado: PDF escaneado. Só PDFs com texto selecionável.',
+			'aula-01.pdf 24 páginas',
+			'aula-02-uma.pdf 1 página',
+			'aula-03.pdf processando…'
+		]);
+	});
+
+	it('T-06 lifts the rejected PDFs', async () => {
+		// Out of the alphabetical order of RF-19: what needs the student's attention is
+		// first, and the rest keeps the order the API answered.
+		const items = [
+			document_('a-pronto.pdf', { status: 'ready', page_count: 2 }),
+			document_('b-recusado.pdf', { status: 'rejected', rejection_reason: 'corrupted' }),
+			document_('c-processando.pdf')
+		];
+		stubFetch(...screenAnswers({ items, next_cursor: null }, { ...subject, document_count: 3 }));
+		render(Page);
+
+		const list = await screen.findByRole('list', { name: 'PDFs' });
+		const names = [...list.querySelectorAll('li .name')].map((el) => el.textContent?.trim());
+		expect(names).toEqual(['b-recusado.pdf', 'a-pronto.pdf', 'c-processando.pdf']);
+	});
+
+	it('T-06 invites the first PDF', async () => {
+		stubFetch(...screenAnswers());
+		render(Page);
+
+		await screen.findByRole('heading', { level: 3, name: 'Envie o primeiro PDF da disciplina' });
+		expect(screen.getByRole('button', { name: 'Escolher PDFs' })).toBeTruthy();
+		expect(screen.getByRole('heading', { level: 2, name: 'PDFs (0)' })).toBeTruthy();
+		// Neither the search nor the header button: there is nothing to search yet.
+		expect(screen.queryByLabelText('Buscar PDF')).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Enviar PDFs' })).toBeNull();
+		expect(screen.queryByRole('list', { name: 'PDFs' })).toBeNull();
+		expect(document.body.textContent).toMatch(/texto selecionável/);
+	});
+
+	it('T-06 shows waiting lines while the PDFs load', async () => {
+		const pending = deferred();
+		stubFetch(json(200, subject), pending.promise);
+		render(Page);
+
+		const waiting = await screen.findByRole('list', { name: 'Carregando os PDFs' });
+		expect(waiting.querySelectorAll('li')).toHaveLength(3);
+		expect(screen.queryByRole('list', { name: 'PDFs' })).toBeNull();
+
+		pending.resolve(json(200, { items: [document_('aula-01.pdf')], next_cursor: null }));
+		await screen.findByRole('list', { name: 'PDFs' });
+		expect(screen.queryByRole('list', { name: 'Carregando os PDFs' })).toBeNull();
+	});
+
+	it('T-06 offers a retry when the PDFs fail to load', async () => {
+		const requests = stubFetch(
+			json(200, subject),
+			problem(500, 'internal_error'),
+			json(200, { items: [document_('aula-01.pdf')], next_cursor: null })
+		);
+		render(Page);
+
+		const alert = await screen.findByRole('alert');
+		expect(alert.textContent).toBe('Não foi possível carregar');
+		// The subject itself is on the screen: only its PDFs failed.
+		expect(heading().textContent?.trim()).toBe(subject.name);
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+		await screen.findByRole('list', { name: 'PDFs' });
+		expect(requests).toHaveLength(3);
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
+
+	it('T-06 reports an empty search', async () => {
+		const items = [document_('aula-01.pdf', { status: 'ready', page_count: 2 })];
+		stubFetch(
+			...screenAnswers({ items, next_cursor: null }, { ...subject, document_count: 1 }),
+			json(200, noDocuments),
+			json(200, { items, next_cursor: null })
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+
+		await fireEvent.input(screen.getByLabelText('Buscar PDF'), { target: { value: 'prova' } });
+		await screen.findByText("Nada encontrado para 'prova'");
+		expect(screen.queryByRole('list', { name: 'PDFs' })).toBeNull();
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
+		await screen.findByRole('list', { name: 'PDFs' });
+		expect((screen.getByLabelText('Buscar PDF') as HTMLInputElement).value).toBe('');
+	});
+
+	it('T-06 shows one progress line per file', async () => {
+		const items = [document_('aula-01.pdf', { status: 'ready', page_count: 2 })];
+		stubFetch(...screenAnswers({ items, next_cursor: null }, { ...subject, document_count: 1 }));
+		const uploads = stubXhr();
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+
+		choose([file('aula-02.pdf'), file('aula-03.pdf')]);
+		const lines = await screen.findByRole('list', { name: 'Envios em andamento' });
+		expect([...lines.querySelectorAll('li .name')].map((el) => el.textContent?.trim())).toEqual([
+			'enviando aula-02.pdf',
+			'enviando aula-03.pdf'
+		]);
+		expect(uploads).toHaveLength(2);
+		expect(uploads[0].url).toBe(`http://localhost:3000/api/subjects/${subject.id}/documents`);
+		expect(uploads[0].file?.name).toBe('aula-02.pdf');
+
+		// The bar of each file follows its own upload.
+		uploads[0].progress(0.7);
+		await waitFor(() => {
+			const bars = screen.getAllByRole('progressbar') as HTMLProgressElement[];
+			expect(bars[0].value).toBeCloseTo(0.7);
+			expect(bars[1].value).toBe(0);
+		});
+
+		// Answered: the line goes away and the PDF joins the list as processing.
+		uploads[0].respond(201, document_('aula-02.pdf'));
+		await waitFor(() => {
+			const names = [...screen.getByRole('list', { name: 'PDFs' }).querySelectorAll('li .name')].map((el) =>
+				el.textContent?.trim()
+			);
+			expect(names).toEqual(['aula-01.pdf', 'aula-02.pdf']);
+		});
+		expect([...screen.getByRole('list', { name: 'Envios em andamento' }).querySelectorAll('li')]).toHaveLength(1);
+	});
+
+	it('T-06 reports why an upload was refused', async () => {
+		const refusals = [
+			{ status: 415, code: 'not_a_pdf', message: 'O arquivo enviado não é um PDF.' },
+			{ status: 413, code: 'file_too_large', message: 'O PDF passa do tamanho máximo permitido.' },
+			{ status: 409, code: 'document_name_taken', message: 'Já existe um PDF com este nome nesta disciplina.' }
+		];
+		for (const refusal of refusals) {
+			vi.unstubAllGlobals();
+			notice.clear();
+			stubFetch(...screenAnswers());
+			const uploads = stubXhr();
+			const { unmount } = render(Page);
+			await screen.findByRole('button', { name: 'Escolher PDFs' });
+
+			choose([file('aula-01.pdf')]);
+			await waitFor(() => expect(uploads).toHaveLength(1));
+			uploads[0].respond(refusal.status, {
+				type: `/errors/${refusal.code}`,
+				title: 't',
+				status: refusal.status,
+				code: refusal.code,
+				request_id: 'x'
+			});
+
+			await waitFor(() => expect(notice.text, refusal.code).toBe(refusal.message));
+			expect(screen.queryByRole('list', { name: 'Envios em andamento' }), refusal.code).toBeNull();
+			unmount();
+		}
+	});
+
+	it('T-06 reports an interrupted upload', async () => {
+		stubFetch(...screenAnswers());
+		const uploads = stubXhr();
+		render(Page);
+		await screen.findByRole('button', { name: 'Escolher PDFs' });
+
+		choose([file('aula-01.pdf')]);
+		await waitFor(() => expect(uploads).toHaveLength(1));
+		uploads[0].progress(0.4);
+		uploads[0].drop();
+
+		await waitFor(() => expect(notice.text).toBe('O envio falhou, tente de novo.'));
+		expect(screen.queryByRole('list', { name: 'Envios em andamento' })).toBeNull();
+	});
+
+	it('T-06 uploads at most three files at a time', async () => {
+		stubFetch(...screenAnswers());
+		const uploads = stubXhr();
+		render(Page);
+		await screen.findByRole('button', { name: 'Escolher PDFs' });
+
+		choose([1, 2, 3, 4, 5, 6].map((n) => file(`aula-0${n}.pdf`)));
+		// Six lines, because the student chose six files; three requests, because the
+		// other three wait their turn (the plan's upload assumption).
+		const lines = await screen.findByRole('list', { name: 'Envios em andamento' });
+		expect(lines.querySelectorAll('li')).toHaveLength(6);
+		await waitFor(() => expect(uploads).toHaveLength(3));
+
+		// The fourth starts when one of the three answers, and never before.
+		uploads[0].respond(201, document_('aula-01.pdf'));
+		await waitFor(() => expect(uploads).toHaveLength(4));
+		expect(uploads[3].file?.name).toBe('aula-04.pdf');
+	});
+
 	it('follows the wireframe drawing', async () => {
 		// Carregando: the way back and the waiting title, with no name.
 		const pending = deferred();
-		stubFetch(pending.promise);
+		stubFetch(pending.promise, json(200, noDocuments));
 		const loading = render(Page);
 		expect(arrangement(document.body)).toEqual(['a Disciplinas', 'p Carregando…']);
 
 		pending.resolve(json(200, subject));
 		await screen.findByRole('heading', { level: 1, name: subject.name });
 
-		// Sucesso: "< Disciplinas", the name as the title, the "⋯" menu.
-		expect(arrangement(document.body)).toEqual([
-			'a Disciplinas',
-			`h1 ${subject.name}`,
-			'button-ghost ⋯'
-		]);
+		// Sucesso with no PDF: "< Disciplinas", the name, the "⋯" menu and the invitation
+		// to send the first PDF, which carries the only button of the block.
+		await waitFor(() =>
+			expect(arrangement(document.body)).toEqual([
+				'a Disciplinas',
+				`h1 ${subject.name}`,
+				'button-ghost ⋯',
+				'h2 PDFs (0)',
+				'p As questões são tiradas dele. Arraste os arquivos para cá ou',
+				'button-primary Escolher PDFs',
+				'p Só PDFs com texto selecionável (não escaneados), de até 20 MB.'
+			])
+		);
 		loading.unmount();
 		vi.unstubAllGlobals();
 
