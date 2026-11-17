@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: IA Study API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Contract of the IA Study API (ADR-0002, ADR-0010). Routes are planned in
     docs/api-map.md; errors follow ADR-0013 (Problem Details, RFC 9457).
@@ -377,6 +377,115 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
+  /subjects/{subject_id}/documents:
+    parameters:
+      - name: subject_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listDocuments
+      summary: List and search the PDFs of a subject
+      description: |
+        The PDFs of the subject in every status, in alphabetical order by the name
+        without case and accents (RF-19), paginated by cursor (ADR-0014). With q,
+        only the PDFs whose name contains every word of the term, in any order and
+        ignoring case and accents (RF-18). A subject of another student answers 404
+        not_found (RF-39, RNF-18).
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Search term; every word must appear in the name, as in listSubjects.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of the subject's PDFs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createDocument
+      summary: Send a PDF to a subject
+      description: |
+        One upload per file (US-10). The answer is the PDF as processing: the text of
+        each page is extracted in the background, and the PDF then becomes ready or
+        rejected with the reason (RF-13, RF-14). The name is the uploaded filename, so
+        the body has no name field. Refused on the spot: a file that is not a PDF
+        (415 not_a_pdf), one over 20 MB (413 file_too_large, RNF-07) and a name another
+        processing or ready PDF of the subject already has (409 document_name_taken,
+        invariant 4). An upload interrupted before the end stores nothing (RF-15).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: The PDF, at most 20 MB (RNF-07).
+      responses:
+        "201":
+          description: Stored and queued for processing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "413":
+          $ref: "#/components/responses/Problem"
+        "415":
+          $ref: "#/components/responses/Problem"
+  /documents/{document_id}:
+    parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getDocument
+      summary: One PDF of the student
+      description: |
+        Read after the event of item 0012 says the PDF changed, and by T-06 on its next
+        load. A PDF of another student answers 404 not_found, the same as one that never
+        existed (RF-39, RNF-18).
+      responses:
+        "200":
+          description: The PDF.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     session:
@@ -454,28 +563,34 @@ components:
     SubjectSummary:
       type: object
       description: |
-        One subject in the list of T-05. The counted fields arrive with the items
-        that create their data: the ready PDFs in 0011, the session in 0017.
-      required: [id, name]
+        One subject in the list of T-05. The session fields arrive with item 0017,
+        which creates their data.
+      required: [id, name, ready_document_count]
       properties:
         id:
           type: string
           format: uuid
         name:
           type: string
+        ready_document_count:
+          type: integer
+          description: The subject's PDFs that are ready, the ones a session can use.
     Subject:
       type: object
       description: |
-        One subject. Gains document_count, quiz_count, retry_question_count,
-        quiz_in_progress and quiz_preparation in the items that create their data
+        One subject. Gains quiz_count, retry_question_count, quiz_in_progress and
+        quiz_preparation in the items that create their data
         (docs/api-map.md#recursos).
-      required: [id, name]
+      required: [id, name, document_count]
       properties:
         id:
           type: string
           format: uuid
         name:
           type: string
+        document_count:
+          type: integer
+          description: The subject's PDFs in every status, for M-02 of item 0014.
     SubjectList:
       type: object
       required: [items, next_cursor]
@@ -484,6 +599,46 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SubjectSummary"
+        next_cursor:
+          type: string
+          nullable: true
+          description: Cursor of the next page, null on the last one.
+    Document:
+      type: object
+      description: |
+        One PDF of a subject. page_count is filled only while ready and
+        rejection_reason only while rejected (docs/data-model.md).
+      required: [id, name, status, rejection_reason, page_count, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: The uploaded filename, 1 to 255 characters after trimming both ends.
+        status:
+          type: string
+          enum: [processing, ready, rejected]
+        rejection_reason:
+          type: string
+          nullable: true
+          enum: [scanned, corrupted, password_protected, too_many_pages, processing_failed]
+          description: The reason of RF-14, null outside rejected.
+        page_count:
+          type: integer
+          nullable: true
+          description: 1 to 300 pages (RNF-07), null outside ready.
+        created_at:
+          type: string
+          format: date-time
+    DocumentList:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Document"
         next_cursor:
           type: string
           nullable: true
