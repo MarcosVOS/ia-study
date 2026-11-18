@@ -67,7 +67,7 @@ the route it already uses.
 | front-end | `PaginatedList` gains an optional way to replace one loaded row by id, used by T-06; T-05 and T-11 pass nothing and keep behaving as they do |
 | front-end | the `(app)` layout opens the channel for every screen after login, which is a side effect every screen test of `(app)` now sees — jsdom has no `EventSource`, so the screen tests stub it, as they already stub `fetch` |
 | observability | an access-log line and an otelhttp span for `/api/events` are written when the connection closes, with `duration_ms` equal to the whole lifetime of the connection. The route's own duration histogram is minutes wide by nature; the other routes keep their own attribute and are not touched (ADR-0015) |
-| tests | the RNF-18 isolation test gains `GET /api/events`, whose isolation is "an event of another student never arrives" rather than a `404` |
+| tests | RNF-18 gains a route whose isolation is not a `404`: the contract walk of `TestContractIsolation` only covers routes carrying an id, so the channel's isolation is proven by its own test — an event of another student never arrives |
 
 ## Relations
 
