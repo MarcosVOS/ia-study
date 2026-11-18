@@ -16,6 +16,7 @@
 	import type { Document, DocumentList, ErrorCode, Subject } from '#lib/api/client.js';
 	import chevronLeft from '#lib/assets/icons/chevron-left.svg';
 	import Dropzone from '#lib/components/dropzone.svelte';
+	import { channel, type DocumentUpdated } from '#lib/events.svelte.js';
 	import PaginatedList from '#lib/components/paginated-list.svelte';
 	import PdfRow from '#lib/components/pdf-row.svelte';
 	import SubjectNameModal from '#lib/components/subject-name-modal.svelte';
@@ -71,10 +72,47 @@
 	let uploadKey = 0;
 	let over = $state(false);
 	let picker = $state<HTMLInputElement>();
+	/** The loaded pages belong to the list; a PDF that changed is replaced through it. */
+	let list = $state<ReturnType<typeof PaginatedList<Row>>>();
 
 	onMount(() => {
 		void load();
+		// The channel says a PDF changed; the list is read again on every connection, so
+		// a change that happened while the channel was down is on the screen too
+		// (ADR-0018).
+		const stopEvents = channel.document(updated);
+		const stopOpened = channel.opened(() => void loadDocuments(searched));
+		return () => {
+			stopEvents();
+			stopOpened();
+		};
 	});
+
+	/**
+	 * What the channel's event leads to: the PDF is read from the route of always,
+	 * because the event is a notice and the row shows the state the API answers. A read
+	 * that fails leaves the row as it is - the student asked for nothing.
+	 */
+	async function updated(event: DocumentUpdated) {
+		if (event.subject_id !== id) return;
+		try {
+			const { data, response } = await api.GET('/documents/{document_id}', {
+				params: { path: { document_id: event.id } }
+			});
+			if (!response.ok || !data) return;
+			list?.replace((row) => !isUpload(row) && row.id === data.id, data);
+		} catch {
+			// The row keeps what it shows; the next event or the next read repairs it.
+		}
+	}
+
+	/**
+	 * A tab coming back to the front while the channel is down reads the list again, so
+	 * the student is never stuck with a state that changed meanwhile (ADR-0018).
+	 */
+	function refocused() {
+		if (!channel.connected) void loadDocuments(searched);
+	}
 
 	async function load() {
 		view = 'loading';
@@ -253,7 +291,7 @@
 	}
 </script>
 
-<svelte:window onkeydown={(event) => event.key === 'Escape' && (menuOpen = false)} />
+<svelte:window onkeydown={(event) => event.key === 'Escape' && (menuOpen = false)} onfocus={refocused} />
 
 <div class="subject">
 	<a class="back" href={resolve('/(app)')}>
@@ -372,6 +410,7 @@
 					<!-- A new first page - a search, or an upload that landed - re-seeds the pages. -->
 					{#key first}
 						<PaginatedList
+							bind:this={list}
 							{first}
 							{fetchPage}
 							label="PDFs"

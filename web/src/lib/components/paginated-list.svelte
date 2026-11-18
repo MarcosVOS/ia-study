@@ -50,6 +50,20 @@
 	const all = $derived([...(extra ?? []), ...items]);
 	const rows = $derived(order ? [...all].sort(order) : all);
 
+	/**
+	 * Replaces one row this list has loaded, wherever it is among the pages it appended:
+	 * the channel of item 0012 changes a PDF of T-06 the student is watching, and a row
+	 * of the second page belongs to this list and not to the screen. Answers whether it
+	 * found one; a PDF on no loaded page stays off the screen, because the list has no
+	 * keyset position to put it in.
+	 */
+	export function replace(same: (item: T) => boolean, item: T): boolean {
+		const at = items.findIndex(same);
+		if (at === -1) return false;
+		items = items.with(at, item);
+		return true;
+	}
+
 	async function next() {
 		// The sentinel can report visible again while a page is in flight, and once the
 		// last page has landed there is nothing left to ask for.

@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { api } from '#lib/api/client.js';
+	import { channel } from '#lib/events.svelte.js';
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
 	import bookOpen from '#lib/assets/icons/book-open.svg';
 	import logOutIcon from '#lib/assets/icons/log-out.svg';
@@ -23,6 +24,9 @@
 		} catch {
 			status = 'failed';
 		}
+		// The channel belongs to the student and not to one screen (ADR-0018): opened
+		// here, every screen after the login shares the one connection.
+		if (status === 'ready') channel.open();
 	}
 
 	// A new page, so going back reopens a screen that asks for the student again.
