@@ -1146,8 +1146,12 @@ test_web_subject_detail_screens() {
 			fail "upload $name for the shots"
 	done
 	rm -f "$pdf"
-	psql_dev "UPDATE documents SET status = 'ready', page_count = 24 WHERE name = 'aula-01-introducao.pdf'" >/dev/null
-	psql_dev "UPDATE documents SET status = 'rejected', rejection_reason = 'scanned' WHERE name = 'aula-02-qualidade.pdf'" >/dev/null
+	# Scoped to the subject this run created: by name alone the statement would also hit
+	# the rows of every earlier run and abort on documents_page_count_with_status.
+	psql_dev "UPDATE documents SET status = 'ready', page_count = 24
+		WHERE subject_id = '$id' AND name = 'aula-01-introducao.pdf'" >/dev/null
+	psql_dev "UPDATE documents SET status = 'rejected', rejection_reason = 'scanned'
+		WHERE subject_id = '$id' AND name = 'aula-02-qualidade.pdf'" >/dev/null
 
 	node tests/dev/screenshot.mjs "$dir/T-06-list.png" "$web/disciplinas/$id" \
 		"(async () => { $prelude await layout();

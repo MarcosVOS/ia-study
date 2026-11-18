@@ -3,7 +3,12 @@
 Profile: ui
 Plan: `.specs/features/design-fidelity/plan.md`
 
-11 checks in 2 slices · 1 one-way door · 0 open, of which 0 block
+13 checks in 2 slices · 2 one-way doors · 0 open, of which 0 block
+
+Round 1 of the verification failed and is recorded in `verification.md`. C12 and C13 are
+the two claims it found the frames decide and no check covered; C3 to C7 gained the
+assertions their own proofs were missing. Round 2 has not run: the Figma quota ran out
+during round 1, which left its step 1 degraded.
 
 ## Checks
 
@@ -15,19 +20,19 @@ Proof: `npm --prefix web test -- -t "T-06 draws a subject with no PDF as the des
 **C2** - The dropzone of a subject with no PDF carries, in order, the upload icon, "Envie o primeiro PDF da disciplina", "As questões são tiradas dele. Arraste os arquivos para cá ou", the primary button "Escolher PDFs" and "Só PDFs com texto selecionável (não escaneados)." (frame `31:1333`, AC 2)
 Proof: `npm --prefix web test -- -t "T-06 invites the first PDF"`
 
-**C3** - A subject that holds PDFs renders, in document order, the `PDFs` heading with the count beside it, the "Enviar PDFs" button, the search field, the compact dropzone and one list (frame `9:334`, AC 3)
+**C3** - A subject that holds PDFs renders, in document order, the `PDFs` heading with the count beside it, the "Enviar PDFs" button bordered and carrying the upload icon, the search field, the compact dropzone with its own icon and sentence, and one list (frame `9:334`, AC 3)
 Proof: `npm --prefix web test -- -t "T-06 draws a subject with PDFs as the design does"`
 
 **C4** - A ready row carries the file icon, the name and the page count as its subtitle, and no badge (state `Ready` of `PdfRow`, AC 4)
 Proof: `npm --prefix web test -- -t "T-06 shows each PDF by status"`
 
-**C5** - An upload in flight is a row of the same list, with "Enviando…" as its subtitle, a progress bar and the percentage already sent, and there is no second list on the screen (state `Uploading`, AC 5)
+**C5** - An upload in flight is a row of the same list, with "Enviando…" as its subtitle, a progress bar and the percentage already sent written beside it, and there is no second list on the screen (state `Uploading`, AC 5)
 Proof: `npm --prefix web test -- -t "T-06 shows one progress line per file"`
 
 **C6** - A processing row carries "Extraindo o texto do PDF" as its subtitle and the badge "processando" (state `Processing`, AC 6)
 Proof: `npm --prefix web test -- -t "T-06 shows each PDF by status"`
 
-**C7** - A rejected row carries the danger file icon, the reason as its subtitle and the badge "recusado" (state `Rejected`, AC 7)
+**C7** - A rejected row carries the danger file icon, the reason as its subtitle and the badge "recusado", whatever the reason is (state `Rejected`, AC 7)
 Proof: `npm --prefix web test -- -t "T-06 names every refusal reason"`
 
 **C8** - T-06 and the two components it is built from write no colour, length or font size outside the tokens of `app.css` (AC 8)
@@ -35,6 +40,13 @@ Proof: `npm --prefix web test -- -t "subject screens use only tokens"`
 
 **C9** - `app.css` declares `--color-bg-subtle` as `#f3f0e9`, `--color-bg-warning-subtle` as `#fbf3e2` and `--color-text-warning` as `#9a6210`, the values of the design system page, and a `.badge` class in both tones
 Proof: `npm --prefix web test -- -t "the tokens of the design system page"`
+
+**C12** - The list draws a refused PDF first, then what is being sent, then the rest in the order of RF-19 (frame `9:334`)
+Proof: `npm --prefix web test -- -t "T-06 draws a subject with PDFs as the design does"`
+Proof: `npm --prefix web test -- -t "T-06 shows one progress line per file"`
+
+**C13** - A processing row turns the loader beside its badge (state `Processing`, frame `9:334`)
+Proof: `npm --prefix web test -- -t "T-06 shows each PDF by status"`
 
 ### S2 - the comparison runs by itself from now on · 3 files · 38 KB · ~10k
 
@@ -48,8 +60,11 @@ Proof: `npm --prefix web test -- -t "T-06 draws a subject with PDFs as the desig
 
 | Set (size) | Member -> proof | Unproven |
 | --- | --- | --- |
-| `PdfRow` states (4) | `Ready` C4 · `Uploading` C5 · `Processing` C6 · `Rejected` C7 | - |
+| `PdfRow` states (4) | `Ready` C4 · `Uploading` C5 · `Processing` C6, C13 · `Rejected` C7 | - |
+| row order of frame `9:334` (3) | refused first C12 · being sent second C12 · the rest by name C12 | - |
+| the parts of a `Compact` dropzone (2) | its icon C3 · its sentence C3 | - |
 | `Dropzone` variants (2) | `Empty` C2 · `Compact` C3 | - |
+| the button of the PDFs header (2) | its tone C3 · its icon C3 | - |
 | T-06 compositions the design draws (2) | frame `31:1333` C1 · frame `9:334` C3 | - |
 | tokens the design adds (3) | `--color-bg-subtle` C9 · `--color-bg-warning-subtle` C9 · `--color-text-warning` C9 | - |
 | screenshot states of T-06 this item adds (1) | the list with a ready, a processing and a rejected row C10; the four states of item 0009 are captured by its own proof and untouched | - |

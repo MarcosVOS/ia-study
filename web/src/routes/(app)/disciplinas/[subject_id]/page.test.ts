@@ -246,19 +246,38 @@ describe('T-06 Disciplina', () => {
 			name: li.querySelector('.name')?.textContent?.trim(),
 			detail: li.querySelector('.detail')?.textContent?.trim(),
 			badge: li.querySelector('.badge')?.textContent?.trim(),
-			danger: li.querySelector('.file-icon')?.classList.contains('danger') ?? false
+			danger: li.querySelector('.file-icon')?.classList.contains('danger') ?? false,
+			mark: li.querySelector('.file-icon img') ? 'file icon' : 'none'
 		}));
 		expect(rows).toEqual([
 			{
 				name: 'aula-04.pdf',
 				detail: 'Recusado: PDF escaneado. Só PDFs com texto selecionável.',
 				badge: 'recusado',
-				danger: true
+				danger: true,
+				mark: 'file icon'
 			},
-			{ name: 'aula-01.pdf', detail: '24 páginas', badge: undefined, danger: false },
-			{ name: 'aula-02-uma.pdf', detail: '1 página', badge: undefined, danger: false },
-			{ name: 'aula-03.pdf', detail: 'Extraindo o texto do PDF', badge: 'processando', danger: false }
+			{ name: 'aula-01.pdf', detail: '24 páginas', badge: undefined, danger: false, mark: 'file icon' },
+			{
+				name: 'aula-02-uma.pdf',
+				detail: '1 página',
+				badge: undefined,
+				danger: false,
+				mark: 'file icon'
+			},
+			{
+				name: 'aula-03.pdf',
+				detail: 'Extraindo o texto do PDF',
+				badge: 'processando',
+				danger: false,
+				mark: 'file icon'
+			}
 		]);
+		// The refused row is marked with another icon, not the same one tinted.
+		const icons = [...list.querySelectorAll('li .file-icon img')].map((el) => el.getAttribute('src'));
+		expect(new Set(icons).size, 'the refused row uses the file icon of a ready one').toBe(2);
+		// Processing turns the loader beside the badge (state Processing of PdfRow).
+		expect(list.querySelectorAll('li .spinner')).toHaveLength(1);
 	});
 
 	// The five reasons of RF-14, each with the sentence of docs/wireframes.md: a student
@@ -282,6 +301,11 @@ describe('T-06 Disciplina', () => {
 			(el.textContent ?? '').replace(/\s+/g, ' ').trim()
 		);
 		expect(states).toEqual(reasons.map(([, message]) => `Recusado: ${message}`));
+		// Every refused row carries the badge and the danger mark of state Rejected.
+		expect([...list.querySelectorAll('li .badge')].map((el) => el.textContent?.trim())).toEqual(
+			reasons.map(() => 'recusado')
+		);
+		expect(list.querySelectorAll('li .file-icon.danger')).toHaveLength(reasons.length);
 	});
 
 	it('T-06 lifts the rejected PDFs', async () => {
@@ -405,13 +429,18 @@ describe('T-06 Disciplina', () => {
 		expect(uploads[0].url).toBe(`http://localhost:3000/api/subjects/${subject.id}/documents`);
 		expect(uploads[0].file?.name).toBe('aula-02.pdf');
 
-		// The bar of each file follows its own upload.
+		// The bar of each file follows its own upload, and the percentage beside it says
+		// how much was sent (state Uploading of PdfRow).
 		uploads[0].progress(0.7);
 		await waitFor(() => {
 			const bars = screen.getAllByRole('progressbar') as HTMLProgressElement[];
 			expect(bars[0].value).toBeCloseTo(0.7);
 			expect(bars[1].value).toBe(0);
 		});
+		expect([...lines.querySelectorAll('li .percent')].map((el) => el.textContent?.trim())).toEqual([
+			'70%',
+			'0%'
+		]);
 
 		// Answered: the upload row gives way to the PDF's own row, as processing.
 		uploads[0].respond(201, document_('aula-02.pdf'));
@@ -536,6 +565,15 @@ describe('T-06 Disciplina', () => {
 			'Enviar PDFs'
 		]);
 		expect(header.querySelector('h2')?.textContent?.trim()).toBe('PDFs');
+		// Frame 9:334 draws "Enviar PDFs" bordered with the upload icon, not as the
+		// primary of the screen.
+		const send = header.querySelector('button') as HTMLButtonElement;
+		expect(send.className).toContain('button-secondary');
+		expect(send.querySelector('img')).toBeTruthy();
+		// The compact dropzone carries the icon and the sentence of the design.
+		const zone = block.querySelector('.dropzone') as HTMLElement;
+		expect(zone.querySelector('img')).toBeTruthy();
+		expect(zone.textContent?.trim()).toBe('Solte os PDFs aqui. Só PDFs com texto selecionável.');
 		// The rejected PDF comes first, out of the alphabetical order (item 0011).
 		expect([...block.querySelectorAll('li .name')].map((el) => el.textContent?.trim())).toEqual([
 			'aula-02.pdf',
@@ -566,6 +604,34 @@ describe('T-06 Disciplina', () => {
 			])
 		);
 		loading.unmount();
+		vi.unstubAllGlobals();
+
+		// Sucesso with PDFs: frame 9:334 - the heading and its count, the bordered
+		// "Enviar PDFs", the search, the compact dropzone, then the list.
+		stubFetch(
+			...screenAnswers(
+				{
+					items: [
+						document_('aula-01.pdf', { status: 'ready', page_count: 24 }),
+						document_('aula-02.pdf', { status: 'rejected', rejection_reason: 'scanned' })
+					],
+					next_cursor: null
+				},
+				{ ...subject, document_count: 2 }
+			)
+		);
+		const withPdfs = render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		expect(arrangement(document.body)).toEqual([
+			'a Disciplinas',
+			`h1 ${subject.name}`,
+			'button-ghost ⋯',
+			'h2 PDFs',
+			'button-secondary Enviar PDFs',
+			'field Buscar PDF',
+			'button Solte os PDFs aqui. Só PDFs com texto selecionável.'
+		]);
+		withPdfs.unmount();
 		vi.unstubAllGlobals();
 
 		// Não encontrado.

@@ -33,12 +33,13 @@
 		order?: (a: T, b: T) => number;
 		/**
 		 * Rows that belong to this list and not to a page: the uploads in flight of T-06,
-		 * which the screen owns. They are rendered first, inside the same list.
+		 * which the screen owns. They join the paged rows before `order` runs, so the
+		 * list has one order and not two.
 		 */
-		lead?: Snippet;
+		extra?: T[];
 	}
 
-	let { first, fetchPage, row, waiting, label, order, lead }: Props = $props();
+	let { first, fetchPage, row, waiting, label, order, extra }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	let items = $state<T[]>([...first.items]);
@@ -46,7 +47,8 @@
 	let cursor = $state<string | null>(first.next_cursor ?? null);
 	let pending = $state(false);
 	let sentinel = $state<HTMLElement>();
-	const rows = $derived(order ? [...items].sort(order) : items);
+	const all = $derived([...(extra ?? []), ...items]);
+	const rows = $derived(order ? [...all].sort(order) : all);
 
 	async function next() {
 		// The sentinel can report visible again while a page is in flight, and once the
@@ -75,7 +77,6 @@
 </script>
 
 <ul class="list" aria-label={label}>
-	{@render lead?.()}
 	{#each rows as item (item)}
 		<li class="list-row">{@render row(item)}</li>
 	{/each}

@@ -12,6 +12,7 @@
 	import { errorMessages } from '#lib/api/errors.js';
 	import { uploadDocument } from '#lib/api/upload.js';
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
+	import upload from '#lib/assets/icons/upload.svg';
 	import type { Document, DocumentList, ErrorCode, Subject } from '#lib/api/client.js';
 	import chevronLeft from '#lib/assets/icons/chevron-left.svg';
 	import Dropzone from '#lib/components/dropzone.svelte';
@@ -44,6 +45,13 @@
 		/** How much of the file has been sent, from 0 to 1; a file still queued is at 0. */
 		progress: number;
 		started: boolean;
+	}
+
+	/** A row of the list: a PDF the API answered, or a file still being sent. */
+	type Row = Document | Upload;
+
+	function isUpload(row: Row): row is Upload {
+		return 'file' in row;
 	}
 
 	let view = $state<'loading' | 'failed' | 'not-found' | 'ready'>('loading');
@@ -197,10 +205,20 @@
 		}
 	}
 
-	/** A PDF the student has to look at comes first, outside the alphabetical order. */
-	function attentionFirst(a: Document, b: Document): number {
-		const weight = (d: Document) => (d.status === 'rejected' ? 0 : 1);
-		return weight(a) - weight(b) || byName.compare(a.name, b.name);
+	/**
+	 * The order of frame 9:334: a refused PDF first, then what is being sent, then the
+	 * rest alphabetically. The two at the top are what needs the student.
+	 */
+	function attentionFirst(a: Row, b: Row): number {
+		const weight = (row: Row) => {
+			if (isUpload(row)) return 1;
+			return row.status === 'rejected' ? 0 : 2;
+		};
+		return weight(a) - weight(b) || byName.compare(rowName(a), rowName(b));
+	}
+
+	function rowName(row: Row): string {
+		return isUpload(row) ? row.file.name : row.name;
 	}
 
 	function detail(document: Document): string {
@@ -291,7 +309,9 @@
 				<header class="title-row">
 					<h2 class="heading-h2" id="documents-title">PDFs</h2>
 					<span class="count body-m">{subject.document_count}</span>
-					<button class="button button-primary" type="button" onclick={pick}>Enviar PDFs</button>
+					<button class="button button-secondary" type="button" onclick={pick}>
+						<img src={upload} alt="" width="20" height="20" aria-hidden="true" />Enviar PDFs
+					</button>
 				</header>
 			{/if}
 
@@ -358,7 +378,7 @@
 							order={attentionFirst}
 							row={documentRow}
 							waiting={waitingRow}
-							lead={uploadRows}
+							extra={uploads}
 						/>
 					{/key}
 				{/if}
@@ -367,21 +387,12 @@
 	{/if}
 </div>
 
-{#snippet uploadRows()}
-	{#each uploads as upload (upload.key)}
-		<li class="list-row">
-			<PdfRow
-				name={upload.file.name}
-				state="uploading"
-				detail="Enviando…"
-				progress={upload.progress}
-			/>
-		</li>
-	{/each}
-{/snippet}
-
-{#snippet documentRow(document: Document)}
-	<PdfRow name={document.name} state={document.status} detail={detail(document)} />
+{#snippet documentRow(row: Row)}
+	{#if isUpload(row)}
+		<PdfRow name={row.file.name} state="uploading" detail="Enviando…" progress={row.progress} />
+	{:else}
+		<PdfRow name={row.name} state={row.status} detail={detail(row)} />
+	{/if}
 {/snippet}
 
 {#snippet waitingRow()}
