@@ -1133,6 +1133,42 @@ test_web_subject_detail_screens() {
 		 const h = await need('.title-row h1', 'T-06 ready');
 		 if (h.textContent.trim() !== 'Gestão e Qualidade de Software') throw new Error('the title reads ' + h.textContent);
 		 })()" || fail "T-06 ready"
+	# The list of frame 9:334, with one PDF in each state it draws. The worker does not
+	# run in this test, so a PDF stays processing by itself and the two terminal states
+	# are written straight into the database.
+	local pdf
+	pdf="$(mktemp -t ia-study-XXXXXX).pdf"
+	go -C api run ./internal/testsupport/genpdf -pages 24 -out "$pdf" || fail "build the PDF of the shots"
+	local name
+	for name in aula-01-introducao.pdf aula-02-qualidade.pdf aula-03-metricas.pdf; do
+		[ "$(curl -s -o /dev/null -w '%{http_code}' -b "$jar" -X POST \
+			"http://${API_HTTP_ADDR}/api/subjects/$id/documents" -F "file=@$pdf;filename=$name")" = 201 ] ||
+			fail "upload $name for the shots"
+	done
+	rm -f "$pdf"
+	# Scoped to the subject this run created: by name alone the statement would also hit
+	# the rows of every earlier run and abort on documents_page_count_with_status.
+	psql_dev "UPDATE documents SET status = 'ready', page_count = 24
+		WHERE subject_id = '$id' AND name = 'aula-01-introducao.pdf'" >/dev/null
+	psql_dev "UPDATE documents SET status = 'rejected', rejection_reason = 'scanned'
+		WHERE subject_id = '$id' AND name = 'aula-02-qualidade.pdf'" >/dev/null
+
+	node tests/dev/screenshot.mjs "$dir/T-06-list.png" "$web/disciplinas/$id" \
+		"(async () => { $prelude await layout();
+		 await need('.list', 'T-06 list');
+		 const rows = [...document.querySelectorAll('.list li')].map(li => ({
+		   name: li.querySelector('.name')?.textContent.trim(),
+		   detail: li.querySelector('.detail')?.textContent.trim(),
+		   badge: li.querySelector('.badge')?.textContent.trim()
+		 }));
+		 if (rows.length !== 3) throw new Error('the list holds ' + rows.length + ' rows');
+		 const rejected = rows.find(r => r.badge === 'recusado');
+		 const processing = rows.find(r => r.badge === 'processando');
+		 const ready = rows.find(r => r.detail === '24 páginas');
+		 if (!rejected || !processing || !ready) throw new Error('states drawn: ' + JSON.stringify(rows));
+		 if (rows[0].badge !== 'recusado') throw new Error('the rejected PDF is not first: ' + JSON.stringify(rows));
+		 })()" || fail "T-06 list"
+
 	node tests/dev/screenshot.mjs "$dir/T-06-loading.png" "$web/disciplinas/$id" \
 		"(async () => { $prelude await layout(); await need('.waiting-title', 'T-06 loading'); })()" \
 		"$hold_one" || fail "T-06 loading"
@@ -1156,7 +1192,7 @@ test_web_subject_detail_screens() {
 		 if (i.value !== 'Gestão e Qualidade de Software') throw new Error('the field holds ' + i.value);
 		 })()" || fail "M-01 rename"
 
-	shots_differ "$dir" T-06-loading T-06-ready T-06-not-found T-06-failed M-01-rename
+	shots_differ "$dir" T-06-loading T-06-ready T-06-list T-06-not-found T-06-failed M-01-rename
 	rm -f "$jar"
 	echo "screenshots in $dir"
 }

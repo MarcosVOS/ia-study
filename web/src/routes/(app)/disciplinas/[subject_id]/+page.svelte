@@ -12,9 +12,12 @@
 	import { errorMessages } from '#lib/api/errors.js';
 	import { uploadDocument } from '#lib/api/upload.js';
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
+	import upload from '#lib/assets/icons/upload.svg';
 	import type { Document, DocumentList, ErrorCode, Subject } from '#lib/api/client.js';
 	import chevronLeft from '#lib/assets/icons/chevron-left.svg';
+	import Dropzone from '#lib/components/dropzone.svelte';
 	import PaginatedList from '#lib/components/paginated-list.svelte';
+	import PdfRow from '#lib/components/pdf-row.svelte';
 	import SubjectNameModal from '#lib/components/subject-name-modal.svelte';
 	import { notice } from '#lib/notice.svelte.js';
 
@@ -42,6 +45,13 @@
 		/** How much of the file has been sent, from 0 to 1; a file still queued is at 0. */
 		progress: number;
 		started: boolean;
+	}
+
+	/** A row of the list: a PDF the API answered, or a file still being sent. */
+	type Row = Document | Upload;
+
+	function isUpload(row: Row): row is Upload {
+		return 'file' in row;
 	}
 
 	let view = $state<'loading' | 'failed' | 'not-found' | 'ready'>('loading');
@@ -195,15 +205,27 @@
 		}
 	}
 
-	/** A PDF the student has to look at comes first, outside the alphabetical order. */
-	function attentionFirst(a: Document, b: Document): number {
-		const weight = (d: Document) => (d.status === 'rejected' ? 0 : 1);
-		return weight(a) - weight(b) || byName.compare(a.name, b.name);
+	/**
+	 * The order of frame 9:334: a refused PDF first, then what is being sent, then the
+	 * rest alphabetically. The two at the top are what needs the student.
+	 */
+	function attentionFirst(a: Row, b: Row): number {
+		const weight = (row: Row) => {
+			if (isUpload(row)) return 1;
+			return row.status === 'rejected' ? 0 : 2;
+		};
+		return weight(a) - weight(b) || byName.compare(rowName(a), rowName(b));
 	}
 
-	function pages(document: Document): string {
-		if (document.status === 'rejected') return `Recusado: ${rejectionMessages[document.rejection_reason ?? 'processing_failed']}`;
-		if (document.status === 'processing') return 'processando…';
+	function rowName(row: Row): string {
+		return isUpload(row) ? row.file.name : row.name;
+	}
+
+	function detail(document: Document): string {
+		if (document.status === 'rejected') {
+			return `Recusado: ${rejectionMessages[document.rejection_reason ?? 'processing_failed']}`;
+		}
+		if (document.status === 'processing') return 'Extraindo o texto do PDF';
 		return document.page_count === 1 ? '1 página' : `${document.page_count} páginas`;
 	}
 
@@ -283,12 +305,15 @@
 			ondragleave={() => (over = false)}
 			ondrop={dropped}
 		>
-			<header class="title-row">
-				<h2 class="heading-h2" id="documents-title">PDFs ({subject.document_count})</h2>
-				{#if chrome}
-					<button class="button button-primary" type="button" onclick={pick}>Enviar PDFs</button>
-				{/if}
-			</header>
+			{#if chrome}
+				<header class="title-row">
+					<h2 class="heading-h2" id="documents-title">PDFs</h2>
+					<span class="count body-m">{subject.document_count}</span>
+					<button class="button button-secondary" type="button" onclick={pick}>
+						<img src={upload} alt="" width="20" height="20" aria-hidden="true" />Enviar PDFs
+					</button>
+				</header>
+			{/if}
 
 			<!-- The picker of the browser, opened by the buttons above and below. -->
 			<input
@@ -331,22 +356,6 @@
 					</div>
 				{/if}
 
-				{#if uploads.length > 0}
-					<ul class="list uploads" aria-label="Envios em andamento">
-						{#each uploads as upload (upload.key)}
-							<li class="list-row upload">
-								<span class="name">enviando {upload.file.name}</span>
-								<progress
-									class="progress"
-									max="1"
-									value={upload.progress}
-									aria-label="Progresso do envio de {upload.file.name}"
-								></progress>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-
 				{#if documents === 'loading'}
 					<ul class="list" aria-label="Carregando os PDFs">
 						{#each [...Array(3).keys()] as index (index)}
@@ -356,17 +365,10 @@
 				{:else if emptyDocuments && searching}
 					<p class="body-m nothing">Nada encontrado para '{searched}'</p>
 					<button class="button button-secondary" type="button" onclick={clearSearch}>Limpar busca</button>
-				{:else if emptyDocuments}
-					<section class="start" aria-labelledby="start-title">
-						<h3 class="heading-h3" id="start-title">Envie o primeiro PDF da disciplina</h3>
-						<p class="body-m">As questões são tiradas dele. Arraste os arquivos para cá ou</p>
-						<button class="button button-primary" type="button" onclick={pick}>Escolher PDFs</button>
-						<p class="body-s secondary">Só PDFs com texto selecionável (não escaneados), de até 20&nbsp;MB.</p>
-					</section>
+				{:else if emptyDocuments && uploads.length === 0}
+					<Dropzone variant="empty" choose={pick} {over} />
 				{:else}
-					<button class="drop" type="button" onclick={pick}>
-						Solte os PDFs aqui ou escolha os arquivos. Só PDFs com texto selecionável.
-					</button>
+					<Dropzone choose={pick} {over} />
 					<!-- A new first page - a search, or an upload that landed - re-seeds the pages. -->
 					{#key first}
 						<PaginatedList
@@ -376,6 +378,7 @@
 							order={attentionFirst}
 							row={documentRow}
 							waiting={waitingRow}
+							extra={uploads}
 						/>
 					{/key}
 				{/if}
@@ -384,11 +387,12 @@
 	{/if}
 </div>
 
-{#snippet documentRow(document: Document)}
-	<div class="document" class:rejected={document.status === 'rejected'}>
-		<span class="name">{document.name}</span>
-		<span class="state body-s">{pages(document)}</span>
-	</div>
+{#snippet documentRow(row: Row)}
+	{#if isUpload(row)}
+		<PdfRow name={row.file.name} state="uploading" detail="Enviando…" progress={row.progress} />
+	{:else}
+		<PdfRow name={row.name} state={row.status} detail={detail(row)} />
+	{/if}
 {/snippet}
 
 {#snippet waitingRow()}
@@ -476,69 +480,16 @@
 	.nothing {
 		color: var(--color-text-secondary);
 	}
-	.drop {
-		width: 100%;
-		padding: var(--space-4);
-		border: 1px dashed var(--color-border-default);
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--color-text-secondary);
-		text-align: center;
-		cursor: pointer;
-		touch-action: manipulation;
-		transition-property: border-color, color;
-		transition-duration: 120ms;
+	/* Frame 9:334: the count sits beside the heading and the button at the far end. */
+	.documents .title-row {
+		justify-content: flex-start;
+		gap: var(--space-2);
 	}
-	.drop:hover,
-	.documents.over .drop {
-		border-color: var(--color-border-strong);
-		color: var(--color-text-primary);
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.drop {
-			transition-duration: 0ms;
-		}
-	}
-	.uploads {
-		width: 100%;
-	}
-	.upload,
-	.document {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: var(--space-4);
-		width: 100%;
-	}
-	.name {
-		/* A long filename wraps instead of pushing the state off the row. */
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-	.state {
-		flex: none;
-		color: var(--color-text-secondary);
+	.count {
+		color: var(--color-text-muted);
 		font-variant-numeric: tabular-nums;
 	}
-	.document.rejected .state {
-		color: var(--color-text-danger);
-	}
-	.progress {
-		/* Takes the free space of its row, which keeps the bar token-sized. */
-		flex: 1 1 auto;
-		min-width: 0;
-		max-width: 40%;
-		height: var(--space-2);
-	}
-	.start {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: var(--space-3);
-		width: 100%;
-		padding: var(--space-16) var(--space-4);
-		border: 1px dashed var(--color-border-default);
-		border-radius: var(--radius-md);
-		text-align: center;
+	.documents .title-row .button {
+		margin-left: auto;
 	}
 </style>

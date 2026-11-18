@@ -4,6 +4,7 @@
  * searching either side. Light theme only, as the screens are drawn.
  */
 @import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 @import '@fontsource-variable/newsreader';
 
 :root {
@@ -25,6 +26,8 @@
 	--color-ink-800: #1a2c6b;
 	--color-red-50: #fbedeb;
 	--color-red-600: #b3392b;
+	--color-amber-50: #fbf3e2;
+	--color-amber-700: #9a6210;
 	--color-highlight-200: #f6e39a;
 
 	/* Semantic colours (Color · Light) */
@@ -37,7 +40,9 @@
 	--color-bg-accent-pressed: var(--color-ink-800);
 	--color-bg-accent-subtle: var(--color-ink-50);
 	--color-bg-accent-subtle-hover: var(--color-ink-100);
+	--color-bg-subtle: var(--color-paper-100);
 	--color-bg-danger-subtle: var(--color-red-50);
+	--color-bg-warning-subtle: var(--color-amber-50);
 	--color-bg-highlight: var(--color-highlight-200);
 	--color-text-primary: var(--color-paper-900);
 	--color-text-secondary: var(--color-paper-700);
@@ -45,6 +50,7 @@
 	--color-text-on-accent: var(--color-paper-0);
 	--color-text-accent: var(--color-ink-600);
 	--color-text-danger: var(--color-red-600);
+	--color-text-warning: var(--color-amber-700);
 	--color-border-default: var(--color-paper-200);
 	--color-border-strong: var(--color-paper-300);
 	--color-border-input: var(--color-paper-500);
@@ -53,6 +59,8 @@
 	--color-bg-backdrop: color-mix(in srgb, var(--color-paper-900) 40%, transparent);
 
 	/* Dimension */
+	/* 2: the two lines of text of a PdfRow, which the Figma draws as a raw gap. */
+	--space-0-5: 2px;
 	--space-1: 4px;
 	--space-2: 8px;
 	--space-3: 12px;
@@ -61,6 +69,8 @@
 	--space-6: 24px;
 	--space-8: 32px;
 	--space-10: 40px;
+	/* 48: the padding the Dropzone of T-06 is drawn with (Figma 31:1239). */
+	--space-12: 48px;
 	--space-16: 64px;
 	--radius-xs: 4px;
 	--radius-sm: 6px;
@@ -68,6 +78,9 @@
 	--radius-lg: 16px;
 	--radius-full: 999px;
 	--size-control-md: 40px;
+	/* The file mark of a PdfRow and the progress bar of an upload (Figma 6:135). */
+	--size-file-icon: 36px;
+	--size-progress-md: 160px;
 	--size-modal-md: 420px;
 
 	/* Motion */
@@ -80,6 +93,7 @@
 	/* Text styles: family, weight, size/line height, letter spacing */
 	--font-serif: 'Newsreader Variable', Georgia, serif;
 	--font-sans: 'Geist Variable', system-ui, sans-serif;
+	--font-mono: 'Geist Mono Variable', ui-monospace, monospace;
 }
 
 *,
@@ -96,7 +110,10 @@ body {
 	-webkit-font-smoothing: antialiased;
 }
 
+/* Every screen spaces its blocks with a gap, so a heading's own margin is never wanted. */
 h1,
+h2,
+h3,
 p {
 	margin: 0;
 }
@@ -118,8 +135,15 @@ h1 {
 .body-m {
 	font: 400 15px/24px var(--font-sans);
 }
+.body-m-strong {
+	font: 500 15px/24px var(--font-sans);
+}
 .body-s {
 	font: 400 13px/20px var(--font-sans);
+}
+.mono-s {
+	font: 400 13px/20px var(--font-mono);
+	font-variant-numeric: tabular-nums;
 }
 .label-m {
 	font: 500 14px/20px var(--font-sans);
@@ -404,6 +428,28 @@ a:hover {
 .row-link:active {
 	background: var(--color-bg-surface-pressed);
 }
+/*
+ * Badge (Figma 4:141): "Marca de estado curta". The tone carries the meaning, so the
+ * text inside says the state in words and never only a colour.
+ */
+.badge {
+	display: inline-flex;
+	align-items: center;
+	flex: none;
+	padding: 2px var(--space-2);
+	border-radius: var(--radius-full);
+	font: 500 12px/16px var(--font-sans);
+	letter-spacing: 0.4px;
+}
+.badge-danger {
+	background: var(--color-bg-danger-subtle);
+	color: var(--color-text-danger);
+}
+.badge-warning {
+	background: var(--color-bg-warning-subtle);
+	color: var(--color-text-warning);
+}
+
 /* The ring is inset, because the row touches the edges of the card that clips it. */
 .row-link:focus-visible {
 	outline: none;

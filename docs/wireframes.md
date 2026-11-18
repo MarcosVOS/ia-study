@@ -386,23 +386,29 @@ O centro do estudo de uma disciplina: a sessão em andamento, as ações de prat
 | [Nova sessão]   [Refazer as que errei (12)]                  |
 | Histórico de sessões >                                       |
 |                                                              |
-| PDFs (5)                                       [Enviar PDFs] |
+| PDFs 5                                         [Enviar PDFs] |
 | [Buscar PDF_________________________]                        |
 | +- - - - - - - - - - - - - - - - - - - - - - - - - - - - -+ |
-| |  Solte os PDFs aqui. Só PDFs com texto selecionável.     | |
+| | ⬆  Solte os PDFs aqui. Só PDFs com texto selecionável.   | |
 | +- - - - - - - - - - - - - - - - - - - - - - - - - - - - -+ |
-| ! aula-04-testes.pdf                               [Fechar]  |
-|   Recusado: PDF escaneado. Só PDFs com texto selecionável.   |
-| enviando aula-05-riscos.pdf      ███████░░░ 70%              |
-| aula-01-introducao.pdf           24 páginas             [⋯]  |
-| aula-02-qualidade.pdf            31 páginas             [⋯]  |
-| aula-03-metricas.pdf             processando...              |
+| +----------------------------------------------------------+ |
+| | [!] aula-04-testes.pdf              (recusado)   [Fechar] | |
+| |     Recusado: PDF escaneado. Só PDFs com texto selec…     | |
+| | [=] aula-05-riscos.pdf              ███████░░░ 70%        | |
+| |     Enviando…                                             | |
+| | [=] aula-01-introducao.pdf                           [⋯]  | |
+| |     24 páginas                                            | |
+| | [=] aula-03-metricas.pdf          ⟳  (processando)        | |
+| |     Extraindo o texto do PDF                              | |
+| +----------------------------------------------------------+ |
 +--------------------------------------------------------------+
 ```
 
 Sem sessão em andamento, "Nova sessão" passa a ser a ação principal (`[[Nova sessão]]`). Com sessão em andamento, a principal é "Retomar", e "Nova sessão" continua visível (abre M-04).
 
-Envios em curso e PDFs recusados ficam no topo da lista, fora da ordem alfabética, para o aluno ver o que precisa da atenção dele sem rolar.
+Cada linha tem a marca do arquivo, o nome e, embaixo, o que o PDF está esperando: o número de páginas quando está pronto, "Enviando…" com a barra de progresso, "Extraindo o texto do PDF" com a marca _processando_, ou o motivo com a marca _recusado_. Envios em curso e PDFs recusados ficam no topo da lista, fora da ordem alfabética, para o aluno ver o que precisa da atenção dele sem rolar.
+
+O desenho desta tela é o do Figma (frames `9:334` e `31:1333`); este texto diz o que a tela faz e quais estados ela tem (`CLAUDE.md`).
 
 ```
 Sem PDFs
@@ -411,6 +417,7 @@ Sem PDFs
 | Gestão e Qualidade de Software                           [⋯] |
 |                                                              |
 | +- - - - - - - - - - - - - - - - - - - - - - - - - - - - -+ |
+| |                            ⬆                             | |
 | |            Envie o primeiro PDF da disciplina            | |
 | |   As questões são tiradas dele. Arraste os arquivos      | |
 | |   para cá ou                                             | |
@@ -422,8 +429,8 @@ Sem PDFs
 
 | Estado | O que aparece |
 | ------ | ------------- |
-| Carregando | Linhas de espera no bloco da sessão e na lista de PDFs. Um PDF sendo enviado aparece na lista com o progresso; depois do envio, fica "processando" até ficar pronto ou ser recusado. "Enviar PDFs" continua disponível. Sessão sendo preparada: o bloco da sessão mostra "preparando a sessão" com o atalho para T-08, e "Nova sessão" e "Refazer as que errei" abrem M-04. |
-| Vazio | Sem PDFs: só a área "Envie o primeiro PDF", com "Escolher PDFs" e o aviso de que PDFs escaneados não servem; o bloco "Praticar" e a busca não aparecem, porque ainda não há o que praticar (T-07 continua avisando que precisa de um PDF, se aberta pelo endereço). Sem sessão em andamento nem sendo preparada: o bloco da sessão não aparece. Sem questões a refazer: "Refazer as que errei" desabilitado, com "nenhuma questão a refazer". Busca sem resultado: "Nada encontrado para 'termo'" e "Limpar busca". |
+| Carregando | Linhas de espera no bloco da sessão e na lista de PDFs. Um PDF sendo enviado aparece na lista com o progresso; depois do envio, fica com a marca "processando" até ficar pronto ou ser recusado. "Enviar PDFs" continua disponível. Sessão sendo preparada: o bloco da sessão mostra "preparando a sessão" com o atalho para T-08, e "Nova sessão" e "Refazer as que errei" abrem M-04. |
+| Vazio | Sem PDFs: só a área "Envie o primeiro PDF", com "Escolher PDFs" e o aviso de que PDFs escaneados não servem, e sem o cabeçalho "PDFs" acima dela (frame `31:1333`); o bloco "Praticar" e a busca não aparecem, porque ainda não há o que praticar (T-07 continua avisando que precisa de um PDF, se aberta pelo endereço). Sem sessão em andamento nem sendo preparada: o bloco da sessão não aparece. Sem questões a refazer: "Refazer as que errei" desabilitado, com "nenhuma questão a refazer". Busca sem resultado: "Nada encontrado para 'termo'" e "Limpar busca". |
 | Erro | Falha ao carregar: "não foi possível carregar" e "Tentar de novo". Preparação terminada sem sessão depois que o aluno saiu de T-08: o bloco da sessão mostra o resultado com as mesmas saídas de T-08 ("Tentar de novo" na falha; as três saídas no material esgotado) e um botão "Fechar" que some com o aviso. PDF recusado no envio (não é PDF, acima do limite de tamanho, nome repetido): a linha do envio some e uma mensagem diz o motivo. PDF recusado no processamento (escaneado, corrompido, protegido por senha, acima do limite de páginas, não pôde ser processado): a linha fica com "recusado" e o motivo, e "Fechar" a tira da lista. Envio interrompido: a linha some, "o envio falhou, tente de novo". |
 | Sucesso | A sessão em andamento (com quantas questões faltam), as ações e os PDFs com nome e número de páginas. Um PDF pronto mostra o número de páginas e já está disponível para uma sessão. |
 
