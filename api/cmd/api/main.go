@@ -75,8 +75,14 @@ func run() error {
 		return err
 	}
 	tel.Logger().Info("api started", "http_addr", cfg.HTTPAddr, "health_addr", cfg.HealthAddr, "otlp_export", tel.Exporting(), "docs_enabled", cfg.DocsEnabled)
+	server := &http.Server{Addr: cfg.HTTPAddr, Handler: public}
+	// An event connection ends when its browser goes away and not before, so a shutdown
+	// that waited for the requests in flight would wait the whole grace period, every
+	// time, with the port still taken. Closed, each browser reconnects to whoever
+	// answers next (ADR-0018).
+	server.RegisterOnShutdown(hub.CloseAll)
 	return serve([]*http.Server{
-		{Addr: cfg.HTTPAddr, Handler: public},
+		server,
 		{Addr: cfg.HealthAddr, Handler: internal},
 	}, postgres.NewListener(cfg.DatabaseURL, hub, tel.Logger()).Run)
 }

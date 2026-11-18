@@ -1285,6 +1285,196 @@ test_worker_serves_documents_queue() {
 	esac
 }
 
+# ---- events channel (feature events-channel) --------------------------------
+
+# The two terms the channel adds to the ubiquitous language (CLAUDE.md).
+test_docs_glossary_events() {
+	grep -q '^| \*\*Canal de eventos\*\* | `events` |' docs/glossary.md ||
+		fail "docs/glossary.md does not name the canal de eventos with its code"
+	grep -q '^| \*\*Evento\*\* | `document.updated` |' docs/glossary.md ||
+		fail "docs/glossary.md does not name the evento with its code"
+}
+
+# events_pdf <jar> <subject> <pages>: sends a PDF and answers its id.
+events_pdf() {
+	local jar="$1" subject="$2" pages="$3" pdf answer id
+	pdf="$(mktemp -t ia-study-XXXXXX).pdf"
+	go -C api run ./internal/testsupport/genpdf -pages "$pages" -out "$pdf" >&2 || fail "build the PDF"
+	answer="$(curl -s -b "$jar" -X POST "http://${API_HTTP_ADDR}/api/subjects/$subject/documents" -F "file=@$pdf")"
+	rm -f "$pdf"
+	id="$(echo "$answer" | jq -r .id)"
+	[ -n "$id" ] && [ "$id" != null ] || fail "the upload answered $answer"
+	echo "$id"
+}
+
+# events_subject <jar>: a student with one subject; answers the subject id.
+events_subject() {
+	local jar="$1" id
+	signup_jar "$jar"
+	id="$(curl -s -b "$jar" -X POST "http://${API_HTTP_ADDR}/api/subjects" \
+		-H 'Content-Type: application/json' -d '{"name":"Gestão e Qualidade de Software"}' | jq -r .id)"
+	[ -n "$id" ] && [ "$id" != null ] || fail "no subject created"
+	echo "$id"
+}
+
+# events_ready <jar> <document>: waits until the PDF leaves processing.
+events_ready() {
+	local i status
+	for ((i = 0; i < 120; i++)); do
+		status="$(curl -s -b "$1" "http://${API_HTTP_ADDR}/api/documents/$2" | jq -r .status)"
+		[ "$status" != processing ] && return 0
+		sleep 0.25
+	done
+	fail "the PDF $2 is still processing after 30 s"
+}
+
+# The channel of one student never carries another student's event (RNF-18, item 0012).
+# Her own event has to arrive in the same run: a channel that carries nothing at all
+# would otherwise pass this proof.
+test_events_isolated_by_owner() {
+	documents_stack
+	local ana bob ana_subject bob_subject stream listening i
+	ana="$(mktemp)"
+	bob="$(mktemp)"
+	ana_subject="$(events_subject "$ana")"
+	bob_subject="$(events_subject "$bob")"
+
+	stream="$(mktemp)"
+	curl -sN -b "$ana" "http://${API_HTTP_ADDR}/api/events" >"$stream" &
+	listening=$!
+	for ((i = 0; i < 40; i++)); do
+		grep -q 'retry: 3000' "$stream" && break
+		sleep 0.25
+	done
+	grep -q 'retry: 3000' "$stream" || fail "her channel did not open: $(cat "$stream")"
+
+	local his hers
+	his="$(events_pdf "$bob" "$bob_subject" 2)"
+	events_ready "$bob" "$his"
+	hers="$(events_pdf "$ana" "$ana_subject" 2)"
+	events_ready "$ana" "$hers"
+	# The event of hers is written after his, so a stream that has hers has had time for
+	# his too.
+	for ((i = 0; i < 40; i++)); do
+		grep -q "$hers" "$stream" && break
+		sleep 0.25
+	done
+	{ kill "$listening" && wait "$listening"; } 2>/dev/null || true
+
+	grep -q "$hers" "$stream" || fail "her own event never arrived: $(cat "$stream")"
+	grep -q 'event: document.updated' "$stream" || fail "the stream carries no document.updated frame"
+	! grep -q "$his" "$stream" || fail "another student's event arrived: $(cat "$stream")"
+	! grep -q "$bob_subject" "$stream" || fail "another student's subject appeared in her stream"
+}
+
+# A PDF sent on T-06 shows its page count without the page being reloaded (item 0012,
+# AC 8). The worker starts only after the browser is already looking at the processing
+# row, so a screen that showed the state of its own first read would fail this proof.
+test_web_subject_pdf_ready_live() {
+	load_env
+	# A worker left behind by another run would take the PDF before the browser ever saw
+	# it processing, and the proof would pass without the channel carrying anything.
+	pkill -f "api/.bin/worker" 2>/dev/null && sleep 1
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	start_go api
+	start_vite
+	trap 'cleanup; stop_vite; pkill -f "api/.bin/worker" 2>/dev/null; unset SESSION_COOKIE' EXIT
+	wait_code "$(health_url api)/readyz" 200 20
+	wait_code "http://localhost:5173/entrar" 200 30
+
+	local jar subject document
+	jar="$(mktemp)"
+	subject="$(events_subject "$jar")"
+	document="$(events_pdf "$jar" "$subject" 2)"
+	shot_cookie "$jar"
+
+	# The worker joins eight seconds in, while the browser is on the screen.
+	go -C api build -o "$ROOT/api/.bin/worker" ./cmd/worker || fail "build worker"
+	(
+		sleep 8
+		"$ROOT/api/.bin/worker" >/tmp/ia-study-worker-live.log 2>&1
+	) &
+	PIDS+=("$!")
+
+	local dir="${SHOTS:-/tmp/ia-study-shots}" prelude
+	mkdir -p "$dir"
+	prelude="$(shot_prelude)"
+	node tests/dev/screenshot.mjs "$dir/T-06-live.png" "http://localhost:5173/disciplinas/$subject" \
+		"(async () => { $prelude await layout();
+		 await need('.list li .badge', 'T-06 with a processing PDF');
+		 if (document.querySelector('.list li .badge').textContent.trim() !== 'processando')
+		   throw new Error('the row reads ' + document.querySelector('.list li .badge').textContent);
+		 const loads = performance.getEntriesByType('navigation').length;
+		 for (let i = 0; i < 300; i++) {
+		   const detail = document.querySelector('.list li .detail');
+		   if (detail && /página/.test(detail.textContent)) {
+		     if (document.querySelector('.list li .badge')) throw new Error('the processing badge is still on the row');
+		     if (performance.getEntriesByType('navigation').length !== loads) throw new Error('the page reloaded');
+		     return;
+		   }
+		   await new Promise(r => setTimeout(r, 200));
+		 }
+		 throw new Error('the row never showed the page count: ' + document.querySelector('.list li .detail')?.textContent);
+		 })()" || fail "T-06 live update"
+}
+
+# The channel comes back on its own: with a PDF processing, the api is restarted and the
+# screen still ends up showing the state the database holds, with no reload (item 0012,
+# AC 14 and AC 15).
+test_web_subject_channel_reconnects() {
+	load_env
+	# As above: the PDF has to still be processing when the browser opens the screen.
+	pkill -f "api/.bin/worker" 2>/dev/null && sleep 1
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	go -C api build -o "$ROOT/api/.bin/api" ./cmd/api || fail "build api"
+	go -C api build -o "$ROOT/api/.bin/worker" ./cmd/worker || fail "build worker"
+	"$ROOT/api/.bin/api" >/tmp/ia-study-api.log 2>&1 &
+	PIDS+=("$!")
+	start_vite
+	trap 'cleanup; stop_vite; pkill -f "api/.bin/api" 2>/dev/null; pkill -f "api/.bin/worker" 2>/dev/null; unset SESSION_COOKIE' EXIT
+	wait_code "$(health_url api)/readyz" 200 20
+	wait_code "http://localhost:5173/entrar" 200 30
+
+	local jar subject document
+	jar="$(mktemp)"
+	subject="$(events_subject "$jar")"
+	document="$(events_pdf "$jar" "$subject" 2)"
+	shot_cookie "$jar"
+
+	# While the browser is on the screen: the api goes away, comes back, and only then
+	# does the worker write the new state. The event of that write is one no connection
+	# of the old process could have carried.
+	(
+		sleep 8
+		pkill -f "api/.bin/api"
+		sleep 4
+		"$ROOT/api/.bin/api" >>/tmp/ia-study-api.log 2>&1 &
+		sleep 4
+		"$ROOT/api/.bin/worker" >/tmp/ia-study-worker-reconnect.log 2>&1
+	) &
+	PIDS+=("$!")
+
+	local dir="${SHOTS:-/tmp/ia-study-shots}" prelude
+	mkdir -p "$dir"
+	prelude="$(shot_prelude)"
+	node tests/dev/screenshot.mjs "$dir/T-06-reconnected.png" "http://localhost:5173/disciplinas/$subject" \
+		"(async () => { $prelude await layout();
+		 await need('.list li .badge', 'T-06 with a processing PDF');
+		 const loads = performance.getEntriesByType('navigation').length;
+		 for (let i = 0; i < 400; i++) {
+		   const detail = document.querySelector('.list li .detail');
+		   if (detail && /página/.test(detail.textContent)) {
+		     if (performance.getEntriesByType('navigation').length !== loads) throw new Error('the page reloaded');
+		     return;
+		   }
+		   await new Promise(r => setTimeout(r, 200));
+		 }
+		 throw new Error('the row never caught up: ' + document.querySelector('.list li .detail')?.textContent);
+		 })()" || fail "T-06 after the api restarted"
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"

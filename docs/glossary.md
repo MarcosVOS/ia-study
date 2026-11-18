@@ -12,6 +12,8 @@ Fonte: `docs/prd.md`. O glossário cresce junto com as user stories, o modelo de
 | **Conta** | `user` | O cadastro do aluno: e-mail e senha. Não é uma entidade à parte; aparece nas ações _criar conta_ e _excluir conta_. Excluir a conta apaga todos os dados do aluno. | perfil, cadastro (como entidade) |
 | **Sessão de login** | `session` | Período autenticado do aluno, entre o login e o logout. Só existe no código e nos documentos técnicos. | sessão (sozinha) |
 | **Link de recuperação de senha** | `password_reset` | Link enviado por e-mail para o aluno redefinir a senha. Vale por tempo limitado e uma vez só. | token, código de recuperação |
+| **Canal de eventos** | `events` | Conexão que cada aba aberta do aluno mantém para saber o que muda em segundo plano (um PDF que sai de _processando_, uma preparação que termina). Só existe no código e nos documentos técnicos (ADR-0018). | notificação, push, websocket |
+| **Evento** | `document.updated` | Um aviso do canal: diz o que mudou, com o id e o estado novo, e nada mais. Não é a fonte de verdade — a tela relê o estado pela rota de sempre. | mensagem, push |
 
 ## Disciplina e material
 

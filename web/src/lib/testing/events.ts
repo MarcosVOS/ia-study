@@ -11,8 +11,14 @@ export class StubEventSource {
 	/** The sources opened since the last reset, in order. */
 	static opened: StubEventSource[] = [];
 
+	static readonly CONNECTING = 0;
+	static readonly OPEN = 1;
+	static readonly CLOSED = 2;
+
 	private listeners = new Map<string, Set<Listener>>();
 	closed = false;
+	/** What the browser reports: connecting, open, or closed for good. */
+	readyState: number = StubEventSource.CONNECTING;
 
 	constructor(readonly url: string) {
 		StubEventSource.opened.push(this);
@@ -30,15 +36,27 @@ export class StubEventSource {
 
 	close(): void {
 		this.closed = true;
+		this.readyState = StubEventSource.CLOSED;
 	}
 
 	/** The connection being made, which the browser reports on every reconnection. */
 	connect(): void {
+		this.readyState = StubEventSource.OPEN;
 		this.emit('open', new Event('open'));
 	}
 
 	/** The connection dropping; the browser comes back on its own (the `retry`). */
 	drop(): void {
+		this.readyState = StubEventSource.CONNECTING;
+		this.emit('error', new Event('error'));
+	}
+
+	/**
+	 * The browser giving up for good, which is what an answer that is not 200
+	 * text/event-stream does - the 500 of a proxy whose api is restarting.
+	 */
+	dropForGood(): void {
+		this.readyState = StubEventSource.CLOSED;
 		this.emit('error', new Event('error'));
 	}
 

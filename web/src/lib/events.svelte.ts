@@ -14,7 +14,15 @@ export interface DocumentUpdated {
 
 type Unsubscribe = () => void;
 
+/**
+ * How long the channel waits before opening a connection the browser gave up on. The
+ * same 3 s the stream asks for in its `retry`, which is what the browser uses when it
+ * comes back on its own.
+ */
+export const REOPEN_MS = 3000;
+
 let source: EventSource | undefined;
+let reopening: ReturnType<typeof setTimeout> | undefined;
 let connected = $state(false);
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a registry of listeners, not state anything renders
 const onDocument = new Set<(event: DocumentUpdated) => void>();
@@ -34,15 +42,24 @@ export const channel = {
 	 */
 	open() {
 		if (source || typeof EventSource === 'undefined') return;
-		source = new EventSource('/api/events');
-		source.addEventListener('open', () => {
+		clearTimeout(reopening);
+		const opening = new EventSource('/api/events');
+		source = opening;
+		opening.addEventListener('open', () => {
 			connected = true;
 			for (const listener of onOpen) listener();
 		});
-		// The browser is already on its way back (the stream's `retry`), so the channel
-		// only records that it is down: what repairs the screen is the next open.
-		source.addEventListener('error', () => (connected = false));
-		source.addEventListener('document.updated', (event) => {
+		opening.addEventListener('error', () => {
+			// An older connection, already replaced: its last error is not this one's.
+			if (source !== opening) return;
+			connected = false;
+			// A connection that merely dropped is already coming back on its own. One
+			// the browser closed for good is not: an answer that is not 200
+			// text/event-stream - the api restarting behind a proxy, a 502 - ends an
+			// EventSource for ever, and then nothing would ever repair the screen.
+			if (opening.readyState === EventSource.CLOSED) reopen(opening);
+		});
+		opening.addEventListener('document.updated', (event) => {
 			const data = read(event);
 			if (!data) return;
 			for (const listener of onDocument) listener(data);
@@ -51,6 +68,8 @@ export const channel = {
 
 	/** Closes the channel. The screen tests and nothing else need this. */
 	close() {
+		clearTimeout(reopening);
+		reopening = undefined;
 		source?.close();
 		source = undefined;
 		connected = false;
@@ -74,6 +93,14 @@ export const channel = {
 		};
 	}
 };
+
+/** Opens a connection again after the browser closed one for good. */
+function reopen(closed: EventSource): void {
+	closed.close();
+	source = undefined;
+	clearTimeout(reopening);
+	reopening = setTimeout(() => channel.open(), REOPEN_MS);
+}
 
 /** The event's data, or nothing when it is not the JSON this channel carries. */
 function read(event: Event): DocumentUpdated | undefined {

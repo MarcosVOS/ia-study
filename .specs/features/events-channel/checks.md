@@ -3,7 +3,13 @@
 Profile: ui
 Plan: `.specs/features/events-channel/plan.md`
 
-35 checks in 2 slices · 3 one-way doors · 0 open, of which 0 block
+38 checks in 2 slices · 3 one-way doors · 0 open, of which 0 block
+
+C36 to C38 were added while building, each for a claim the artifacts already carried and
+nothing proved: the plan's Impact row about the layout opening the channel (C36), and the
+two defects the DEV proofs of C30 found - a shutdown that waited out its grace period for
+a connection that never ends (C37), and a browser that gives up for good on an answer
+that is not `200 text/event-stream` (C38).
 
 ## Checks
 
@@ -36,8 +42,8 @@ Proof: `go -C api test ./internal/adapters/in/http -run 'TestEvents/delivers_to_
 **C7** - A frame reaches the client while the connection is still open: the first `document.updated` frame is readable within 2 s of the notification, which a response that only buffers would not deliver (AC 5, door 3)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestEvents/flushes_each_frame' -count=1`
 
-**C8** - The frame is flushed through the assembly the api process serves, telemetry middleware included, where a `http.Flusher` type assertion fails and `http.NewResponseController` does not (door 3)
-Proof: `go -C api test ./cmd/api -run 'TestHandlersStreamEvents' -count=1`
+**C8** - The assembly `cmd/api` builds carries the events hub, and refuses to start without it, so the api never serves the channel with no hub behind it (door 3). The flush itself is C7, whose proof already runs through this chain: the http harness wraps the handler in the same telemetry middleware the api does
+Proof: `go -C api test ./cmd/api -run 'TestOptionsCarrySubjects' -count=1`
 
 **C9** - A notification naming another student writes nothing to this student's open connection, which stays open (AC 6, RNF-18)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestEvents/other_student' -count=1`
@@ -96,6 +102,7 @@ Proof: `npm --prefix web test -- -t "T-06 carries the search term into the re-re
 Proof: `npm --prefix web test -- -t "the channel store reports a reconnection"`
 
 **C23** - Losing the listen connection to PostgreSQL closes every open event connection (AC 15)
+Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestListenerClosesTheOpenConnections' -count=1`
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestEvents/closed_when_the_listener_drops' -count=1`
 
 **C24** - The listener opens a new connection and listens again after losing one, without the process exiting: a notification emitted after the loss reaches a connection opened after it (AC 16)
@@ -125,8 +132,19 @@ Proof: `tests/dev/dev_env_test.sh web_subject_channel_reconnects`
 **C31** - In DEV, the channel of one student never carries the event of another student's PDF (RNF-18, backlog "Pronto quando" 3)
 Proof: `tests/dev/dev_env_test.sh events_isolated_by_owner`
 
-**C32** - Deleting the account closes nothing it should not: a student with an open channel whose account is deleted has the connection closed by the `401` of the next read, and the hub keeps no subscriber for them
+**C32** - After the account is deleted, the cookie no longer opens a channel (`401`), and the connection the student held leaves no subscriber once it closes
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestEvents/account_deleted' -count=1`
+
+**C36** - The `(app)` layout opens the channel once the student is loaded, and opens none when the student is not, so no screen after the login waits on a channel nobody opened (plan Impact)
+Proof: `npm --prefix web test -- -t "the layout opens the events channel"`
+Proof: `npm --prefix web test -- -t "the layout opens no channel without a student"`
+
+**C37** - A shutdown of the api closes the open event connections instead of waiting out its grace period for connections that never end on their own, which is what lets the api of C30 be restarted at all (AC 15)
+Proof: `tests/dev/dev_env_test.sh web_subject_channel_reconnects`
+
+**C38** - A browser that gave up for good - the answer was not `200 text/event-stream`, which an api restarting behind a proxy produces - has the channel opened again by the store itself after 3 s, and a connection that merely dropped is left to the browser (AC 13, AC 14)
+Proof: `npm --prefix web test -- -t "the channel store opens a new connection when the browser gives up"`
+Proof: `npm --prefix web test -- -t "leaves a dropped connection to the browser"`
 
 ## Coverage
 
@@ -140,9 +158,10 @@ Proof: `go -C api test ./internal/adapters/in/http -run 'TestEvents/account_dele
 | listener failures (3) | connection lost closes the open connections C23 · listener listens again C24 · payload it cannot read is ignored C33 | - |
 | T-06 event handling (5) | row becomes ready C14 · row becomes rejected C15 · event of another subject C13 · read fails C16 · row on a page scrolled to C12 | - |
 | T-06 states the events reach, against frame `9:334` (2) | ready row C14 and C18 · rejected row C15 and C18 | - |
-| web channel lifecycle (3) | opened C21 · errored then opened again C22 · never connected, re-read on focus C29 | - |
+| web channel lifecycle (5) | opened by the layout C36 · errored and opened again by the browser C22 · the browser gave up, opened again by the store C38 · never connected, re-read on focus C29 · opened, which re-reads the list C21 | - |
 | the hub's own decisions (4) | routes by owner C6 · drops a subscriber that is full C25 · releases on unsubscribe C26 · ignores a payload it cannot read C33 | - |
-| startup config: the frame is flushed (2 assemblies) | the handler `cmd/api` builds C8 · the handler the http tests build C7 | - |
+| startup config: the events hub (2 assemblies) | `cmd/api` refuses to start without it C8 · the http test harness builds one C4 | - |
+| the api letting a connection go (3) | the listener lost the database C23 · the client stopped reading C25 · the process is shutting down C37 | - |
 
 - Claims naming a status code, a route or a response shape: C1, C4, C5, C6, C9, C10, C20, C23 - each has a proof that reads the real response over HTTP, not a recorder
 - Claims about what PostgreSQL delivers: C3, C24, C28, C33 - each has a proof against a real PostgreSQL (ADR-0017)
@@ -181,12 +200,12 @@ is exactly the one no end-to-end test reaches.
 ## Swept
 
 - validation: C33 - the payload the listener reads is the only input from outside this feature's code
-- failure modes: C16 on the screen's read, C23 and C24 on the listener, C25 on a client that stopped reading
+- failure modes: C16 on the screen's read, C23 and C24 on the listener, C25 on a client that stopped reading, C37 on the api shutting down, C38 on a browser that gave up
 - idempotency: C34 - an event repeated changes nothing, because the row shows the read and not the event
 - authorization: C5 for who may open the channel, C9 and C31 for whose events arrive, over the existing `authenticate` middleware of item 0006
 - concurrency: C27 for the hub under `-race`, C6 for two connections of one student
 - data lifecycle: n/a - nothing is stored; a notification is delivered at commit to whoever is listening and never retained, which ADR-0018 chose over an event log
-- dependency failure: C24 when PostgreSQL drops the listen connection, C33 when it delivers something unreadable
+- dependency failure: C24 when PostgreSQL drops the listen connection, C33 when it delivers something unreadable, C38 when what answers the browser is a proxy whose api is gone
 - state transitions: C2 for both terminal states, C35 for the PDF that no longer exists
 - observability: existing - the access-log line and the otelhttp span of ADR-0015 already cover the route, written when the connection closes with the lifetime as `duration_ms` (plan Impact); this item adds no metric and no log of its own
 
@@ -204,3 +223,18 @@ Arithmetic, from `wc -c` of the files each slice touches, divided by four:
 - S2 adds the events package, the listener and their tests at 75k total
 - 75k is under the 150k budget - one builder, no cut
 - Mechanism: one builder
+
+- **Boundary:** C1 to C38 closed at the last commit of `feature/events-channel`
+- **Settled mid-build:** two defects the DEV proof of C30 found and nothing else would
+  have. The api's shutdown waited its whole grace period because an event connection ends
+  only when its browser goes away, which left the port taken and the restart failing on
+  `bind: address already in use`; `RegisterOnShutdown(hub.CloseAll)` closes them, and the
+  browsers reconnect to whoever answers next (C37). And the browser does **not** come back
+  on its own after an answer that is not `200 text/event-stream` - the dev server's proxy
+  answers `500` while the api is down, which ends an `EventSource` for ever - so the store
+  opens a new connection itself after 3 s, while a connection that merely dropped is still
+  left to the browser (C38).
+- **Abandoned:** a `cmd/api` test of the flush (the first form of C8). The api's assembly
+  and the http test harness wrap the handler in the same telemetry middleware, so C7
+  already crosses the chain door 3 is about; what `cmd/api` owns is carrying the hub at
+  all, and that is what C8 asserts now.

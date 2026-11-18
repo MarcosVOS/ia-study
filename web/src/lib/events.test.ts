@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { channel } from '#lib/events.svelte.js';
+import { channel, REOPEN_MS } from '#lib/events.svelte.js';
 import { sources, stubEventSource } from '#lib/testing/events.js';
 
 stubEventSource();
@@ -36,6 +36,47 @@ describe('the channel store', () => {
 		expect(channel.connected).toBe(true);
 		// One EventSource and not two: a second would double every event.
 		expect(sources).toHaveLength(1);
+	});
+
+	// The browser comes back on its own after a drop, but not after an answer that is
+	// not 200 text/event-stream: that ends an EventSource for ever, and the DEV proof of
+	// the api restarting behind the dev server's proxy is where it shows.
+	it('the channel store opens a new connection when the browser gives up', async () => {
+		vi.useFakeTimers();
+		try {
+			const opened = vi.fn();
+			channel.opened(opened);
+			channel.open();
+			sources[0].connect();
+
+			sources[0].dropForGood();
+			expect(channel.connected).toBe(false);
+			expect(sources).toHaveLength(1);
+
+			await vi.advanceTimersByTimeAsync(REOPEN_MS);
+			expect(sources).toHaveLength(2);
+			sources[1].connect();
+			expect(channel.connected).toBe(true);
+			expect(opened).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('leaves a dropped connection to the browser', async () => {
+		vi.useFakeTimers();
+		try {
+			channel.open();
+			sources[0].connect();
+
+			// readyState CONNECTING: the browser is already on its way back.
+			sources[0].drop();
+			await vi.advanceTimersByTimeAsync(REOPEN_MS * 2);
+			expect(sources).toHaveLength(1);
+			expect(sources[0].closed).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('hands each document.updated to its listeners', () => {
