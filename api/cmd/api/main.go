@@ -19,6 +19,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/s3"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
+	"github.com/MarcosVOS/ia-study/api/internal/app/events"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/config"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
@@ -61,9 +62,11 @@ func run() error {
 	subjects := subject.New(uow)
 	documents := document.New(uow, s3.NewStore(storage, cfg.Storage.Bucket), pdftotext.Extractor{})
 
+	hub := events.NewHub()
+
 	public, internal, err := handlers(tel, httpin.Options{
 		DocsEnabled: cfg.DocsEnabled, Accounts: accounts, Subjects: subjects, Documents: documents,
-		InsecureCookie: cfg.InsecureCookie,
+		Events: hub, InsecureCookie: cfg.InsecureCookie,
 	}, health.Checks{
 		"postgres": pool.Ping,
 		"storage":  s3.BucketCheck(storage, cfg.Storage.Bucket),
@@ -75,7 +78,7 @@ func run() error {
 	return serve([]*http.Server{
 		{Addr: cfg.HTTPAddr, Handler: public},
 		{Addr: cfg.HealthAddr, Handler: internal},
-	})
+	}, postgres.NewListener(cfg.DatabaseURL, hub, tel.Logger()).Run)
 }
 
 // handlers builds the public handler, instrumented, and the health handler, which is
@@ -90,10 +93,17 @@ func handlers(tel *telemetry.Telemetry, o httpin.Options, checks health.Checks) 
 	return tel.Middleware(httpin.NewPublicHandler(o)), health.NewHandler(checks), nil
 }
 
-// serve runs the servers until SIGINT or SIGTERM, or until one of them fails.
-func serve(servers []*http.Server) error {
+// serve runs the servers until SIGINT or SIGTERM, or until one of them fails. listen is
+// the events listener (ADR-0018): it runs alongside them and returns when they stop, and
+// a channel that cannot reach the database never stops the api from serving the rest.
+func serve(servers []*http.Server, listen func(context.Context)) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	listening := make(chan struct{})
+	go func() {
+		defer close(listening)
+		listen(ctx)
+	}()
 	errs := make(chan error, len(servers))
 	for _, s := range servers {
 		go func() {
@@ -112,5 +122,7 @@ func serve(servers []*http.Server) error {
 	for _, s := range servers {
 		_ = s.Shutdown(shutdown)
 	}
+	stop()
+	<-listening
 	return err
 }

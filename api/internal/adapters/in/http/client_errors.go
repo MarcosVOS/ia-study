@@ -4,10 +4,12 @@ import (
 	"context"
 	"log/slog"
 	"regexp"
+	"time"
 	"unicode/utf8"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	appdocument "github.com/MarcosVOS/ia-study/api/internal/app/document"
+	"github.com/MarcosVOS/ia-study/api/internal/app/events"
 	appsubject "github.com/MarcosVOS/ia-study/api/internal/app/subject"
 )
 
@@ -19,7 +21,10 @@ type server struct {
 	accounts       *account.Service
 	subjects       *appsubject.Service
 	documents      *appdocument.Service
+	events         *events.Hub
 	insecureCookie bool
+	// keepalive is how often an idle event connection receives a comment line.
+	keepalive time.Duration
 }
 
 var _ StrictServerInterface = (*server)(nil)

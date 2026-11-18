@@ -155,6 +155,10 @@ type Documents interface {
 	SetReady(ctx context.Context, id uuid.UUID, pages []document.Page) error
 	// SetRejected leaves the PDF rejected with the reason of RF-14.
 	SetRejected(ctx context.Context, id uuid.UUID, reason document.Reason) error
+	// NotifyUpdated tells the open tabs of the PDF's owner that it changed. It runs in
+	// the transaction that wrote the change, so a transaction that does not commit
+	// notifies nobody, and it reads the status from the row (ADR-0018).
+	NotifyUpdated(ctx context.Context, id uuid.UUID) error
 }
 
 // DocumentPage asks for one page of a subject's PDFs (ADR-0014).

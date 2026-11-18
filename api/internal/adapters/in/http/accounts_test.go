@@ -23,6 +23,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
+	"github.com/MarcosVOS/ia-study/api/internal/app/events"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
@@ -34,7 +35,15 @@ type accountHarness struct {
 	harness
 	pool  *pgxpool.Pool
 	store *memoryStore
+	// hub is the events hub the handler serves GET /api/events from (ADR-0018), so a
+	// test can publish what the worker's NOTIFY would have published.
+	hub *events.Hub
 }
+
+// testKeepalive is the keepalive of the event connections in these tests. The 25 s of
+// ADR-0018 is a constant of the package, asserted by TestEventsKeepaliveInterval; a test
+// that waited for it would take 25 s.
+const testKeepalive = 50 * time.Millisecond
 
 // newAccountHarness builds the handler as the api serves it, through NewPublicHandler,
 // with the real account use cases on a test database.
@@ -56,13 +65,15 @@ func newAccountHarness(t *testing.T, insecureCookie bool) accountHarness {
 	}
 	t.Cleanup(func() { _ = tel.Shutdown() })
 	store := &memoryStore{}
+	hub := events.NewHub()
 	// The routes of this package never extract text: the worker does, and its own tests
 	// run the real pdftotext over the real storage (ADR-0017).
 	h.h = tel.Middleware(NewPublicHandler(Options{
 		Logger: tel.Logger(), Accounts: accounts, Subjects: subject.New(uow),
-		Documents: document.New(uow, store, nil), InsecureCookie: insecureCookie,
+		Documents: document.New(uow, store, nil), Events: hub, InsecureCookie: insecureCookie,
+		Keepalive: testKeepalive,
 	}))
-	return accountHarness{harness: h, pool: pool, store: store}
+	return accountHarness{harness: h, pool: pool, store: store, hub: hub}
 }
 
 // send runs one request with optional session cookie and extra headers.

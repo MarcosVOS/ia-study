@@ -17,6 +17,7 @@ import (
 	httpin "github.com/MarcosVOS/ia-study/api/internal/adapters/in/http"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
+	"github.com/MarcosVOS/ia-study/api/internal/app/events"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 )
@@ -27,6 +28,7 @@ import (
 func served() httpin.Options {
 	return httpin.Options{
 		Accounts: &account.Service{}, Subjects: &subject.Service{}, Documents: &document.Service{},
+		Events: events.NewHub(),
 	}
 }
 
@@ -129,9 +131,10 @@ func TestOptionsCarrySubjects(t *testing.T) {
 	}
 
 	for name, o := range map[string]httpin.Options{
-		"no subjects":  {Accounts: &account.Service{}, Documents: &document.Service{}},
-		"no accounts":  {Subjects: &subject.Service{}, Documents: &document.Service{}},
-		"no documents": {Accounts: &account.Service{}, Subjects: &subject.Service{}},
+		"no subjects":  {Accounts: &account.Service{}, Documents: &document.Service{}, Events: events.NewHub()},
+		"no accounts":  {Subjects: &subject.Service{}, Documents: &document.Service{}, Events: events.NewHub()},
+		"no documents": {Accounts: &account.Service{}, Subjects: &subject.Service{}, Events: events.NewHub()},
+		"no events":    {Accounts: &account.Service{}, Subjects: &subject.Service{}, Documents: &document.Service{}},
 		"none":         {},
 	} {
 		public, internal, err := handlers(tel, o, health.Checks{})
@@ -146,12 +149,19 @@ func TestOptionsCarrySubjects(t *testing.T) {
 			t.Errorf("%s: error %q does not name what is missing", name, err)
 		}
 	}
-	if err := (httpin.Options{Accounts: &account.Service{}, Documents: &document.Service{}}).Validate(); err == nil ||
+	if err := (httpin.Options{Accounts: &account.Service{}, Documents: &document.Service{}, Events: events.NewHub()}).Validate(); err == nil ||
 		!strings.Contains(err.Error(), "subjects") {
 		t.Errorf("Validate without the subject service: %v, want an error naming subjects", err)
 	}
-	if err := (httpin.Options{Accounts: &account.Service{}, Subjects: &subject.Service{}}).Validate(); err == nil ||
+	if err := (httpin.Options{Accounts: &account.Service{}, Subjects: &subject.Service{}, Events: events.NewHub()}).Validate(); err == nil ||
 		!strings.Contains(err.Error(), "documents") {
 		t.Errorf("Validate without the document service: %v, want an error naming documents", err)
+	}
+	// The channel of ADR-0018 is a service of the assembly like the others: without the
+	// hub, GET /api/events would answer 500 to every tab instead of failing here.
+	if err := (httpin.Options{
+		Accounts: &account.Service{}, Subjects: &subject.Service{}, Documents: &document.Service{},
+	}).Validate(); err == nil || !strings.Contains(err.Error(), "events") {
+		t.Errorf("Validate without the events hub: %v, want an error naming events", err)
 	}
 }
