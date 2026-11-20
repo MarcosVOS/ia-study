@@ -9,11 +9,13 @@ import (
 	nethttp "net/http"
 	"runtime/debug"
 	"strings"
+	"time"
 
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
+	"github.com/MarcosVOS/ia-study/api/internal/app/events"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 )
 
@@ -25,8 +27,13 @@ type Options struct {
 	Accounts    *account.Service
 	Subjects    *subject.Service
 	Documents   *document.Service
+	// Events is the hub of the open channels of GET /api/events (ADR-0018).
+	Events *events.Hub
 	// InsecureCookie leaves Secure off the session cookie (API_INSECURE_COOKIE, DEV).
 	InsecureCookie bool
+	// Keepalive overrides how often an idle event connection receives a comment line;
+	// zero means KeepaliveInterval.
+	Keepalive time.Duration
 }
 
 // Validate reports the services the public handler needs and does not have. Every
@@ -43,6 +50,9 @@ func (o Options) Validate() error {
 	if o.Documents == nil {
 		missing = append(missing, "documents")
 	}
+	if o.Events == nil {
+		missing = append(missing, "events")
+	}
 	if len(missing) > 0 {
 		return fmt.Errorf("http options carry no %s service", strings.Join(missing, " and no "))
 	}
@@ -56,9 +66,13 @@ func NewPublicHandler(o Options) nethttp.Handler {
 }
 
 func newServer(o Options) *server {
+	keepalive := o.Keepalive
+	if keepalive == 0 {
+		keepalive = KeepaliveInterval
+	}
 	return &server{
 		logger: o.Logger, accounts: o.Accounts, subjects: o.Subjects, documents: o.Documents,
-		insecureCookie: o.InsecureCookie,
+		events: o.Events, insecureCookie: o.InsecureCookie, keepalive: keepalive,
 	}
 }
 

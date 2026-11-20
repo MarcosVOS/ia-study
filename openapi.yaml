@@ -486,6 +486,30 @@ paths:
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
+  /events:
+    get:
+      operationId: getEvents
+      summary: The channel of the states that change in the background
+      description: |
+        Server-Sent Events, one connection per open tab (ADR-0018). The connection stays
+        open and carries `document.updated` with `{ id, subject_id, status }` whenever a
+        PDF of this student leaves `processing`. An event is a notice and never the source
+        of truth: the screen reads the state from the GET route it already uses, on every
+        connection and reconnection. A comment line every 25 s keeps proxies from closing
+        an idle connection, and `retry: 3000` tells the browser when to come back.
+      responses:
+        "200":
+          description: The open channel.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: |
+                  The event stream the HTML standard defines for server-sent events, as
+                  text: frames separated by a blank line, each a `event:`/`data:` pair, a
+                  `retry:` field or a comment.
+        "401":
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     session:

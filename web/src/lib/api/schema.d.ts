@@ -309,6 +309,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The channel of the states that change in the background
+         * @description Server-Sent Events, one connection per open tab (ADR-0018). The connection stays
+         *     open and carries `document.updated` with `{ id, subject_id, status }` whenever a
+         *     PDF of this student leaves `processing`. An event is a notice and never the source
+         *     of truth: the screen reads the state from the GET route it already uses, on every
+         *     connection and reconnection. A comment line every 25 s keeps proxies from closing
+         *     an idle connection, and `retry: 3000` tells the browser when to come back.
+         */
+        get: operations["getEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -922,6 +947,27 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    getEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open channel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            401: components["responses"]["Problem"];
         };
     };
 }

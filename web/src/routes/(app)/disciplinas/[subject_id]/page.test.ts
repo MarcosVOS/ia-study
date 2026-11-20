@@ -3,8 +3,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { arrangement } from '#lib/testing/arrangement.js';
 import { modals, stubDialog } from '#lib/testing/dialog.js';
+import { connectChannel, openChannel, stubEventSource } from '#lib/testing/events.js';
 import { deferred, description, json, problem, stubFetch } from '#lib/testing/http.js';
+import { reportVisible, stubIntersectionObserver } from '#lib/testing/observer.js';
 import { stubXhr } from '#lib/testing/xhr.js';
+import { channel } from '#lib/events.svelte.js';
 import { loadPage } from '#lib/navigation.js';
 import { notice } from '#lib/notice.svelte.js';
 import Page from './+page.svelte';
@@ -39,6 +42,8 @@ vi.mock('#lib/navigation.js', () => ({ loadPage: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { params: { subject_id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c01' } } }));
 
 stubDialog();
+stubEventSource();
+stubIntersectionObserver();
 
 beforeEach(() => history.replaceState({}, '', `/disciplinas/${subject.id}`));
 afterEach(() => {
@@ -651,5 +656,309 @@ describe('T-06 Disciplina', () => {
 		render(Page);
 		await screen.findByRole('alert');
 		expect(arrangement(document.body)).toEqual(['a Disciplinas', 'button-primary Tentar de novo']);
+	});
+
+	// The channel of ADR-0018. The event says what changed; the row shows what the read
+	// answers, and the list is read again on every connection, so a change that happened
+	// while the channel was down reaches the screen too.
+
+	/** The row of one PDF, as frame 9:334 draws it. */
+	function pdfRow(): { detail?: string; badge?: string; danger: boolean; spinner: boolean } {
+		const li = screen.getByRole('list', { name: 'PDFs' }).querySelector('li') as HTMLElement;
+		return {
+			detail: li.querySelector('.detail')?.textContent?.trim(),
+			badge: li.querySelector('.badge')?.textContent?.trim(),
+			danger: li.querySelector('.file-icon')?.classList.contains('danger') ?? false,
+			spinner: li.querySelector('.spinner') !== null
+		};
+	}
+
+	it('T-06 reads the PDF the channel says changed', async () => {
+		const processing = document_('aula-01.pdf');
+		const ready = { ...processing, status: 'ready', page_count: 24 };
+		const requests = stubFetch(
+			...screenAnswers({ items: [processing], next_cursor: null }, { ...subject, document_count: 1 }),
+			// The re-read of every connection (AC 14).
+			json(200, { items: [processing], next_cursor: null }),
+			json(200, ready)
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		const source = connectChannel();
+		await waitFor(() => expect(requests).toHaveLength(3));
+
+		source.send('document.updated', { id: processing.id, subject_id: subject.id, status: 'ready' });
+
+		await waitFor(() => expect(requests).toHaveLength(4));
+		expect(new URL(requests[3].url).pathname).toBe(`/api/documents/${processing.id}`);
+		await waitFor(() => expect(pdfRow().detail).toBe('24 páginas'));
+	});
+
+	it('T-06 shows the page count when a PDF becomes ready', async () => {
+		const processing = document_('aula-01.pdf');
+		const requests = stubFetch(
+			...screenAnswers({ items: [processing], next_cursor: null }, { ...subject, document_count: 1 }),
+			json(200, { items: [processing], next_cursor: null }),
+			json(200, { ...processing, status: 'ready', page_count: 24 })
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		const source = connectChannel();
+		await waitFor(() => expect(requests).toHaveLength(3));
+		expect(pdfRow()).toEqual({
+			detail: 'Extraindo o texto do PDF',
+			badge: 'processando',
+			danger: false,
+			spinner: true
+		});
+
+		source.send('document.updated', { id: processing.id, subject_id: subject.id, status: 'ready' });
+
+		// The ready row of frame 9:334: the page count, and no mark of processing left.
+		await waitFor(() =>
+			expect(pdfRow()).toEqual({ detail: '24 páginas', badge: undefined, danger: false, spinner: false })
+		);
+	});
+
+	it('T-06 shows the refusal when a PDF is rejected', async () => {
+		const processing = document_('aula-01.pdf');
+		const rejected = { ...processing, status: 'rejected', rejection_reason: 'scanned' };
+		const requests = stubFetch(
+			...screenAnswers({ items: [processing], next_cursor: null }, { ...subject, document_count: 1 }),
+			json(200, { items: [processing], next_cursor: null }),
+			json(200, rejected)
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		const source = connectChannel();
+		await waitFor(() => expect(requests).toHaveLength(3));
+
+		source.send('document.updated', { id: processing.id, subject_id: subject.id, status: 'rejected' });
+
+		// The rejected row of frame 9:334: the badge, the reason of RF-14 and the mark.
+		await waitFor(() =>
+			expect(pdfRow()).toEqual({
+				detail: 'Recusado: PDF escaneado. Só PDFs com texto selecionável.',
+				badge: 'recusado',
+				danger: true,
+				spinner: false
+			})
+		);
+	});
+
+	it('T-06 updates a row on a page it has scrolled to', async () => {
+		const first = document_('aula-01.pdf', { status: 'ready', page_count: 2 });
+		// Another length, because document_ derives the id from the name's: two names of
+		// the same length would share an id, and the replacement would hit the other row.
+		const second = document_('aula-02-metricas.pdf');
+		const requests = stubFetch(
+			...screenAnswers({ items: [first], next_cursor: 'c1' }, { ...subject, document_count: 2 }),
+			json(200, { items: [second], next_cursor: null }),
+			json(200, { ...second, status: 'ready', page_count: 7 })
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		// The student reaches the end of the first page, so the second one is appended:
+		// those rows belong to the list and not to the screen, which is why the screen
+		// cannot change them on its own.
+		reportVisible();
+		await waitFor(() => expect(requests).toHaveLength(3));
+		await screen.findByText('aula-02-metricas.pdf');
+		// The channel is open with the pages already scrolled: an event now must reach a
+		// row of the second page, and a re-read of the first page would lose it.
+		const source = openChannel();
+
+		source.send('document.updated', { id: second.id, subject_id: subject.id, status: 'ready' });
+
+		await waitFor(() => {
+			const rows = [...screen.getByRole('list', { name: 'PDFs' }).querySelectorAll('li')].map((li) => [
+				li.querySelector('.name')?.textContent?.trim(),
+				li.querySelector('.detail')?.textContent?.trim()
+			]);
+			expect(rows).toEqual([
+				['aula-01.pdf', '2 páginas'],
+				['aula-02-metricas.pdf', '7 páginas']
+			]);
+		});
+	});
+
+	it('T-06 adds no row for a PDF it has not loaded', async () => {
+		const loaded = document_('aula-01.pdf', { status: 'ready', page_count: 2 });
+		// Another length, because document_ derives the id from the name's.
+		const elsewhere = document_('aula-07-outro-envio.pdf', { status: 'ready', page_count: 9 });
+		const requests = stubFetch(
+			...screenAnswers({ items: [loaded], next_cursor: null }, { ...subject, document_count: 1 }),
+			json(200, { items: [loaded], next_cursor: null }),
+			json(200, elsewhere)
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		const source = connectChannel();
+		await waitFor(() => expect(requests).toHaveLength(3));
+
+		// A PDF of this subject that another tab sent: the list holds keyset pages and
+		// has no position for it, so a row added here would sit in an order no cursor
+		// accounts for (the plan's assumption). It arrives with the next read instead.
+		source.send('document.updated', { id: elsewhere.id, subject_id: subject.id, status: 'ready' });
+
+		await waitFor(() => expect(requests).toHaveLength(4));
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		const rows = [...screen.getByRole('list', { name: 'PDFs' }).querySelectorAll('li')].map((li) =>
+			li.querySelector('.name')?.textContent?.trim()
+		);
+		expect(rows).toEqual(['aula-01.pdf']);
+	});
+
+	it('T-06 ignores an event of another subject', async () => {
+		const processing = document_('aula-01.pdf');
+		const requests = stubFetch(
+			...screenAnswers({ items: [processing], next_cursor: null }, { ...subject, document_count: 1 }),
+			json(200, { items: [processing], next_cursor: null })
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		const source = connectChannel();
+		await waitFor(() => expect(requests).toHaveLength(3));
+
+		source.send('document.updated', {
+			id: processing.id,
+			subject_id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4cff',
+			status: 'ready'
+		});
+
+		// Nothing is asked for, and the row is the one it was.
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(requests).toHaveLength(3);
+		expect(pdfRow().detail).toBe('Extraindo o texto do PDF');
+	});
+
+	it('T-06 keeps the row when the read after an event fails', async () => {
+		const processing = document_('aula-01.pdf');
+		for (const failure of [problem(500, 'internal_error'), () => Promise.reject(new TypeError('Failed to fetch'))]) {
+			const requests = stubFetch(
+				...screenAnswers({ items: [processing], next_cursor: null }, { ...subject, document_count: 1 }),
+				json(200, { items: [processing], next_cursor: null }),
+				failure
+			);
+			const screenUnderTest = render(Page);
+			await screen.findByRole('list', { name: 'PDFs' });
+			const source = connectChannel();
+			await waitFor(() => expect(requests).toHaveLength(3));
+
+			source.send('document.updated', { id: processing.id, subject_id: subject.id, status: 'ready' });
+
+			await waitFor(() => expect(requests).toHaveLength(4));
+			// The student asked for nothing, so there is nothing to tell them: the row
+			// keeps what it shows and the next event repairs it.
+			expect(pdfRow().detail).toBe('Extraindo o texto do PDF');
+			expect(screen.queryByRole('alert')).toBeNull();
+			expect(notice.text).toBe('');
+			screenUnderTest.unmount();
+			channel.close();
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('T-06 shows the same state when an event repeats', async () => {
+		const processing = document_('aula-01.pdf');
+		const ready = { ...processing, status: 'ready', page_count: 24 };
+		const requests = stubFetch(
+			...screenAnswers({ items: [processing], next_cursor: null }, { ...subject, document_count: 1 }),
+			json(200, { items: [processing], next_cursor: null }),
+			json(200, ready),
+			json(200, ready)
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		const source = connectChannel();
+		await waitFor(() => expect(requests).toHaveLength(3));
+
+		const event = { id: processing.id, subject_id: subject.id, status: 'ready' };
+		source.send('document.updated', event);
+		await waitFor(() => expect(pdfRow().detail).toBe('24 páginas'));
+		source.send('document.updated', event);
+
+		await waitFor(() => expect(requests).toHaveLength(5));
+		expect(pdfRow().detail).toBe('24 páginas');
+		expect(screen.getByRole('list', { name: 'PDFs' }).querySelectorAll('li')).toHaveLength(1);
+	});
+
+	it('T-06 re-reads its PDFs whenever the channel opens', async () => {
+		const processing = document_('aula-01.pdf');
+		const ready = { ...processing, status: 'ready', page_count: 24 };
+		const requests = stubFetch(
+			...screenAnswers({ items: [processing], next_cursor: null }, { ...subject, document_count: 1 }),
+			json(200, { items: [ready], next_cursor: null }),
+			json(200, { items: [ready], next_cursor: null })
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		const source = connectChannel();
+
+		// The PDF became ready while the channel was still connecting: the read on
+		// connecting is what puts it on the screen, with no event at all.
+		await waitFor(() => expect(requests).toHaveLength(3));
+		expect(new URL(requests[2].url).pathname).toBe(`/api/subjects/${subject.id}/documents`);
+		await waitFor(() => expect(pdfRow().detail).toBe('24 páginas'));
+
+		// And on every reconnection, because what changed meanwhile was never announced.
+		source.drop();
+		source.connect();
+		await waitFor(() => expect(requests).toHaveLength(4));
+	});
+
+	it('T-06 carries the search term into the re-read', async () => {
+		const found = document_('prova-final.pdf', { status: 'ready', page_count: 3 });
+		const requests = stubFetch(
+			...screenAnswers({ items: [found], next_cursor: null }, { ...subject, document_count: 1 }),
+			json(200, { items: [found], next_cursor: null }),
+			json(200, { items: [found], next_cursor: null })
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		await fireEvent.input(screen.getByLabelText('Buscar PDF'), { target: { value: 'prova' } });
+		await waitFor(() => expect(requests).toHaveLength(3));
+
+		connectChannel();
+
+		await waitFor(() => expect(requests).toHaveLength(4));
+		expect(new URL(requests[3].url).searchParams.get('q')).toBe('prova');
+	});
+
+	it('T-06 re-reads its PDFs on focus while the channel is down', async () => {
+		const processing = document_('aula-01.pdf');
+		const requests = stubFetch(
+			...screenAnswers({ items: [processing], next_cursor: null }, { ...subject, document_count: 1 }),
+			json(200, { items: [{ ...processing, status: 'ready', page_count: 24 }], next_cursor: null })
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		// The channel never connected: the screen does not wait for an event that is not
+		// coming (ADR-0018).
+		channel.open();
+
+		await fireEvent.focus(window);
+
+		await waitFor(() => expect(requests).toHaveLength(3));
+		expect(new URL(requests[2].url).pathname).toBe(`/api/subjects/${subject.id}/documents`);
+		await waitFor(() => expect(pdfRow().detail).toBe('24 páginas'));
+	});
+
+	it('T-06 does not re-read on focus while the channel is open', async () => {
+		const ready = document_('aula-01.pdf', { status: 'ready', page_count: 24 });
+		const requests = stubFetch(
+			...screenAnswers({ items: [ready], next_cursor: null }, { ...subject, document_count: 1 }),
+			json(200, { items: [ready], next_cursor: null })
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		connectChannel();
+		await waitFor(() => expect(requests).toHaveLength(3));
+
+		await fireEvent.focus(window);
+
+		// The channel is carrying the events, so the focus asks for nothing.
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(requests).toHaveLength(3);
 	});
 });

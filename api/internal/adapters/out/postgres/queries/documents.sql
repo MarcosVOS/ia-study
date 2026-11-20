@@ -53,3 +53,16 @@ SELECT EXISTS (
   WHERE subject_id = sqlc.arg(subject_id) AND name_key = immutable_unaccent(lower(sqlc.arg(name)::text))
     AND status IN ('processing', 'ready')
 );
+
+-- The notice that a PDF changed, emitted inside the transaction that wrote the change, so
+-- it reaches the API only if that transaction commits (ADR-0018, item 0012 door 1). The
+-- join carries the owner, so the API filters the event by owner without a read of its own,
+-- and the status is read from the row, so the payload cannot disagree with it.
+-- name: NotifyDocumentUpdated :exec
+SELECT pg_notify('events', json_build_object(
+  'event', 'document.updated',
+  'user_id', s.user_id,
+  'data', json_build_object('id', d.id, 'subject_id', d.subject_id, 'status', d.status)
+)::text)
+FROM documents d JOIN subjects s ON s.id = d.subject_id
+WHERE d.id = $1;

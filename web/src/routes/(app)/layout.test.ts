@@ -4,6 +4,7 @@ import { createRawSnippet } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
 import { loadPage } from '#lib/navigation.js';
+import { sources, stubEventSource } from '#lib/testing/events.js';
 import { json, problem, stubFetch, user } from '#lib/testing/http.js';
 import { notice } from '#lib/notice.svelte.js';
 import Layout from './+layout.svelte';
@@ -22,7 +23,28 @@ afterEach(() => {
 	notice.clear();
 });
 
+stubEventSource();
+
 describe('logged-in layout', () => {
+	// The channel belongs to the student and not to one screen (ADR-0018): the layout is
+	// what opens it, so every screen after the login shares the one connection.
+	it('the layout opens the events channel', async () => {
+		stubFetch(json(200, user));
+		renderLayout();
+
+		await screen.findByText('child screen');
+		await waitFor(() => expect(sources).toHaveLength(1));
+		expect(sources[0].url).toBe('/api/events');
+	});
+
+	it('the layout opens no channel without a student', async () => {
+		stubFetch(problem(401, 'unauthenticated'));
+		renderLayout();
+
+		await waitFor(() => expect(loadPage).toHaveBeenCalled());
+		expect(sources).toHaveLength(0);
+	});
+
 	it('sends to login when unauthenticated', async () => {
 		stubFetch(problem(401, 'unauthenticated'));
 		renderLayout();

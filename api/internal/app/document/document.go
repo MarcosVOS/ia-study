@@ -236,9 +236,15 @@ func (s *Service) Process(ctx context.Context, id uuid.UUID, lastAttempt bool) (
 			return nil
 		}
 		if reason != "" {
-			return tx.Documents().SetRejected(ctx, id, reason)
+			if err := tx.Documents().SetRejected(ctx, id, reason); err != nil {
+				return err
+			}
+		} else if err := tx.Documents().SetReady(ctx, id, pages); err != nil {
+			return err
 		}
-		return tx.Documents().SetReady(ctx, id, pages)
+		// Last, and inside this transaction: the tabs of the student hear the new state
+		// only if it was written, and never a state the commit rolled back (ADR-0018).
+		return tx.Documents().NotifyUpdated(ctx, id)
 	})
 }
 

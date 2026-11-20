@@ -128,6 +128,10 @@ func (r documents) SetRejected(ctx context.Context, id uuid.UUID, reason documen
 	})
 }
 
+func (r documents) NotifyUpdated(ctx context.Context, id uuid.UUID) error {
+	return r.q.NotifyDocumentUpdated(ctx, pgUUID(id))
+}
+
 func (r documents) NameTaken(ctx context.Context, subjectID uuid.UUID, name string) (bool, error) {
 	return r.q.DocumentNameTaken(ctx, db.DocumentNameTakenParams{
 		SubjectID: pgUUID(subjectID), Name: name,
