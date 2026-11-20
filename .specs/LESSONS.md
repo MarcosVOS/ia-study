@@ -104,6 +104,30 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: api/migrations/migrations_test.go:110 (api)
 - last seen: 2026-11-17T22:36:55Z
 
+### L-016 - Assert the not-found branch of any lookup-and-mutate helper, not only the case that finds a row
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web-components` · harmful: 0
+- features: events-channel
+- evidence: web/src/lib/components/paginated-list.svelte:61 (web-components)
+- last seen: 2026-11-20T14:59:35Z
+
+### L-017 - Give every behaviour named in the plan's Assumptions a check, because an assumption the code implements is a branch nothing else asserts
+- signal: `ac_gap` · recurrence: 1 feature(s) · harmful: 0
+- features: events-channel
+- evidence: plan.md Assumptions row 1
+- last seen: 2026-11-20T14:59:44Z
+
+### L-018 - Classify every file the item changes under the Test policy rows, including a shared component that only gains a method
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web-components` · harmful: 0
+- features: events-channel
+- evidence: checks.md Test policy evidence (web-components)
+- last seen: 2026-11-20T14:59:44Z
+
+### L-019 - Open every binding Figma frame in one session before the rate limit, because a frame nobody saw cannot be recorded as checked
+- signal: `gate_fail` · recurrence: 1 feature(s) · harmful: 0
+- features: events-channel
+- evidence: verification.md Binding sources
+- last seen: 2026-11-20T14:59:44Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

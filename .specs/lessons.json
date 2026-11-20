@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 16,
+  "next_id": 20,
   "lessons": [
     {
       "id": "L-001",
@@ -274,6 +274,78 @@
       ],
       "created": "2026-11-17T22:36:55Z",
       "last_seen": "2026-11-17T22:36:55Z"
+    },
+    {
+      "id": "L-016",
+      "key": "surviving_mutant::assert the not found branch of any lookup and mutate helper not only the case that finds a row",
+      "text": "Assert the not-found branch of any lookup-and-mutate helper, not only the case that finds a row",
+      "signal": "surviving_mutant",
+      "scope": "web-components",
+      "status": "candidate",
+      "features": [
+        "events-channel"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "web/src/lib/components/paginated-list.svelte:61 (web-components)"
+      ],
+      "created": "2026-11-20T14:59:35Z",
+      "last_seen": "2026-11-20T14:59:35Z"
+    },
+    {
+      "id": "L-017",
+      "key": "ac_gap::give every behaviour named in the plan s assumptions a check because an assumption the code implements is a branch nothing else asserts",
+      "text": "Give every behaviour named in the plan's Assumptions a check, because an assumption the code implements is a branch nothing else asserts",
+      "signal": "ac_gap",
+      "scope": "",
+      "status": "candidate",
+      "features": [
+        "events-channel"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "plan.md Assumptions row 1"
+      ],
+      "created": "2026-11-20T14:59:44Z",
+      "last_seen": "2026-11-20T14:59:44Z"
+    },
+    {
+      "id": "L-018",
+      "key": "ac_gap::classify every file the item changes under the test policy rows including a shared component that only gains a method",
+      "text": "Classify every file the item changes under the Test policy rows, including a shared component that only gains a method",
+      "signal": "ac_gap",
+      "scope": "web-components",
+      "status": "candidate",
+      "features": [
+        "events-channel"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "checks.md Test policy evidence (web-components)"
+      ],
+      "created": "2026-11-20T14:59:44Z",
+      "last_seen": "2026-11-20T14:59:44Z"
+    },
+    {
+      "id": "L-019",
+      "key": "gate_fail::open every binding figma frame in one session before the rate limit because a frame nobody saw cannot be recorded as checked",
+      "text": "Open every binding Figma frame in one session before the rate limit, because a frame nobody saw cannot be recorded as checked",
+      "signal": "gate_fail",
+      "scope": "",
+      "status": "candidate",
+      "features": [
+        "events-channel"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "verification.md Binding sources"
+      ],
+      "created": "2026-11-20T14:59:44Z",
+      "last_seen": "2026-11-20T14:59:44Z"
     }
   ]
 }
