@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { reportVisible, stubIntersectionObserver } from '#lib/testing/observer.js';
 import List from './paginated-list.svelte';
@@ -23,6 +23,14 @@ function mount(first: Page, fetchPage: (cursor: string) => Promise<Page>) {
 const names = () => screen.getAllByRole('listitem').map((li) => li.textContent?.trim());
 const sentinel = () => document.querySelector('.sentinel');
 const waitingRows = () => document.querySelectorAll('.waiting').length;
+
+/** What the screen calls through `bind:this` (item 0012). */
+interface Replaceable {
+	replace(same: (item: Item) => boolean, item: Item): boolean;
+}
+
+const replaceable = (list: ReturnType<typeof mount>) => list.component as unknown as Replaceable;
+const named = (name: string) => (item: Item) => item.name === name;
 
 describe('paginated list', () => {
 	it('asks for the next page once', async () => {
@@ -70,6 +78,43 @@ describe('paginated list', () => {
 
 		expect(sentinel()).toBeNull();
 		expect(fetchPage).not.toHaveBeenCalled();
+		expect(names()).toEqual(['Banco de Dados']);
+	});
+
+	// `replace` is how the channel of ADR-0018 changes one row: the rows live in this
+	// component, including the pages it appended itself, so the screen cannot reach them.
+	it('replaces one loaded row and leaves the others alone', async () => {
+		const list = mount(
+			{ items: [{ name: 'Banco de Dados' }, { name: 'Gestão' }], next_cursor: null },
+			vi.fn(async () => ({ items: [], next_cursor: null }))
+		);
+
+		expect(replaceable(list).replace(named('Gestão'), { name: 'Gestão e Qualidade' })).toBe(true);
+		await tick();
+		expect(names()).toEqual(['Banco de Dados', 'Gestão e Qualidade']);
+	});
+
+	it('replaces a row of a page it appended', async () => {
+		const list = mount({ items: [{ name: 'Banco de Dados' }], next_cursor: 'c1' }, async () => ({
+			items: [{ name: 'Redes' }],
+			next_cursor: null
+		}));
+		reportVisible();
+		await waitFor(() => expect(names()).toEqual(['Banco de Dados', 'Redes']));
+
+		expect(replaceable(list).replace(named('Redes'), { name: 'Redes de Computadores' })).toBe(true);
+		await tick();
+		expect(names()).toEqual(['Banco de Dados', 'Redes de Computadores']);
+	});
+
+	it('changes nothing for an item it never loaded', async () => {
+		const list = mount({ items: [{ name: 'Banco de Dados' }], next_cursor: null }, vi.fn());
+
+		// An event for a PDF outside the pages this list holds (another tab sent it): the
+		// list has no keyset position for it, so it answers false and puts nothing on the
+		// screen - a row appended here would sit in an order no cursor accounts for.
+		expect(replaceable(list).replace(named('Estatística'), { name: 'Estatística' })).toBe(false);
+		await tick();
 		expect(names()).toEqual(['Banco de Dados']);
 	});
 

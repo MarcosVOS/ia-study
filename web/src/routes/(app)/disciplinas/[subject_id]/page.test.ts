@@ -782,6 +782,33 @@ describe('T-06 Disciplina', () => {
 		});
 	});
 
+	it('T-06 adds no row for a PDF it has not loaded', async () => {
+		const loaded = document_('aula-01.pdf', { status: 'ready', page_count: 2 });
+		// Another length, because document_ derives the id from the name's.
+		const elsewhere = document_('aula-07-outro-envio.pdf', { status: 'ready', page_count: 9 });
+		const requests = stubFetch(
+			...screenAnswers({ items: [loaded], next_cursor: null }, { ...subject, document_count: 1 }),
+			json(200, { items: [loaded], next_cursor: null }),
+			json(200, elsewhere)
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		const source = connectChannel();
+		await waitFor(() => expect(requests).toHaveLength(3));
+
+		// A PDF of this subject that another tab sent: the list holds keyset pages and
+		// has no position for it, so a row added here would sit in an order no cursor
+		// accounts for (the plan's assumption). It arrives with the next read instead.
+		source.send('document.updated', { id: elsewhere.id, subject_id: subject.id, status: 'ready' });
+
+		await waitFor(() => expect(requests).toHaveLength(4));
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		const rows = [...screen.getByRole('list', { name: 'PDFs' }).querySelectorAll('li')].map((li) =>
+			li.querySelector('.name')?.textContent?.trim()
+		);
+		expect(rows).toEqual(['aula-01.pdf']);
+	});
+
 	it('T-06 ignores an event of another subject', async () => {
 		const processing = document_('aula-01.pdf');
 		const requests = stubFetch(

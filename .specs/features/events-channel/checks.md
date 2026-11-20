@@ -3,7 +3,7 @@
 Profile: ui
 Plan: `.specs/features/events-channel/plan.md`
 
-38 checks in 2 slices · 3 one-way doors · 0 open, of which 0 block
+39 checks in 2 slices · 3 one-way doors · 0 open, of which 0 block
 
 C36 to C38 were added while building, each for a claim the artifacts already carried and
 nothing proved: the plan's Impact row about the layout opening the channel (C36), and the
@@ -60,6 +60,12 @@ Proof: `npm --prefix web test -- -t "T-06 updates a row on a page it has scrolle
 
 **C13** - A `document.updated` event naming another `subject_id` makes T-06 issue no request (AC 9)
 Proof: `npm --prefix web test -- -t "T-06 ignores an event of another subject"`
+
+**C39** - An event whose PDF is on no page the list has loaded changes nothing: the replacement answers that it found no row, and the screen puts none on it (plan Assumptions row 1). Both halves are proven at their own layer, because the row the mutation would append is one no cursor accounts for
+Proof: `npm --prefix web test -- -t "changes nothing for an item it never loaded"`
+Proof: `npm --prefix web test -- -t "T-06 adds no row for a PDF it has not loaded"`
+Proof: `npm --prefix web test -- -t "replaces one loaded row and leaves the others alone"`
+Proof: `npm --prefix web test -- -t "replaces a row of a page it appended"`
 
 **C14** - A row that goes from `processing` to `ready` shows the page count and keeps no `processando` mark, as the ready row of frame `9:334` draws it (AC 10)
 Proof: `npm --prefix web test -- -t "T-06 shows the page count when a PDF becomes ready"`
@@ -156,7 +162,8 @@ Proof: `npm --prefix web test -- -t "leaves a dropped connection to the browser"
 | document terminal transitions that notify (3) | `processing` to `ready` C2 · `processing` to `rejected` C2 · row gone, nothing emitted C35 | - |
 | delivery filter (3) | the owner's one connection C4 · the owner's two connections C6 · another student's connection C9 | - |
 | listener failures (3) | connection lost closes the open connections C23 · listener listens again C24 · payload it cannot read is ignored C33 | - |
-| T-06 event handling (5) | row becomes ready C14 · row becomes rejected C15 · event of another subject C13 · read fails C16 · row on a page scrolled to C12 | - |
+| T-06 event handling (6) | row becomes ready C14 · row becomes rejected C15 · event of another subject C13 · read fails C16 · row on a page scrolled to C12 · PDF on no loaded page C39 | - |
+| `replace` decisions, at its own layer (3) | the row is on the first page C39 · the row is on a page it appended C39 · no row matches C39 | - |
 | T-06 states the events reach, against frame `9:334` (2) | ready row C14 and C18 · rejected row C15 and C18 | - |
 | web channel lifecycle (5) | opened by the layout C36 · errored and opened again by the browser C22 · the browser gave up, opened again by the store C38 · never connected, re-read on focus C29 · opened, which re-reads the list C21 | - |
 | the hub's own decisions (4) | routes by owner C6 · drops a subscriber that is full C25 · releases on unsubscribe C26 · ignores a payload it cannot read C33 | - |
@@ -190,16 +197,17 @@ Evidence:
 - the notify statement in the postgres adapter: one statement with no conditional -> instrumentation, covered by C2 and C3
 - `web/src/lib/events.svelte.ts`: routes `open`, `error` and the named event onto its subscribers - 3 branch points -> decides, proven at its own layer (C22)
 - T-06's event handler: the subject matches or not, the row is loaded or not, the read answers or fails - 3 rows -> decides, proven at the screen's layer, which is where the repo proves T-06 (C11 to C16)
+- `web/src/lib/components/paginated-list.svelte`: `replace` decides over 3 rows - the row is on the first page, on a page the list appended, or on none of them - and it is not reached across a boundary, so it owes a proof at its own layer with one asserted case per row -> decides (C39). The round-1 verification found this file classified nowhere and its `no row matches` row proven nowhere, which is what let a mutation that appends the unknown row survive the whole web suite
 - closest analogue in the repo: `internal/app/document`'s refusal dispatch, proven at its own layer by C48 of item 0011 after the verification found the end-to-end path standing in for it, and `web/src/lib/notice.svelte.ts` with its own test for a rune store the layout owns
 
-Cost: 6 proofs at their own layer (C22, C24, C25, C26, C27, C33) across 3 files, on top of the
+Cost: 7 proofs at their own layer (C22, C24, C25, C26, C27, C33, C39) across 4 files, on top of the
 boundary proofs. Without these rows, the hub's four decisions and the listener's reconnection are
 proven only by the end-to-end path that happens to traverse them, and the slow-subscriber branch
 is exactly the one no end-to-end test reaches.
 
 ## Swept
 
-- validation: C33 - the payload the listener reads is the only input from outside this feature's code
+- validation: C33 - the payload the listener reads is the only input from outside this feature's code; C39 for an event naming a PDF the screen does not hold
 - failure modes: C16 on the screen's read, C23 and C24 on the listener, C25 on a client that stopped reading, C37 on the api shutting down, C38 on a browser that gave up
 - idempotency: C34 - an event repeated changes nothing, because the row shows the read and not the event
 - authorization: C5 for who may open the channel, C9 and C31 for whose events arrive, over the existing `authenticate` middleware of item 0006
