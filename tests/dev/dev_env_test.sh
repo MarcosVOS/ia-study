@@ -1475,6 +1475,182 @@ test_web_subject_channel_reconnects() {
 		 })()" || fail "T-06 after the api restarted"
 }
 
+# ---- deleting a PDF (feature delete-document) --------------------------------
+
+# object_code <document_id>: the HTTP status the storage answers for its object.
+object_code() { http_code "$S3_ENDPOINT/$S3_BUCKET/documents/$1.pdf" $(s3_signed); }
+
+# wait_object_gone <document_id> <seconds>: waits until the object is no longer there.
+wait_object_gone() {
+	local i
+	for ((i = 0; i < $2 * 4; i++)); do
+		[ "$(object_code "$1")" = 404 ] && return 0
+		sleep 0.25
+	done
+	fail "the object of $1 is still in the bucket after $2 s (last: $(object_code "$1"))"
+}
+
+# A PDF deleted on the API leaves the database at once and the storage right after, and
+# hands its name back (item 0013, AC 1, AC 6, AC 9).
+test_document_delete_removes_object() {
+	pkill -f "api/.bin/worker" 2>/dev/null && sleep 1
+	documents_stack
+	local jar subject id
+	jar="$(mktemp)"
+	subject="$(events_subject "$jar")"
+	id="$(events_pdf "$jar" "$subject" 2)"
+	events_ready "$jar" "$id"
+	[ "$(object_code "$id")" = 200 ] || fail "the upload stored no object for $id"
+
+	local code
+	code="$(http_code "http://${API_HTTP_ADDR}/api/documents/$id" -b "$jar" -X DELETE)"
+	[ "$code" = 204 ] || fail "the delete answered $code, want 204"
+	# The rows are gone the moment the request answers, which is what RNF-23 asks.
+	[ "$(http_code "http://${API_HTTP_ADDR}/api/documents/$id" -b "$jar")" = 404 ] ||
+		fail "the PDF is still readable after the delete"
+	[ "$(psql_dev "SELECT count(*) FROM pages WHERE document_id = '$id'")" = 0 ] ||
+		fail "the pages of the deleted PDF are still in the database"
+
+	wait_object_gone "$id" 30
+
+	# And the name is free again (invariant 4, US-10).
+	local second
+	second="$(events_pdf "$jar" "$subject" 2)"
+	[ -n "$second" ] || fail "the name was not free after the delete"
+}
+
+# With the storage unreachable, the PDF still leaves the list at once and the job keeps
+# trying until the object is gone (item 0013, AC 8; RNF-23).
+test_document_delete_retries_without_storage() {
+	pkill -f "api/.bin/worker" 2>/dev/null && sleep 1
+	documents_stack
+	local jar subject id
+	jar="$(mktemp)"
+	subject="$(events_subject "$jar")"
+	id="$(events_pdf "$jar" "$subject" 2)"
+	events_ready "$jar" "$id"
+
+	# Stopped and not paused: a paused container swallows the connection and the attempt
+	# hangs instead of failing, and what this proof is about is the failure being retried.
+	docker compose stop seaweedfs >/dev/null 2>&1 || fail "stop the storage"
+	trap 'docker compose start seaweedfs >/dev/null 2>&1; cleanup' EXIT
+
+	local code
+	code="$(http_code "http://${API_HTTP_ADDR}/api/documents/$id" -b "$jar" -X DELETE)"
+	[ "$code" = 204 ] || fail "the delete answered $code with the storage down, want 204"
+	[ "$(psql_dev "SELECT count(*) FROM documents WHERE id = '$id'")" = 0 ] ||
+		fail "the PDF stayed in the database because the storage was down"
+
+	# The job cannot finish while the storage is down: it is retried, not discarded.
+	local i state=
+	for ((i = 0; i < 40; i++)); do
+		state="$(psql_dev "SELECT state FROM river_job WHERE kind = 'document.delete_object'
+			AND args->>'document_id' = '$id'")"
+		[ "$state" = retryable ] && break
+		sleep 0.5
+	done
+	[ "$state" = retryable ] || fail "the removal job is '$state' with the storage down, want retryable"
+
+	docker compose start seaweedfs >/dev/null 2>&1 || fail "start the storage"
+	wait_object_gone "$id" 180
+}
+
+# Deleting an account takes the objects of every PDF it held (item 0013, AC 17; RNF-23).
+test_account_deletion_removes_objects() {
+	pkill -f "api/.bin/worker" 2>/dev/null && sleep 1
+	documents_stack
+	local jar subject first second
+	jar="$(mktemp)"
+	subject="$(events_subject "$jar")"
+	first="$(events_pdf "$jar" "$subject" 2)"
+	second="$(events_pdf "$jar" "$subject" 3)"
+	events_ready "$jar" "$first"
+	events_ready "$jar" "$second"
+	[ "$(object_code "$first")" = 200 ] && [ "$(object_code "$second")" = 200 ] ||
+		fail "the uploads stored no objects"
+
+	local code
+	code="$(http_code "http://${API_HTTP_ADDR}/api/users/me/deletion" -b "$jar" -X POST \
+		-H 'Content-Type: application/json' -d '{"password":"12345678"}')"
+	[ "$code" = 204 ] || fail "deleting the account answered $code, want 204"
+
+	wait_object_gone "$first" 30
+	wait_object_gone "$second" 30
+}
+
+# The browser walks the "⋯" into M-03 and the row goes; then the last PDF goes and the
+# screen becomes the invitation of frame 31:1333 (item 0013, AC 10, AC 11, AC 14).
+test_web_subject_delete_screens() {
+	pkill -f "api/.bin/worker" 2>/dev/null && sleep 1
+	documents_stack
+	start_vite
+	trap 'cleanup; stop_vite; pkill -f "api/.bin/worker" 2>/dev/null; unset SESSION_COOKIE' EXIT
+	wait_code "http://localhost:5173/entrar" 200 30
+
+	local jar subject first second
+	jar="$(mktemp)"
+	subject="$(events_subject "$jar")"
+	first="$(events_pdf "$jar" "$subject" 2)"
+	second="$(events_pdf "$jar" "$subject" 3)"
+	events_ready "$jar" "$first"
+	events_ready "$jar" "$second"
+	shot_cookie "$jar"
+
+	local dir="${SHOTS:-/tmp/ia-study-shots}" prelude
+	mkdir -p "$dir"
+	prelude="$(shot_prelude)"
+
+	# M-03 open over the screen, as the student sees it before confirming.
+	node tests/dev/screenshot.mjs "$dir/M-03-apagar-pdf.png" "http://localhost:5173/disciplinas/$subject" \
+		"(async () => { $prelude await layout();
+		 await need('.list li .menu button', 'T-06 with the row actions');
+		 document.querySelector('.list li .menu button').click();
+		 const item = await need('.list li .menu-items button', 'the ⋯ menu open');
+		 if (item.textContent.trim() !== 'Apagar PDF') throw new Error('the menu offers ' + item.textContent);
+		 item.click();
+		 const modal = await need('dialog[open]', 'M-03 open');
+		 if (!modal.textContent.includes('Apagar')) throw new Error('the modal reads ' + modal.textContent);
+		 if (document.activeElement.textContent.trim() !== 'Cancelar')
+		   throw new Error('the focus is on ' + document.activeElement.textContent);
+		 })()" || fail "M-03"
+
+	# Confirmed: the row goes without the page being reloaded.
+	node tests/dev/screenshot.mjs "$dir/T-06-after-delete.png" "http://localhost:5173/disciplinas/$subject" \
+		"(async () => { $prelude await layout();
+		 const rows = () => document.querySelectorAll('.list li').length;
+		 const before = rows();
+		 if (before !== 2) throw new Error('the list holds ' + before + ' rows, want 2');
+		 const loads = performance.getEntriesByType('navigation').length;
+		 document.querySelector('.list li .menu button').click();
+		 (await need('.list li .menu-items button', 'the ⋯ menu open')).click();
+		 await need('dialog[open]', 'M-03 open');
+		 [...document.querySelectorAll('dialog[open] .modal-actions button')]
+		   .find(b => b.textContent.trim() === 'Apagar PDF').click();
+		 for (let i = 0; i < 100; i++) {
+		   if (rows() === before - 1) {
+		     if (performance.getEntriesByType('navigation').length !== loads) throw new Error('the page reloaded');
+		     return;
+		   }
+		   await new Promise(r => setTimeout(r, 100));
+		 }
+		 throw new Error('the row is still there: ' + rows() + ' rows');
+		 })()" || fail "T-06 after the delete"
+
+	# The last PDF goes through the API, and the screen is the invitation again.
+	[ "$(http_code "http://${API_HTTP_ADDR}/api/documents/$first" -b "$jar" -X DELETE)" = 204 ] ||
+		[ "$(http_code "http://${API_HTTP_ADDR}/api/documents/$second" -b "$jar" -X DELETE)" = 204 ] ||
+		fail "the remaining PDF was not deleted"
+	node tests/dev/screenshot.mjs "$dir/T-06-empty-after-delete.png" "http://localhost:5173/disciplinas/$subject" \
+		"(async () => { $prelude await layout();
+		 await need('.dropzone-empty, .empty-state, [class*=empty]', 'T-06 with no PDF');
+		 if (document.querySelector('.list')) throw new Error('the list is still drawn');
+		 if (!document.body.textContent.includes('Envie o primeiro PDF'))
+		   throw new Error('the screen does not invite the first PDF');
+		 })()" || fail "T-06 with no PDF left"
+
+	echo "screenshots in $dir"
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"
