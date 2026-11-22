@@ -159,6 +159,13 @@ type Documents interface {
 	// the transaction that wrote the change, so a transaction that does not commit
 	// notifies nobody, and it reads the status from the row (ADR-0018).
 	NotifyUpdated(ctx context.Context, id uuid.UUID) error
+	// Delete removes the PDF and, through the cascade, its pages; deleted reports
+	// whether a row was there to delete. The object of the storage goes with the job
+	// the same transaction enqueues (US-12, RNF-23).
+	Delete(ctx context.Context, id uuid.UUID) (deleted bool, err error)
+	// IDsOfUser lists every PDF of one student, for the object removals the deletion of
+	// an account enqueues (US-05, RNF-23).
+	IDsOfUser(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 }
 
 // DocumentPage asks for one page of a subject's PDFs (ADR-0014).
@@ -189,6 +196,9 @@ type ObjectStore interface {
 	Put(ctx context.Context, key string, body io.Reader, size int64) error
 	// Get opens what key holds; the caller closes it.
 	Get(ctx context.Context, key string) (io.ReadCloser, error)
+	// Delete removes what key holds. A key that is not there answers no error, which is
+	// what makes the object removal of US-12 safe to retry (ADR-0007).
+	Delete(ctx context.Context, key string) error
 }
 
 // TextExtractor reads the text of a PDF held in a local file (ADR-0023): pdftotext runs

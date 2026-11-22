@@ -66,3 +66,13 @@ SELECT pg_notify('events', json_build_object(
 )::text)
 FROM documents d JOIN subjects s ON s.id = d.subject_id
 WHERE d.id = $1;
+
+-- The delete of US-12: the row goes and `pages` follows it through the cascade of
+-- migration 00006. By id alone, because the caller has already read the owner.
+-- name: DeleteDocument :execrows
+DELETE FROM documents WHERE id = $1;
+
+-- Every PDF of one student, for the job that removes their objects when the account is
+-- deleted (RNF-23). Read inside the transaction that deletes the rows, before they go.
+-- name: ListUserDocumentIDs :many
+SELECT d.id FROM documents d JOIN subjects s ON s.id = d.subject_id WHERE s.user_id = $1;

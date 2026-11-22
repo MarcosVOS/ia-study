@@ -486,6 +486,24 @@ paths:
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteDocument
+      summary: Delete a PDF of the student
+      description: |
+        Deletes the PDF and its pages at once, and creates the job that removes the object
+        from the storage right after (US-12, RNF-23, ADR-0007). It is what "Apagar PDF" of
+        M-03 and the "Fechar" of a refused PDF call. A PDF of another student, and one
+        already deleted, answer 404 not_found (RF-39, RNF-18). The questions and answers
+        generated from the PDF join this deletion in item 0021, when those tables exist.
+      responses:
+        "204":
+          description: Deleted.
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
   /events:
     get:
       operationId: getEvents

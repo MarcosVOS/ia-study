@@ -303,7 +303,15 @@ export interface paths {
         get: operations["getDocument"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a PDF of the student
+         * @description Deletes the PDF and its pages at once, and creates the job that removes the object
+         *     from the storage right after (US-12, RNF-23, ADR-0007). It is what "Apagar PDF" of
+         *     M-03 and the "Fechar" of a refused PDF call. A PDF of another student, and one
+         *     already deleted, answer 404 not_found (RF-39, RNF-18). The questions and answers
+         *     generated from the PDF join this deletion in item 0021, when those tables exist.
+         */
+        delete: operations["deleteDocument"];
         options?: never;
         head?: never;
         patch?: never;
@@ -945,6 +953,29 @@ export interface operations {
                     "application/json": components["schemas"]["Document"];
                 };
             };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };

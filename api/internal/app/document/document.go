@@ -37,6 +37,17 @@ type Process struct {
 func (Process) Kind() string  { return "document.process" }
 func (Process) Queue() string { return "documents" }
 
+// DeleteObject asks the worker to remove the object of a PDF whose rows are already gone
+// (US-12, RNF-23). It carries the PDF's id and not the key, so how a key is built stays
+// where ObjectKey decides it, even for a job already queued across a deploy (item 0013
+// door 1).
+type DeleteObject struct {
+	DocumentID uuid.UUID `json:"document_id"`
+}
+
+func (DeleteObject) Kind() string  { return "document.delete_object" }
+func (DeleteObject) Queue() string { return "documents" }
+
 // Service runs the PDF use cases.
 type Service struct {
 	uow       app.UnitOfWork
@@ -136,6 +147,39 @@ func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (domain.Documen
 		return nil
 	})
 	return out, err
+}
+
+// Delete removes the student's PDF and, through the cascade, its pages, and enqueues the
+// removal of its object in the same transaction (US-12, RNF-23, ADR-0007). Another
+// student's id is ErrNotFound, the same as an id nobody has, and so is one already
+// deleted (RF-39).
+func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
+	return s.uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
+		if _, found, err := tx.Documents().FindByID(ctx, userID, id); err != nil {
+			return err
+		} else if !found {
+			return domain.ErrNotFound
+		}
+		// The delete decides and not the read above: two requests can both see the row,
+		// and the one whose DELETE removes it is the one that succeeds, because the
+		// other waits on the row lock and then affects nothing.
+		deleted, err := tx.Documents().Delete(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !deleted {
+			return domain.ErrNotFound
+		}
+		// Last, and inside this transaction: an object is only ever removed when its
+		// rows are gone for good, which is the order ADR-0007 fixed.
+		return tx.Jobs().Enqueue(ctx, DeleteObject{DocumentID: id})
+	})
+}
+
+// RemoveObject deletes the object of a PDF whose rows are already gone. A key that is
+// not there is a success, so the job can be retried (item 0013 door 3).
+func (s *Service) RemoveObject(ctx context.Context, id uuid.UUID) error {
+	return s.store.Delete(ctx, ObjectKey(id))
 }
 
 // Page is one page of the list, with the cursor of the next one (ADR-0014). NextCursor

@@ -26,6 +26,20 @@ func (q *Queries) CreateDocument(ctx context.Context, arg CreateDocumentParams) 
 	return err
 }
 
+const deleteDocument = `-- name: DeleteDocument :execrows
+DELETE FROM documents WHERE id = $1
+`
+
+// The delete of US-12: the row goes and `pages` follows it through the cascade of
+// migration 00006. By id alone, because the caller has already read the owner.
+func (q *Queries) DeleteDocument(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDocument, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteDocumentPages = `-- name: DeleteDocumentPages :exec
 DELETE FROM pages WHERE document_id = $1
 `
@@ -174,6 +188,32 @@ func (q *Queries) ListDocuments(ctx context.Context, arg ListDocumentsParams) ([
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserDocumentIDs = `-- name: ListUserDocumentIDs :many
+SELECT d.id FROM documents d JOIN subjects s ON s.id = d.subject_id WHERE s.user_id = $1
+`
+
+// Every PDF of one student, for the job that removes their objects when the account is
+// deleted (RNF-23). Read inside the transaction that deletes the rows, before they go.
+func (q *Queries) ListUserDocumentIDs(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listUserDocumentIDs, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

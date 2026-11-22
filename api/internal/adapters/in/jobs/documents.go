@@ -34,6 +34,19 @@ func newProcessDocument(documents *document.Service) (*processDocument, error) {
 	return &processDocument{documents: documents, duration: duration}, nil
 }
 
+// deleteObject removes the object of a PDF whose rows are already gone (US-12, RNF-23).
+type deleteObject struct {
+	river.WorkerDefaults[document.DeleteObject]
+	documents *document.Service
+}
+
+func (w *deleteObject) Work(ctx context.Context, job *river.Job[document.DeleteObject]) error {
+	trace.SpanFromContext(ctx).SetAttributes(attribute.String("document.id", job.Args.DocumentID.String()))
+	// An error here is a retry by the policy of ADR-0008: the rows are already gone, and
+	// an object nobody deleted is what the periodic cleanup of item 0015 catches last.
+	return w.documents.RemoveObject(ctx, job.Args.DocumentID)
+}
+
 func (w *processDocument) Work(ctx context.Context, job *river.Job[document.Process]) error {
 	trace.SpanFromContext(ctx).SetAttributes(attribute.String("document.id", job.Args.DocumentID.String()))
 	// The last attempt turns a failure that is not the PDF's into a refusal the student

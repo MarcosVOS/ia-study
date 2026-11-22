@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app"
+	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/user"
 )
 
@@ -223,6 +224,18 @@ func (s *Service) DeleteAccount(ctx context.Context, id uuid.UUID, password stri
 		return &user.ValidationError{Fields: []user.FieldError{{Field: "password", Err: user.ErrInvalidPassword}}}
 	}
 	return s.uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
+		// Read before the delete and enqueued in this same transaction: the objects of
+		// the student's PDFs leave the storage right after their rows leave the database
+		// (RNF-23, ADR-0007), and a transaction that does not commit enqueues nothing.
+		pdfs, err := tx.Documents().IDsOfUser(ctx, id)
+		if err != nil {
+			return err
+		}
+		for _, pdf := range pdfs {
+			if err := tx.Jobs().Enqueue(ctx, document.DeleteObject{DocumentID: pdf}); err != nil {
+				return err
+			}
+		}
 		// users cascades to everything the student owns; login_attempts has no foreign
 		// key to cascade through, so its rows go by email (RF-08).
 		if err := tx.Users().Delete(ctx, id); err != nil {
