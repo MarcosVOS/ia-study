@@ -15,6 +15,7 @@
 	import upload from '#lib/assets/icons/upload.svg';
 	import type { Document, DocumentList, ErrorCode, Subject } from '#lib/api/client.js';
 	import chevronLeft from '#lib/assets/icons/chevron-left.svg';
+	import DeletePdfModal from '#lib/components/delete-pdf-modal.svelte';
 	import Dropzone from '#lib/components/dropzone.svelte';
 	import { channel, type DocumentUpdated } from '#lib/events.svelte.js';
 	import PaginatedList from '#lib/components/paginated-list.svelte';
@@ -74,6 +75,8 @@
 	let picker = $state<HTMLInputElement>();
 	/** The loaded pages belong to the list; a PDF that changed is replaced through it. */
 	let list = $state<ReturnType<typeof PaginatedList<Row>>>();
+	/** The PDF M-03 is open for; nothing is rendered while it is undefined (US-12). */
+	let deleting = $state<Document>();
 
 	onMount(() => {
 		void load();
@@ -104,6 +107,38 @@
 		} catch {
 			// The row keeps what it shows; the next event or the next read repairs it.
 		}
+	}
+
+	/**
+	 * Deletes one PDF (US-12). The row leaves the list this screen does not own, and the
+	 * count in the header is the subject's, so the subject is read again; a subject left
+	 * with no PDF reads the list again too, which is what turns the screen into the
+	 * invitation to send the first (docs/api-map.md#pdfs).
+	 */
+	async function remove(document_: Document): Promise<{ ok: boolean }> {
+		const { response } = await api.DELETE('/documents/{document_id}', {
+			params: { path: { document_id: document_.id } }
+		});
+		if (!response.ok) return { ok: false };
+		list?.remove((row) => !isUpload(row) && row.id === document_.id);
+		await readSubject();
+		if (subject?.document_count === 0) await loadDocuments(searched);
+		return { ok: true };
+	}
+
+	/** Reads the subject again, for the counts its header shows. */
+	async function readSubject(): Promise<void> {
+		const { data, response } = await api.GET('/subjects/{subject_id}', {
+			params: { path: { subject_id: id } }
+		});
+		if (response.ok && data) subject = data;
+	}
+
+	/** M-03 confirmed: the PDF goes and the screen says so (docs/wireframes.md). */
+	async function confirmDelete(document_: Document): Promise<{ ok: boolean }> {
+		const out = await remove(document_);
+		if (out.ok) notice.show('PDF apagado');
+		return out;
 	}
 
 	/**
@@ -430,7 +465,13 @@
 	{#if isUpload(row)}
 		<PdfRow name={row.file.name} state="uploading" detail="Enviando…" progress={row.progress} />
 	{:else}
-		<PdfRow name={row.name} state={row.status} detail={detail(row)} />
+		<PdfRow
+			name={row.name}
+			state={row.status}
+			detail={detail(row)}
+			remove={() => (deleting = row)}
+			close={() => void remove(row)}
+		/>
 	{/if}
 {/snippet}
 
@@ -440,6 +481,15 @@
 
 {#if renaming && subject}
 	<SubjectNameModal title="Renomear" initialName={subject.name} save={rename} onclose={() => (renaming = false)} />
+{/if}
+
+{#if deleting}
+	{@const document_ = deleting}
+	<DeletePdfModal
+		name={document_.name}
+		confirm={() => confirmDelete(document_)}
+		onclose={() => (deleting = undefined)}
+	/>
 {/if}
 
 <style>

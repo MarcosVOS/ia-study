@@ -64,6 +64,18 @@
 		return true;
 	}
 
+	/**
+	 * Takes one loaded row out, wherever it is among the pages this list appended: the
+	 * delete of item 0013 is the screen's, and the rows are this list's. Answers whether
+	 * it found one; a row on no loaded page was never on the screen to take out.
+	 */
+	export function remove(same: (item: T) => boolean): boolean {
+		const at = items.findIndex(same);
+		if (at === -1) return false;
+		items = [...items.slice(0, at), ...items.slice(at + 1)];
+		return true;
+	}
+
 	async function next() {
 		// The sentinel can report visible again while a page is in flight, and once the
 		// last page has landed there is nothing left to ask for.

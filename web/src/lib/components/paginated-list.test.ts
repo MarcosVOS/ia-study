@@ -27,6 +27,7 @@ const waitingRows = () => document.querySelectorAll('.waiting').length;
 /** What the screen calls through `bind:this` (item 0012). */
 interface Replaceable {
 	replace(same: (item: Item) => boolean, item: Item): boolean;
+	remove(same: (item: Item) => boolean): boolean;
 }
 
 const replaceable = (list: ReturnType<typeof mount>) => list.component as unknown as Replaceable;
@@ -114,6 +115,42 @@ describe('paginated list', () => {
 		// list has no keyset position for it, so it answers false and puts nothing on the
 		// screen - a row appended here would sit in an order no cursor accounts for.
 		expect(replaceable(list).replace(named('Estatística'), { name: 'Estatística' })).toBe(false);
+		await tick();
+		expect(names()).toEqual(['Banco de Dados']);
+	});
+
+	// `remove` is the counterpart of `replace` for the delete of item 0013: the row the
+	// screen deleted lives in this list, including on the pages it appended itself.
+	it('takes one loaded row out', async () => {
+		const list = mount(
+			{ items: [{ name: 'Banco de Dados' }, { name: 'Gestão' }], next_cursor: null },
+			vi.fn(async () => ({ items: [], next_cursor: null }))
+		);
+
+		expect(replaceable(list).remove(named('Banco de Dados'))).toBe(true);
+		await tick();
+		expect(names()).toEqual(['Gestão']);
+	});
+
+	it('takes out a row of a page it appended', async () => {
+		const list = mount({ items: [{ name: 'Banco de Dados' }], next_cursor: 'c1' }, async () => ({
+			items: [{ name: 'Redes' }],
+			next_cursor: null
+		}));
+		reportVisible();
+		await waitFor(() => expect(names()).toEqual(['Banco de Dados', 'Redes']));
+
+		expect(replaceable(list).remove(named('Redes'))).toBe(true);
+		await tick();
+		expect(names()).toEqual(['Banco de Dados']);
+	});
+
+	it('changes nothing when the row to take out is not loaded', async () => {
+		const list = mount({ items: [{ name: 'Banco de Dados' }], next_cursor: null }, vi.fn());
+
+		// A PDF deleted elsewhere, on no page this list holds: there is no row to take
+		// out, and the answer says so instead of taking out the wrong one.
+		expect(replaceable(list).remove(named('Estatística'))).toBe(false);
 		await tick();
 		expect(names()).toEqual(['Banco de Dados']);
 	});
