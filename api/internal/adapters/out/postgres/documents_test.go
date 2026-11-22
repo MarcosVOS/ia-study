@@ -8,6 +8,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres/db"
 	"github.com/MarcosVOS/ia-study/api/internal/app"
@@ -163,6 +165,118 @@ func TestDocumentListUsesIndex(t *testing.T) {
 				t.Errorf("%s uses none of %v:\n%s", c.name, indexes, plan)
 			}
 		})
+	}
+}
+
+// deletableDocument gives a student, a subject and one ready PDF with a page, and the
+// unit of work to reach them through.
+func deletableDocument(t *testing.T) (app.UnitOfWork, *pgxpool.Pool, uuid.UUID) {
+	t.Helper()
+	ctx := context.Background()
+	pool := testsupport.Postgres(t)
+	uow, err := postgres.NewUnitOfWork(pool, postgres.Constraints)
+	if err != nil {
+		t.Fatal(err)
+	}
+	userID, subjectID, documentID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	if _, err := pool.Exec(ctx, `INSERT INTO users (id, email, password_hash) VALUES ($1, 'ana@x.com', 'h')`, userID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO subjects (id, user_id, name) VALUES ($1, $2, 'Gestão')`, subjectID, userID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO documents (id, subject_id, name, status, page_count)
+		VALUES ($1, $2, 'aula-01.pdf', 'ready', 2)`, documentID, subjectID); err != nil {
+		t.Fatal(err)
+	}
+	return uow, pool, documentID
+}
+
+// TestDocumentDeleteReportsWhetherARowWentAway: the delete answers what it did, and that
+// answer is what the route turns into a 204 or a 404. A Delete that always claimed to
+// have removed a row would turn a second delete into a 204 and tell the student a PDF
+// went away twice.
+func TestDocumentDeleteReportsWhetherARowWentAway(t *testing.T) {
+	ctx := context.Background()
+	uow, _, documentID := deletableDocument(t)
+
+	var first, second, never bool
+	if err := uow.Do(ctx, func(ctx context.Context, tx app.Tx) (err error) {
+		first, err = tx.Documents().Delete(ctx, documentID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := uow.Do(ctx, func(ctx context.Context, tx app.Tx) (err error) {
+		second, err = tx.Documents().Delete(ctx, documentID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := uow.Do(ctx, func(ctx context.Context, tx app.Tx) (err error) {
+		never, err = tx.Documents().Delete(ctx, uuid.NewV7())
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if !first {
+		t.Error("the delete of the row that was there reported no deletion")
+	}
+	if second {
+		t.Error("the second delete of the same id reported a deletion, so a 404 would answer 204")
+	}
+	if never {
+		t.Error("the delete of an id nobody has reported a deletion")
+	}
+}
+
+// TestDocumentDeleteUnderInterleavedTransactions is the race of two students' tabs, made
+// deterministic: both transactions read the row before either deletes it, so what tells
+// them apart is the delete itself and not the read.
+func TestDocumentDeleteUnderInterleavedTransactions(t *testing.T) {
+	ctx := context.Background()
+	uow, pool, documentID := deletableDocument(t)
+
+	read := make(chan struct{}, 2)
+	both := make(chan struct{})
+	results := make([]bool, 2)
+	var wg sync.WaitGroup
+	for i := range results {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_ = uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
+				// Both see the row...
+				if _, found, err := tx.Documents().LockByID(ctx, documentID); err == nil && !found {
+					return nil
+				} else if err != nil {
+					return err
+				}
+				read <- struct{}{}
+				<-both
+				// ...and only one of them takes it away.
+				deleted, err := tx.Documents().Delete(ctx, documentID)
+				results[i] = deleted
+				return err
+			})
+		}()
+	}
+	// LockByID holds a row lock until its transaction ends, so only one of the two can
+	// be inside the read at a time; the second reads after the first commits.
+	<-read
+	close(both)
+	wg.Wait()
+
+	if results[0] == results[1] {
+		t.Errorf("both transactions answered %v, want exactly one of them to have deleted the row", results[0])
+	}
+	var rows int
+	if err := pool.QueryRow(ctx, `SELECT count(*)::int FROM documents WHERE id = $1`, documentID).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 0 {
+		t.Errorf("documents rows %d after both transactions, want 0", rows)
 	}
 }
 

@@ -3,7 +3,18 @@
 Profile: ui
 Plan: `.specs/features/delete-document/plan.md`
 
-28 checks in 2 slices · 3 one-way doors · 1 open, of which 0 block
+29 checks in 2 slices · 3 one-way doors · 1 open, of which 0 block
+
+Round 1 of the verification failed this set, and the fixes are in it: C13's proof named a
+test that does not exist (`TestDeleteObject/storage_refuses` for what is
+`TestRemoveObject/storage_refuses`) and left "the rows stay deleted" to no proof at all;
+C6 and C8 now carry the own-layer proofs of the row count that decides a `204` from a
+`404`, which a surviving mutant showed nobody asserted; C2, C5 and C6 carry the
+own-layer proof of the service the Test policy row demanded; C1 carries the proof that
+actually sends a request with no session; and C29 is the loading state of M-03 that the
+wireframe decides and nothing covered. The `errors.As` branch of the s3 adapter is gone
+rather than proven: the storage itself answers success for a key that is not there, so
+the branch decided nothing and a mutation of it could not fail a test.
 
 The open question is the plan's: two of the three binding Figma nodes could not be opened on the
 account's plan. C19 therefore claims what a selector reaches without them — which control each
@@ -19,9 +30,11 @@ Grouped by the plan's slices; numbering runs across the whole feature.
 **C1** - `openapi.yaml` declares `deleteDocument` at `/documents/{document_id}` answering exactly `204`, `400`, `401` and `404`, with no request body and without overriding the global session security (Surface)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestContractDeleteDocument' -count=1`
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestPublicOperations' -count=1`
+Proof: `go -C api test ./internal/adapters/in/http -run 'TestContractSecurity' -count=1`
 
 **C2** - Deleting a PDF of the student answers `204` with no body, and that `documents` row and its `pages` rows are gone (AC 1)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestDeleteDocument/deleted' -count=1`
+Proof: `go -C api test ./internal/app/document -run 'TestDeleteDocumentService/deletes' -count=1`
 
 **C3** - The same transaction leaves exactly one `document.delete_object` job in the `documents` queue, carrying that PDF's id and no key (AC 2, door 1)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestDeleteDocument/enqueues_the_object_removal' -count=1`
@@ -32,15 +45,19 @@ Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestDocumentDelete
 **C5** - A `document_id` of another student answers `404 not_found`, with the same body as an id that never existed, and leaves its row, its pages and the queue untouched (AC 4, RNF-18)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestDeleteDocument/other_student' -count=1`
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestContractIsolation' -count=1`
+Proof: `go -C api test ./internal/app/document -run 'TestDeleteDocumentService/another' -count=1`
 
 **C6** - A `document_id` that was already deleted answers `404 not_found` and enqueues nothing (AC 5)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestDeleteDocument/already_deleted' -count=1`
+Proof: `go -C api test ./internal/app/document -run 'TestDeleteDocumentService/a_PDF_already_deleted' -count=1`
+Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestDocumentDeleteReportsWhetherARowWentAway' -count=1`
 
 **C7** - A `document_id` that is not a UUID answers `400 malformed_request` (validation)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestDeleteDocument/malformed_id' -count=1`
 
-**C8** - Two deletes of the same PDF at the same time answer `204` once and `404` once, and leave exactly one job (concurrency)
+**C8** - Two deletes of the same PDF at the same time answer `204` once and `404` once, and leave exactly one job; what tells the two apart is the delete and not the read before it (concurrency)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestDeleteDocument/race' -count=1`
+Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestDocumentDeleteUnderInterleavedTransactions' -count=1`
 
 **C9** - A PDF is deleted from each of its three states - `processing`, `ready` and `rejected` - and each leaves its rows gone and one job (state transitions)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestDeleteDocument/every_status' -count=1`
@@ -55,7 +72,8 @@ Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestDeleteObject/remove
 Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestDeleteObject/object_already_gone' -count=1`
 
 **C13** - A storage that refuses the delete makes the job fail, so River retries it, and the rows stay deleted (AC 8)
-Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestDeleteObject/storage_refuses' -count=1`
+Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestRemoveObject/storage_refuses' -count=1`
+Proof: `tests/dev/dev_env_test.sh document_delete_retries_without_storage`
 
 **C14** - The s3 adapter's `Delete` removes a key that is there and answers no error for a key that is not, against the real storage (door 3)
 Proof: `go -C api test ./internal/adapters/out/s3 -run 'TestStoreDelete' -count=1`
@@ -87,6 +105,9 @@ Proof: `npm --prefix web test -- -t "takes one loaded row out"`
 Proof: `npm --prefix web test -- -t "takes out a row of a page it appended"`
 Proof: `npm --prefix web test -- -t "changes nothing when the row to take out is not loaded"`
 Proof: `npm --prefix web test -- -t "T-06 removes a row from a page it has scrolled to"`
+
+**C29** - While a delete is in flight, M-03's destructive button is disabled and marked busy, so a second click sends no second delete (`docs/wireframes.md` M-03, "Botão desabilitado enquanto apaga")
+Proof: `npm --prefix web test -- -t "T-06 disables the delete while it is in flight"`
 
 **C23** - In DEV, deleting a PDF on T-06 takes the row out of the list and the object out of the bucket, and a new upload of the same filename is accepted (backlog "Pronto quando" 1)
 Proof: `tests/dev/dev_env_test.sh document_delete_removes_object`
@@ -120,6 +141,8 @@ Proof: `tests/dev/dev_env_test.sh account_deletion_removes_objects`
 | row actions per state of `PdfRow` (4) | `ready` carries the `⋯` C19 · `rejected` carries "Fechar" C19 · `uploading` carries neither C19 · `processing` carries neither C19 | - |
 | T-06 after a delete (4) | the row leaves and the count drops C17 · the delete failed C18 · it was the last PDF C21 · the row was on a page scrolled to C22 | - |
 | `remove` decisions, at its own layer (3) | the row is on the first page C22 · on a page it appended C22 · no row matches C22 | - |
+| what the row count of the delete decides (3) | a row was there C6 and C8 · it was already gone C6 · an id nobody has C6 | - |
+| M-03 states (4) | asking C16 · deleting C29 · failed C18 · succeeded C17 | - |
 | the two ways a student deletes (2) | `⋯` then M-03 confirmed C16 and C17 · "Fechar" with no confirmation C20 | - |
 | account deletion object removals (2) | the student has PDFs C26 · the student has none C27 | - |
 | startup config: the new job kind (2 assemblies) | the River config the worker executable and the tests both build C15 · the DEV worker process serving the `documents` queue C15 | - |
@@ -144,7 +167,9 @@ rows add. They are the same four rows items 0011 and 0012 built under.
 
 Evidence:
 
-- `internal/app/document`'s delete: the owner decides between a `404` and a deletion, and the deletion carries the enqueue - 2 rows, reached across the HTTP boundary -> decides, proven at the boundary (C2, C5) and at its own layer for the transaction (C4)
+- `internal/app/document`'s delete: the owner decides between a `404` and a deletion, and the deletion carries the enqueue - 2 rows, reached across the HTTP boundary -> decides, proven at the boundary (C2, C5, C6) **and** at its own layer, where the service itself is called (C2, C5 and C6 each carry a `TestDeleteDocumentService` proof). The round-1 verification found this row unmet: the own-layer proof it cited drove the ports directly and nothing in the tree called `Service.Delete`
+- `internal/adapters/out/postgres/documents.go`: `Delete` turns the row count into the answer that decides a `204` from a `404` - 2 rows, not reached across a boundary from its own package -> decides, proven at its own layer (C6, C8). A mutation that always reported a deletion survived round 1 because only the boundary tests covered it
+- `internal/app/account`'s deletion: it reads the student's PDFs and enqueues one removal each, in the transaction that deletes the rows - 2 rows, zero PDFs and some -> decides, proven at the boundary (C26, C27), which is the only place the account deletion can be driven from
 - `internal/adapters/out/s3`: `Delete` maps the storage's "no such key" onto success and every other failure onto an error - 2 rows -> decides, proven at its own layer against the real storage (C14)
 - `internal/adapters/in/jobs`'s delete worker: forwards the id to the store and lets the error through -> instrumentation, covered by C11, C12 and C13
 - `web/src/lib/components/paginated-list.svelte`: `remove` decides over 3 rows - the row is on the first page, on a page the list appended, or on none of them - and is not reached across a boundary, so it owes a proof at its own layer with one case per row (C22). Item 0012's verification found exactly this file classified nowhere, and a mutation of its sibling `replace` survived the whole suite
@@ -153,7 +178,7 @@ Evidence:
 - M-03: a dialog whose buttons call what the screen handed it, with no rule of its own -> entry point that decides nothing, proven at the screen's layer (C16, C18)
 - closest analogue in the repo: `internal/app/document`'s refusal dispatch and `PaginatedList.replace`, both of which ended up needing their own layer after a verification found the end-to-end path standing in for them
 
-Cost: 4 proofs at their own layer (C4, C14, C19, C22) across 4 files, on top of the boundary
+Cost: 8 proofs at their own layer (C2, C4, C5, C6, C8, C14, C19, C22) across 6 files, on top of the boundary
 proofs. Without these rows, the storage's not-found mapping and the list's removal are proven
 only by the path that happens to traverse them, which is how item 0012's surviving mutant lived.
 

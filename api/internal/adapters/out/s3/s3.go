@@ -3,13 +3,11 @@ package s3
 
 import (
 	"context"
-	"errors"
 	"io"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
-	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app"
 	"github.com/MarcosVOS/ia-study/api/internal/config"
@@ -59,17 +57,15 @@ func (s Store) Put(ctx context.Context, key string, body io.Reader, size int64) 
 	return err
 }
 
-// Delete removes what key holds. A key that is not there is already what the caller
-// asked for, and that is what lets the job of item 0013 be retried: a job that deleted
-// the object and failed before reporting done runs again and finishes (door 3).
+// Delete removes what key holds. A key that is not there answers no error, which is the
+// storage's own behaviour and not a case this adapter maps: DeleteObject of a key that
+// was never there is a success, and that is what lets the removal job of item 0013 be
+// retried after it deleted the object and failed before reporting itself done (door 3).
+// TestStoreDelete asserts both halves against the real storage.
 func (s Store) Delete(ctx context.Context, key string) error {
 	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
 		Bucket: aws.String(s.bucket), Key: aws.String(key),
 	})
-	var missing *types.NoSuchKey
-	if errors.As(err, &missing) {
-		return nil
-	}
 	return err
 }
 

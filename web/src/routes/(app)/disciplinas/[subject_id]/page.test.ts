@@ -1038,6 +1038,34 @@ describe('T-06 Disciplina', () => {
 		expect(notice.text).toBe('PDF apagado');
 	});
 
+	// M-03's loading state in docs/wireframes.md: "Botão desabilitado enquanto apaga",
+	// which is what keeps a second click from sending a second delete.
+	it('T-06 disables the delete while it is in flight', async () => {
+		const items = [document_('aula-01.pdf', { status: 'ready', page_count: 24 })];
+		const pending = deferred();
+		const requests = stubFetch(
+			...screenAnswers({ items, next_cursor: null }, { ...subject, document_count: 1 }),
+			pending.promise,
+			json(200, { ...subject, document_count: 0 }),
+			json(200, noDocuments)
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		await chooseDelete('aula-01.pdf');
+
+		const confirm = screen.getByRole('button', { name: 'Apagar PDF' });
+		await fireEvent.click(confirm);
+
+		await waitFor(() => expect(confirm.getAttribute('aria-busy')).toBe('true'));
+		expect((confirm as HTMLButtonElement).disabled).toBe(true);
+		// A second click while it is in flight sends nothing more.
+		await fireEvent.click(confirm);
+		expect(requests).toHaveLength(3);
+
+		pending.resolve(new Response(null, { status: 204 }));
+		await waitFor(() => expect(modals[0].open).toBe(false));
+	});
+
 	it('T-06 reports a delete that failed', async () => {
 		const items = [document_('aula-01.pdf', { status: 'ready', page_count: 24 })];
 		const requests = stubFetch(
