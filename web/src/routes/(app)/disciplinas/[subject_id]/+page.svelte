@@ -1,12 +1,12 @@
 <script lang="ts">
 	// T-06 Disciplina (US-08, US-10, US-11): the screen of one subject. It delivers the
-	// name, the rename and the PDFs: the list by page, the search, and one upload per file
-	// with its progress. The session block, the "Praticar" actions and the history of
-	// docs/wireframes.md arrive with items 0014, 0017, 0019 and 0023, which create the data
-	// they would show. "Apagar disciplina" joins the "⋯" menu with item 0014, and "Fechar"
-	// of a recusado with 0013, which is what removes the PDF.
+	// name, the rename, the delete and the PDFs: the list by page, the search, and one
+	// upload per file with its progress. The session block, the "Praticar" actions and the
+	// history of docs/wireframes.md arrive with items 0017, 0019 and 0023, which create the
+	// data they would show.
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { api } from '#lib/api/client.js';
 	import { errorMessages } from '#lib/api/errors.js';
@@ -16,6 +16,7 @@
 	import type { Document, DocumentList, ErrorCode, Subject } from '#lib/api/client.js';
 	import chevronLeft from '#lib/assets/icons/chevron-left.svg';
 	import DeletePdfModal from '#lib/components/delete-pdf-modal.svelte';
+	import DeleteSubjectModal from '#lib/components/delete-subject-modal.svelte';
 	import Dropzone from '#lib/components/dropzone.svelte';
 	import { channel, type DocumentUpdated } from '#lib/events.svelte.js';
 	import PaginatedList from '#lib/components/paginated-list.svelte';
@@ -60,6 +61,9 @@
 	let subject = $state<Subject>();
 	let menuOpen = $state(false);
 	let renaming = $state(false);
+	/** M-02 is open (US-09); counting is the re-read of the subject it quotes. */
+	let deletingSubject = $state(false);
+	let counting = $state(false);
 
 	let documents = $state<'loading' | 'failed' | 'ready'>('loading');
 	let first = $state<DocumentList>({ items: [], next_cursor: null });
@@ -307,6 +311,34 @@
 		renaming = true;
 	}
 
+	/**
+	 * M-02 opens over the screen and reads the subject again, so the count it quotes is
+	 * the current one and not the one the screen loaded minutes ago ("Busca as contagens
+	 * ao abrir", docs/wireframes.md M-02). While that read is in flight the count waits;
+	 * a read that fails leaves the count the screen already held, because the student
+	 * asked to delete and not to refresh.
+	 */
+	function openDelete() {
+		menuOpen = false;
+		deletingSubject = true;
+		counting = true;
+		void readSubject().finally(() => (counting = false));
+	}
+
+	/**
+	 * M-02 confirmed: the disciplina goes with everything under it and the student lands
+	 * on T-05, which lists the subjects again without it (US-09, docs/wireframes.md).
+	 */
+	async function confirmDeleteSubject(): Promise<{ ok: boolean }> {
+		const { response } = await api.DELETE('/subjects/{subject_id}', {
+			params: { path: { subject_id: id } }
+		});
+		if (!response.ok) return { ok: false };
+		notice.show('Disciplina apagada');
+		await goto(resolve('/(app)'));
+		return { ok: true };
+	}
+
 	const emptyDocuments = $derived(documents === 'ready' && first.items.length === 0);
 	const searching = $derived(searched !== '' || q !== '');
 	// The search field and the "Enviar PDFs" of the header belong to a subject that already
@@ -349,7 +381,7 @@
 			<h1>{subject.name}</h1>
 			<div class="menu">
 				<button
-					class="button button-ghost"
+					class="button button-secondary menu-button"
 					type="button"
 					aria-label="Ações da disciplina"
 					aria-expanded={menuOpen}
@@ -361,6 +393,11 @@
 					<ul class="menu-items" aria-label="Ações da disciplina">
 						<li>
 							<button class="menu-item label-m" type="button" onclick={openRename}>Renomear</button>
+						</li>
+						<li>
+							<button class="menu-item label-m" type="button" onclick={openDelete}>
+								Apagar disciplina
+							</button>
 						</li>
 					</ul>
 				{/if}
@@ -492,6 +529,15 @@
 	/>
 {/if}
 
+{#if deletingSubject && subject}
+	<DeleteSubjectModal
+		name={subject.name}
+		documentCount={counting ? undefined : subject.document_count}
+		confirm={confirmDeleteSubject}
+		onclose={() => (deletingSubject = false)}
+	/>
+{/if}
+
 <style>
 	.subject {
 		display: flex;
@@ -522,6 +568,12 @@
 	.menu {
 		position: relative;
 		flex: none;
+	}
+	/* Frame 9:334: a square button with the surface fill and the border of a secondary
+	   action, and the dots in the muted text token. */
+	.menu-button {
+		padding: var(--space-2);
+		color: var(--color-text-muted);
 	}
 	.menu-items {
 		position: absolute;
