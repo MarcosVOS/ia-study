@@ -572,7 +572,8 @@
 	/* Frame 9:334: a square button with the surface fill and the border of a secondary
 	   action, and the dots in the muted text token. */
 	.menu-button {
-		padding: var(--space-2);
+		width: var(--size-control-md);
+		padding: 0;
 		color: var(--color-text-muted);
 	}
 	.menu-items {

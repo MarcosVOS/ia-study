@@ -110,6 +110,11 @@
 </dialog>
 
 <style>
+	/* A name with no space in it wraps instead of running out of the modal, the way the
+	   title of T-06 already does. */
+	h2 {
+		overflow-wrap: anywhere;
+	}
 	/* The count is read again when the modal opens, and a waiting line holds its place
 	   so the sentence does not change length under the student's eyes. */
 	.waiting-count {

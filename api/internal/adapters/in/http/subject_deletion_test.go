@@ -178,12 +178,10 @@ func TestDeleteSubject(t *testing.T) {
 		start := make(chan struct{})
 		var wg sync.WaitGroup
 		for i := range codes {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				<-start
 				codes[i] = h.send(t, "DELETE", "/api/subjects/"+id, "", token, nil).code
-			}()
+			})
 		}
 		close(start)
 		wg.Wait()

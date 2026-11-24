@@ -1651,6 +1651,121 @@ test_web_subject_delete_screens() {
 	echo "screenshots in $dir"
 }
 
+# A subject deleted on the API takes its PDFs out of the database at once and their
+# objects out of the storage right after, and hands its name back (item 0014, C15).
+test_subject_delete_removes_objects() {
+	if pkill -f "api/.bin/worker" 2>/dev/null; then sleep 1; fi
+	documents_stack
+	local jar subject first second
+	jar="$(mktemp)"
+	subject="$(events_subject "$jar")"
+	first="$(events_pdf "$jar" "$subject" 2)"
+	second="$(events_pdf "$jar" "$subject" 3)"
+	events_ready "$jar" "$first"
+	events_ready "$jar" "$second"
+	[ "$(object_code "$first")" = 200 ] || fail "the upload stored no object for $first"
+	[ "$(object_code "$second")" = 200 ] || fail "the upload stored no object for $second"
+
+	local code
+	code="$(http_code "http://${API_HTTP_ADDR}/api/subjects/$subject" -b "$jar" -X DELETE)"
+	[ "$code" = 204 ] || fail "the delete answered $code, want 204"
+	# The rows are gone the moment the request answers, which is what RNF-23 asks.
+	[ "$(http_code "http://${API_HTTP_ADDR}/api/subjects/$subject" -b "$jar")" = 404 ] ||
+		fail "the disciplina is still readable after the delete"
+	[ "$(psql_dev "SELECT count(*) FROM documents WHERE subject_id = '$subject'")" = 0 ] ||
+		fail "the PDFs of the deleted disciplina are still in the database"
+	[ "$(psql_dev "SELECT count(*) FROM pages WHERE document_id IN ('$first', '$second')")" = 0 ] ||
+		fail "the pages of the deleted disciplina are still in the database"
+
+	# And both objects leave, one job each.
+	wait_object_gone "$first" 30
+	wait_object_gone "$second" 30
+
+	# The name is free again (invariant 3, US-06).
+	local again
+	again="$(curl -s -b "$jar" -X POST "http://${API_HTTP_ADDR}/api/subjects" \
+		-H 'Content-Type: application/json' -d '{"name":"Gestão e Qualidade de Software"}' | jq -r .id)"
+	[ -n "$again" ] && [ "$again" != null ] || fail "the name was not free after the delete"
+}
+
+# The browser walks the "⋯" into M-02, confirms, and lands on T-05 without the
+# disciplina, with the screenshot of M-02 written for the comparison with the design
+# (item 0014, C24).
+test_web_subject_removal_screens() {
+	if pkill -f "api/.bin/worker" 2>/dev/null; then sleep 1; fi
+	documents_stack
+	start_vite
+	trap 'cleanup; stop_vite; pkill -f "api/.bin/worker" 2>/dev/null || true; unset SESSION_COOKIE' EXIT
+	wait_code "http://localhost:5173/entrar" 200 30
+
+	local jar subject first second
+	jar="$(mktemp)"
+	subject="$(events_subject "$jar")"
+	first="$(events_pdf "$jar" "$subject" 2)"
+	second="$(events_pdf "$jar" "$subject" 3)"
+	events_ready "$jar" "$first"
+	events_ready "$jar" "$second"
+	shot_cookie "$jar"
+
+	local dir="${SHOTS:-/tmp/ia-study-shots}" prelude
+	mkdir -p "$dir"
+	prelude="$(shot_prelude)"
+
+	# M-02 open over the screen, as the student sees it before confirming.
+	node tests/dev/screenshot.mjs "$dir/M-02-apagar-disciplina.png" "http://localhost:5173/disciplinas/$subject" \
+		"(async () => { $prelude await layout();
+		 document.querySelector('.title-row .menu button').click();
+		 await need('.title-row .menu-items button', 'the ⋯ menu open');
+		 const items = [...document.querySelectorAll('.title-row .menu-items button')]
+		   .map(b => b.textContent.trim());
+		 if (items.join(' | ') !== 'Renomear | Apagar disciplina')
+		   throw new Error('the menu offers ' + items.join(' | '));
+		 [...document.querySelectorAll('.title-row .menu-items button')]
+		   .find(b => b.textContent.trim() === 'Apagar disciplina').click();
+		 const modal = await need('dialog[open]', 'M-02 open');
+		 const said = modal.textContent.replace(/\s+/g, ' ');
+		 if (!said.includes('Vão sumir 2 PDFs')) throw new Error('the modal reads ' + said);
+		 if (!said.includes('Não pode ser desfeito')) throw new Error('the modal reads ' + said);
+		 if (document.activeElement.textContent.trim() !== 'Cancelar')
+		   throw new Error('the focus is on ' + document.activeElement.textContent);
+		 })()" || fail "M-02"
+
+	# Confirmed: the browser lands on T-05 without that disciplina, client-side, so the
+	# notice written before the navigation is still on the screen.
+	node tests/dev/screenshot.mjs "$dir/T-05-after-subject-delete.png" "http://localhost:5173/disciplinas/$subject" \
+		"(async () => { $prelude await layout();
+		 const loads = performance.getEntriesByType('navigation').length;
+		 document.querySelector('.title-row .menu button').click();
+		 await need('.title-row .menu-items button', 'the ⋯ menu open');
+		 [...document.querySelectorAll('.title-row .menu-items button')]
+		   .find(b => b.textContent.trim() === 'Apagar disciplina').click();
+		 await need('dialog[open]', 'M-02 open');
+		 [...document.querySelectorAll('dialog[open] .modal-actions button')]
+		   .find(b => b.textContent.trim() === 'Apagar disciplina').click();
+		 for (let i = 0; i < 100; i++) {
+		   if (location.pathname === '/') {
+		     if (performance.getEntriesByType('navigation').length !== loads) throw new Error('the page reloaded');
+		     await new Promise(r => setTimeout(r, 300));
+		     if (document.body.textContent.includes('Gestão e Qualidade de Software'))
+		       throw new Error('T-05 still lists the deleted disciplina');
+		     if (!document.body.textContent.includes('Disciplina apagada'))
+		       throw new Error('T-05 does not carry the notice');
+		     return;
+		   }
+		   await new Promise(r => setTimeout(r, 100));
+		 }
+		 throw new Error('the browser stayed on ' + location.pathname);
+		 })()" || fail "T-05 after the delete"
+
+	# The rows and the objects went with it, which is the half the browser cannot see.
+	[ "$(psql_dev "SELECT count(*) FROM subjects WHERE id = '$subject'")" = 0 ] ||
+		fail "the disciplina is still in the database"
+	wait_object_gone "$first" 30
+	wait_object_gone "$second" 30
+
+	echo "screenshots in $dir"
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"

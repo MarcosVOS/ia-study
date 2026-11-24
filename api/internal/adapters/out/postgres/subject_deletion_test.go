@@ -110,9 +110,7 @@ func TestSubjectDeleteUnderInterleavedTransactions(t *testing.T) {
 	results := make([]bool, 2)
 	var wg sync.WaitGroup
 	for i := range results {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			if err := uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
 				// Both transactions are open and inside the unit of work before either
 				// runs the statement, so neither waits on anything the other read.
@@ -124,7 +122,7 @@ func TestSubjectDeleteUnderInterleavedTransactions(t *testing.T) {
 			}); err != nil {
 				t.Error(err)
 			}
-		}()
+		})
 	}
 	<-ready
 	<-ready
