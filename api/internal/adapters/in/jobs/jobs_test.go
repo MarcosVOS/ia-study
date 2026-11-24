@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
@@ -66,6 +67,9 @@ type stack struct {
 	spans     *tracetest.InMemoryExporter
 	metrics   *sdkmetric.ManualReader
 	completed <-chan *river.Event
+	// client is the worker's River client, for a test that needs a second run of a job
+	// the scheduler only queues once.
+	client *river.Client[pgx.Tx]
 }
 
 func newStack(t *testing.T) stack {
@@ -107,6 +111,7 @@ func newStack(t *testing.T) stack {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.client = client
 	completed, unsubscribe := client.Subscribe(river.EventKindJobCompleted)
 	t.Cleanup(unsubscribe)
 	s.completed = completed

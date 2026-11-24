@@ -11,7 +11,10 @@ survived - two spellings `uuid.Parse` accepts (bare hex, uppercase) now reach it
 same mutant fails the test; C18 claimed `RunOnStart` and an `ID` that no proof asserted, and
 now names the id assertion River does expose and the two proofs that settle the effect; and
 the plan promised the counts on the job's span where only the log line carried them, so the
-worker now sets them and C19 asserts both. The plan said "five counts" where there are four.
+worker now sets them and C19 asserts both. The plan said "five counts" where there are four. Round 2 passed and left three notes; two were
+artifact hygiene and are fixed here, and the third - C19 asserting names and not values, which a
+swap of two labels would survive - is closed by C19 above, whose test now gives one sweep exactly
+one row to take.
 
 C14 was corrected before the code that closes it: it asked the DEV proof for an object
 older than 24 h, and nothing in DEV can produce one - a real storage stamps the object with
@@ -92,7 +95,7 @@ Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestCleanupJob/register
 Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestCleanupJob/runs' -count=1`
 Proof: `tests/dev/dev_env_test.sh maintenance_runs_on_schedule`
 
-**C19** - A finished cleanup reports how many rows each of the three database sweeps deleted and how many objects the storage sweep removed - four counts, each by name, in the job's log line and on the job's span (AC 14, ADR-0015)
+**C19** - A finished cleanup reports how many rows each of the three database sweeps deleted and how many objects the storage sweep removed - four counts, each by name **and by value**, in the job's log line and on the job's span, so a run that logged one count under another's label is caught (AC 14, ADR-0015)
 Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestCleanupJob/logs_the_counts' -count=1`
 
 **C20** - A sweep that fails makes the job return that error to River, and the sweeps that already ran are not undone (AC 15)
@@ -108,12 +111,12 @@ Proof: `tests/dev/dev_env_test.sh maintenance_runs_on_schedule`
 | the sweeps the task runs (4) | `sessions` C1 · `password_resets` C2 · `login_attempts` C3 · orphan objects C7 | - |
 | each sweep's stale/fresh pair, which the backlog requires (4) | sessions C1 · password resets C2 · login attempts C3 · objects C7 and C9 | - |
 | `password_resets` reasons to delete (3) | `used_at` set C2 · `expires_at` past C2 · neither, so it stays C2 | - |
-| what the orphan sweep must not delete (4) | a key with a row C8 and C14 · a key younger than 24 h C9 and C14 · a key outside `documents/<uuid>.pdf` C10 · a row of another table C4 | - |
+| what the orphan sweep must not delete (5) | a key with a row C8 and C14 · a key younger than 24 h C9 and C14 · a key outside the prefix C10 · a key inside it that is not a uuid C10 · a uuid spelled as `ObjectKey` never writes it C10 | - |
 | document status behind a kept object (3) | `processing` C8 · `ready` C8 · `rejected` C8, table-driven over all 3 | - |
 | `ObjectStore.List` against the real storage (3) | keys under the prefix C12 · the instant each was stored C12 · more than one page C11 | - |
 | the job's outcomes (3) | every sweep succeeds C17 and C19 · a sweep fails C13 and C20 · run twice over the same data C5 | - |
 | startup config: the periodic registration (2 assemblies) | the River config the worker executable and the tests both build C15 and C18 · the DEV worker process scheduling it for real C21 | - |
-| the counts the run reports (4) | sessions C19 · password resets C19 · login attempts C19 · objects C19, asserted one by one in the log line and on the span | - |
+| the counts the run reports (4) | sessions C19 · password resets C19 · login attempts C19 · objects C19, each asserted by name and value, in the log line and on the span | - |
 
 - Claims about what the storage holds: C7, C8, C9, C10, C11, C12, C13, C14 - each has a proof against a real object storage (ADR-0017), never a double
 - Claims about what a statement deletes: C1 to C6 - each asserted against a real PostgreSQL, with the surviving row named as well as the deleted one
@@ -149,7 +152,7 @@ Evidence:
 - `internal/adapters/out/s3`'s `List`: it forwards the paginator and maps each page onto the
   port's shape - the pagination loop is the one thing it decides, over 2 rows (one page, more
   than one) -> decides, proven at its own layer against the real storage (C12, and the
-  multi-page row by C11 and `TestStoreList/pages`)
+  multi-page row by C11, `TestStoreList/walks_every_page`)
 - `internal/adapters/in/jobs`'s cleanup worker: it calls `Run` and returns its error -> entry
   point that decides nothing, proven at the boundary over its accepted path and its error path
   (C17, C19, C20)

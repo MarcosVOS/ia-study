@@ -3,12 +3,14 @@ package jobs_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/riverqueue/river"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/jobs"
@@ -94,18 +96,42 @@ func TestCleanupJob(t *testing.T) {
 
 	t.Run("logs_the_counts", func(t *testing.T) {
 		s := newStack(t)
+		// The cleanup the scheduler runs as the client starts, before this test has
+		// written anything.
 		s.waitForCleanup(t)
 
-		// The four counts are the only output this task has, so each is logged by
-		// name: a cleanup that stopped deleting anything has to be readable as such
-		// (ADR-0015).
+		// One sweep is given exactly one row to take, so what follows reads values and
+		// not only names: a worker that logged the same number under all four labels,
+		// or swapped two of them, would pass a test that checked names alone. Nothing
+		// else in this stack writes login_attempts.
+		if _, err := s.pool.Exec(context.Background(),
+			`INSERT INTO login_attempts (email, attempted_at) VALUES ('stale@x.com', now() - interval '16 minutes')`); err != nil {
+			t.Fatal(err)
+		}
+		s.stdout.Reset()
+		s.spans.Reset()
+		if _, err := s.client.Insert(context.Background(), maintenance.Cleanup{},
+			&river.InsertOpts{Queue: maintenance.Cleanup{}.Queue()}); err != nil {
+			t.Fatal(err)
+		}
+		s.waitForCleanup(t)
+
+		// The four counts by name and by value, in the job's log line (ADR-0015).
 		line := s.stdout.String()
 		if !strings.Contains(line, "periodic cleanup") {
 			t.Fatalf("the worker logged no cleanup line; log was %s", line)
 		}
-		for _, field := range []string{"sessions", "password_resets", "login_attempts", "objects"} {
-			if !strings.Contains(line, `"`+field+`"`) {
-				t.Errorf("the cleanup line carries no %q count; log was %s", field, line)
+		for _, c := range []struct {
+			field string
+			want  int64
+		}{
+			{"login_attempts", 1},
+			{"sessions", 0},
+			{"password_resets", 0},
+			{"objects", 0},
+		} {
+			if want := fmt.Sprintf(`"%s":%d`, c.field, c.want); !strings.Contains(line, want) {
+				t.Errorf("the cleanup line carries no %s; log was %s", want, line)
 			}
 		}
 
@@ -120,15 +146,21 @@ func TestCleanupJob(t *testing.T) {
 		if span == nil {
 			t.Fatal("no span named maintenance.cleanup")
 		}
-		on := map[string]bool{}
+		on := map[string]int64{}
 		for _, attr := range span.Attributes() {
-			on[string(attr.Key)] = true
+			on[string(attr.Key)] = attr.Value.AsInt64()
 		}
-		for _, key := range []string{
-			"cleanup.sessions", "cleanup.password_resets", "cleanup.login_attempts", "cleanup.objects",
+		for _, c := range []struct {
+			key  string
+			want int64
+		}{
+			{"cleanup.login_attempts", 1},
+			{"cleanup.sessions", 0},
+			{"cleanup.password_resets", 0},
+			{"cleanup.objects", 0},
 		} {
-			if !on[key] {
-				t.Errorf("the cleanup span carries no %s attribute", key)
+			if got, ok := on[c.key]; !ok || got != c.want {
+				t.Errorf("the cleanup span carries %s = %d (present: %v), want %d", c.key, got, ok, c.want)
 			}
 		}
 	})
