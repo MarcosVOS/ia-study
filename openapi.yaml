@@ -377,6 +377,26 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteSubject
+      summary: Delete a subject of the student
+      description: |
+        Deletes the subject and everything under it at once - the PDFs and their
+        pages - and creates one job per PDF to remove its object from the storage
+        right after (US-09, RNF-23, ADR-0007). It is what "Apagar disciplina" of
+        M-02 calls. A subject of another student, and one already deleted, answer
+        404 not_found (RF-39, RNF-18). The sessions, questions, answers and reports
+        join this deletion through the cascade in item 0017, when those tables
+        exist.
+      responses:
+        "204":
+          description: Deleted.
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
   /subjects/{subject_id}/documents:
     parameters:
       - name: subject_id

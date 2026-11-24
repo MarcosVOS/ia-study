@@ -30,9 +30,16 @@ type memoryStore struct {
 	mu      sync.Mutex
 	objects map[string][]byte
 	fail    error
+	// beforePut runs at the start of Put, so a test can change the database inside the
+	// window the upload leaves open between reading who owns the subject and writing
+	// the row (item 0014, C13).
+	beforePut func()
 }
 
 func (m *memoryStore) Put(_ context.Context, key string, body io.Reader, _ int64) error {
+	if m.beforePut != nil {
+		m.beforePut()
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.fail != nil {

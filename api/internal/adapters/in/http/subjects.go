@@ -112,6 +112,18 @@ func (s *server) UpdateSubject(ctx context.Context, req UpdateSubjectRequestObje
 	return UpdateSubject200JSONResponse(toSubject(sub)), nil
 }
 
+// DeleteSubject deletes a subject and everything under it (US-09).
+func (s *server) DeleteSubject(ctx context.Context, req DeleteSubjectRequestObject) (DeleteSubjectResponseObject, error) {
+	err := s.subjects.Delete(ctx, currentUserID(ctx), uuid.UUID(req.SubjectId))
+	if errors.Is(err, subject.ErrNotFound) {
+		return DeleteSubject404ApplicationProblemPlusJSONResponse(newProblem(ctx, NotFound, "", nil)), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return DeleteSubject204Response{}, nil
+}
+
 func derefCursor(c *Cursor) string {
 	if c == nil {
 		return ""

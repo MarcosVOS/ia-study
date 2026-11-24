@@ -26,6 +26,10 @@ var Constraints = map[string]error{
 	"users_email_key":                   user.ErrEmailTaken,
 	"subjects_user_id_name_key_key":     subject.ErrNameTaken,
 	"documents_subject_id_name_key_key": document.ErrNameTaken,
+	// The subject was deleted between the upload's ownership read and the row it
+	// writes (US-09): the student hears the same not-found as for a subject that never
+	// existed, and no object is left owned by nobody (RF-39, ADR-0007).
+	"documents_subject_id_fkey": subject.ErrNotFound,
 }
 
 var _ app.UnitOfWork = (*UnitOfWork)(nil)

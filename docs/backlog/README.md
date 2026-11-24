@@ -21,7 +21,7 @@ O número é a ordem. Um item só começa quando os itens de "Depende de" estão
 | 0011 | [Enviar e listar PDFs](0011-enviar-e-listar-pdfs.md) | 1 | US-10, US-11 | [x] |
 | 0012 | [Canal de eventos](0012-canal-de-eventos.md) | 1 | US-10 | [x] |
 | 0013 | [Apagar PDF](0013-apagar-pdf.md) | 1 | US-12 (parte), US-10 | [x] |
-| 0014 | [Apagar disciplina](0014-apagar-disciplina.md) | 1 | US-09 | [ ] |
+| 0014 | [Apagar disciplina](0014-apagar-disciplina.md) | 1 | US-09 | [x] |
 | 0015 | [Tarefas periódicas](0015-tarefas-periodicas.md) | 1 | — | [ ] |
 | 0016 | [Spike: provedor e modelo de IA](0016-spike-provedor-e-modelo-de-ia.md) | 2 | — | [ ] |
 | 0017 | [Preparar sessão](0017-preparar-sessao.md) | 2 | US-13 | [ ] |

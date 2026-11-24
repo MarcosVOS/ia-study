@@ -7,6 +7,7 @@ import { connectChannel, openChannel, stubEventSource } from '#lib/testing/event
 import { deferred, description, json, problem, stubFetch } from '#lib/testing/http.js';
 import { reportVisible, stubIntersectionObserver } from '#lib/testing/observer.js';
 import { stubXhr } from '#lib/testing/xhr.js';
+import { goto } from '$app/navigation';
 import { channel } from '#lib/events.svelte.js';
 import { loadPage } from '#lib/navigation.js';
 import { notice } from '#lib/notice.svelte.js';
@@ -39,6 +40,7 @@ function screenAnswers(docs: unknown = noDocuments, sub: unknown = subject) {
 }
 
 vi.mock('#lib/navigation.js', () => ({ loadPage: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { params: { subject_id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c01' } } }));
 
 stubDialog();
@@ -49,6 +51,7 @@ beforeEach(() => history.replaceState({}, '', `/disciplinas/${subject.id}`));
 afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.mocked(loadPage).mockClear();
+	vi.mocked(goto).mockClear();
 	notice.clear();
 	document.querySelectorAll('dialog').forEach((d) => d.remove());
 });
@@ -104,14 +107,17 @@ describe('T-06 Disciplina', () => {
 		const back = screen.getByRole('link', { name: 'Disciplinas' });
 		expect(back.getAttribute('href')).toBe('/');
 
-		// The "⋯" menu holds the rename only; "Apagar disciplina" arrives with item 0014.
+		// The "⋯" menu holds the two actions docs/wireframes.md gives the disciplina.
 		const menu = menuButton();
 		expect(menu.textContent?.trim()).toBe('⋯');
 		expect(menu.getAttribute('aria-expanded')).toBe('false');
 		await fireEvent.click(menu);
 		expect(menu.getAttribute('aria-expanded')).toBe('true');
 		const entries = screen.getByRole('list', { name: 'Ações da disciplina' });
-		expect([...entries.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Renomear']);
+		expect([...entries.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
+			'Renomear',
+			'Apagar disciplina'
+		]);
 
 		// The session, "Praticar" and history blocks arrive with later items; the PDFs are
 		// this item's.
@@ -602,7 +608,7 @@ describe('T-06 Disciplina', () => {
 			expect(arrangement(document.body)).toEqual([
 				'a Disciplinas',
 				`h1 ${subject.name}`,
-				'button-ghost ⋯',
+				'button-secondary ⋯',
 				'p As questões são tiradas dele. Arraste os arquivos para cá ou',
 				'button-primary Escolher PDFs',
 				'p Só PDFs com texto selecionável (não escaneados).'
@@ -631,7 +637,7 @@ describe('T-06 Disciplina', () => {
 		expect(arrangement(document.body)).toEqual([
 			'a Disciplinas',
 			`h1 ${subject.name}`,
-			'button-ghost ⋯',
+			'button-secondary ⋯',
 			'h2 PDFs',
 			'button-secondary Enviar PDFs',
 			'field Buscar PDF',
@@ -1158,5 +1164,167 @@ describe('T-06 Disciplina', () => {
 		// the student already walked being thrown away.
 		await waitFor(() => expect(rowNames()).toEqual(['aula-01.pdf']));
 		expect(requests).toHaveLength(5);
+	});
+	// Apagar disciplina (US-09): the "⋯" asks through M-02, which counts what goes, and a
+	// confirmed delete takes the student to T-05 without that disciplina.
+
+	/** Opens the "⋯" and chooses "Apagar disciplina", as a student does. */
+	async function chooseDeleteSubject(): Promise<void> {
+		const before = modals.length;
+		await fireEvent.click(menuButton());
+		await fireEvent.click(await screen.findByRole('button', { name: 'Apagar disciplina' }));
+		await waitFor(() => expect(modals.length).toBe(before + 1));
+	}
+
+	const modalText = () => modals[0]?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+	it('T-06 offers Apagar disciplina in the menu', async () => {
+		stubFetch(...screenAnswers());
+		render(Page);
+		await screen.findByRole('heading', { level: 1, name: subject.name });
+
+		await fireEvent.click(menuButton());
+
+		// Both actions of docs/wireframes.md, in the order the menu draws them.
+		const items = [...document.querySelectorAll('.menu-items button')].map((b) => b.textContent?.trim());
+		expect(items).toEqual(['Renomear', 'Apagar disciplina']);
+	});
+
+	it('T-06 asks before deleting the subject', async () => {
+		const requests = stubFetch(
+			...screenAnswers(noDocuments, { ...subject, document_count: 5 }),
+			json(200, { ...subject, document_count: 5 })
+		);
+		render(Page);
+		await screen.findByRole('heading', { level: 1, name: subject.name });
+
+		await chooseDeleteSubject();
+
+		// The question names the disciplina, the count comes from the subject read again
+		// as the modal opens, and the way out of it is Renomear.
+		await waitFor(() => expect(modalText()).toContain('5 PDFs'));
+		expect(modalText()).toContain(`Apagar "${subject.name}"?`);
+		expect(modalText()).toContain('questões, respostas e reportes');
+		expect(modalText()).toContain('Não pode ser desfeito');
+		expect(modalText()).toContain('Para só corrigir o nome, use Renomear');
+		expect(requests).toHaveLength(3);
+		expect(`${requests[2].method} ${new URL(requests[2].url).pathname}`).toBe(
+			`GET /api/subjects/${subject.id}`
+		);
+
+		// Cancelar first and focused, the destructive action to its right.
+		const buttons = [...modals[0].querySelectorAll('.modal-actions button')].map((b) => b.textContent?.trim());
+		expect(buttons).toEqual(['Cancelar', 'Apagar disciplina']);
+		expect(document.activeElement?.textContent?.trim()).toBe('Cancelar');
+
+		// Nothing was deleted, and Cancelar leaves the disciplina where it is.
+		await fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+		await waitFor(() => expect(screen.queryByText(`Apagar "${subject.name}"?`)).toBeNull());
+		expect(requests).toHaveLength(3);
+		expect(vi.mocked(goto)).not.toHaveBeenCalled();
+	});
+
+	it('T-06 keeps the count when the re-read fails', async () => {
+		stubFetch(
+			...screenAnswers(noDocuments, { ...subject, document_count: 3 }),
+			problem(500, 'internal_error')
+		);
+		render(Page);
+		await screen.findByRole('heading', { level: 1, name: subject.name });
+
+		await chooseDeleteSubject();
+
+		// The read that failed changes nothing: the modal quotes the count the screen
+		// already held, because the student asked to delete and not to refresh.
+		await waitFor(() => expect(modalText()).toContain('3 PDFs'));
+		expect(document.querySelector('.waiting-count')).toBeNull();
+	});
+
+	it('T-06 lands on T-05 after deleting the subject', async () => {
+		const requests = stubFetch(
+			...screenAnswers(noDocuments, { ...subject, document_count: 2 }),
+			json(200, { ...subject, document_count: 2 }),
+			deleted()
+		);
+		render(Page);
+		await screen.findByRole('heading', { level: 1, name: subject.name });
+
+		await chooseDeleteSubject();
+		await fireEvent.click(screen.getByRole('button', { name: 'Apagar disciplina' }));
+
+		await waitFor(() => expect(requests).toHaveLength(4));
+		expect(`${requests[3].method} ${new URL(requests[3].url).pathname}`).toBe(
+			`DELETE /api/subjects/${subject.id}`
+		);
+		// T-05 of docs/wireframes.md, reached without a page load, so the notice that
+		// lives in the layout is still there to be read.
+		await waitFor(() => expect(vi.mocked(goto)).toHaveBeenCalledWith('/'));
+		expect(notice.text).toBe('Disciplina apagada');
+		await waitFor(() => expect(modals[0].open).toBe(false));
+	});
+
+	it('T-06 reports a subject delete that failed', async () => {
+		const requests = stubFetch(
+			...screenAnswers(noDocuments, { ...subject, document_count: 2 }),
+			json(200, { ...subject, document_count: 2 }),
+			problem(500, 'internal_error'),
+			deleted()
+		);
+		render(Page);
+		await screen.findByRole('heading', { level: 1, name: subject.name });
+
+		await chooseDeleteSubject();
+		await fireEvent.click(screen.getByRole('button', { name: 'Apagar disciplina' }));
+
+		// The modal stays open with the failure, and the student stays on T-06.
+		await screen.findByText('Não foi possível apagar');
+		expect(modals[0].open).toBe(true);
+		expect(screen.getByRole('heading', { level: 1, name: subject.name })).toBeTruthy();
+		expect(vi.mocked(goto)).not.toHaveBeenCalled();
+		expect(notice.text).toBe('');
+
+		// "Tentar de novo" sends it again, and this time it goes.
+		await fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+		await waitFor(() => expect(requests).toHaveLength(5));
+		await waitFor(() => expect(vi.mocked(goto)).toHaveBeenCalledWith('/'));
+	});
+
+	// M-02's loading state in docs/wireframes.md: "botão desabilitado enquanto apaga",
+	// which is what keeps a second Enter from sending a second delete.
+	it('T-06 disables the subject delete while it is in flight', async () => {
+		const pending = deferred();
+		const requests = stubFetch(
+			...screenAnswers(noDocuments, { ...subject, document_count: 2 }),
+			json(200, { ...subject, document_count: 2 }),
+			pending.promise
+		);
+		render(Page);
+		await screen.findByRole('heading', { level: 1, name: subject.name });
+		await chooseDeleteSubject();
+
+		const confirm = screen.getByRole('button', { name: 'Apagar disciplina' });
+		await fireEvent.click(confirm);
+
+		await waitFor(() => expect(confirm.getAttribute('aria-busy')).toBe('true'));
+		expect((confirm as HTMLButtonElement).disabled).toBe(true);
+		// A second click while it is in flight sends nothing more.
+		await fireEvent.click(confirm);
+		expect(requests).toHaveLength(4);
+
+		pending.resolve(new Response(null, { status: 204 }));
+		await waitFor(() => expect(modals[0].open).toBe(false));
+	});
+
+	it('T-06 draws the subject menu button as the design draws it', async () => {
+		stubFetch(...screenAnswers());
+		render(Page);
+		await screen.findByRole('heading', { level: 1, name: subject.name });
+
+		// Frame 9:334 draws the "⋯" of the title row as a square with the surface fill
+		// and the border of a secondary action, not as a transparent ghost.
+		const button = menuButton();
+		expect(button.className).toContain('button-secondary');
+		expect(button.className).not.toContain('button-ghost');
+		expect(button.textContent?.trim()).toBe('⋯');
 	});
 });

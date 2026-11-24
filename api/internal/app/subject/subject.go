@@ -1,5 +1,5 @@
-// Package subject holds the use cases of a subject: create, list and search, read and
-// rename (US-06 to US-08).
+// Package subject holds the use cases of a subject: create, list and search, read,
+// rename and delete (US-06 to US-09).
 package subject
 
 import (
@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app"
+	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/listing"
 	domain "github.com/MarcosVOS/ia-study/api/internal/domain/subject"
 )
@@ -96,6 +97,40 @@ func (s *Service) Rename(ctx context.Context, userID, id uuid.UUID, name string)
 		return nil
 	})
 	return out, err
+}
+
+// Delete removes the student's subject and, through the cascades, its PDFs and their
+// pages, and enqueues the removal of each PDF's object in the same transaction (US-09,
+// RNF-23, ADR-0007). Another student's id is ErrNotFound, the same as an id nobody has,
+// and so is one already deleted (RF-39).
+func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
+	return s.uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
+		// Read before the delete: after it the rows are gone and there is nothing left
+		// to derive the keys from.
+		pdfs, err := tx.Documents().IDsOfSubject(ctx, userID, id)
+		if err != nil {
+			return err
+		}
+		// The delete decides, with no read in front of it to disagree with: whoever
+		// removes the row is the one that succeeds, and every way there is no row to
+		// remove - another student's, nobody's, or one a request that got there first
+		// already took - is the same answer.
+		deleted, err := tx.Subjects().Delete(ctx, userID, id)
+		if err != nil {
+			return err
+		}
+		if !deleted {
+			return domain.ErrNotFound
+		}
+		// Last, and inside this transaction: an object is only ever removed when its
+		// rows are gone for good, which is the order ADR-0007 fixed.
+		for _, pdf := range pdfs {
+			if err := tx.Jobs().Enqueue(ctx, document.DeleteObject{DocumentID: pdf}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // Page is one page of the list, with the cursor of the next one (ADR-0014). NextCursor

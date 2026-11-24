@@ -151,6 +151,20 @@ func (r documents) IDsOfUser(ctx context.Context, userID uuid.UUID) ([]uuid.UUID
 	return ids, nil
 }
 
+func (r documents) IDsOfSubject(ctx context.Context, userID, subjectID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := r.q.ListSubjectDocumentIDs(ctx, db.ListSubjectDocumentIDsParams{
+		UserID: pgUUID(userID), SubjectID: pgUUID(subjectID),
+	})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		ids[i] = row.Bytes
+	}
+	return ids, nil
+}
+
 func (r documents) NameTaken(ctx context.Context, subjectID uuid.UUID, name string) (bool, error) {
 	return r.q.DocumentNameTaken(ctx, db.DocumentNameTakenParams{
 		SubjectID: pgUUID(subjectID), Name: name,

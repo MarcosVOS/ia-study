@@ -30,3 +30,12 @@ WHERE s.user_id = sqlc.arg(user_id)
   )
 ORDER BY s.name_key, s.id
 LIMIT sqlc.arg(page_limit);
+
+-- The delete of US-09: the row goes and `documents`, and `pages` under them, follow it
+-- through the cascades of migration 00006. One statement, scoped to the owner, so there
+-- is no window between reading who owns the subject and taking it away: another
+-- student's id, an id nobody has and one already deleted all come back as no row
+-- deleted (RF-39), and two requests racing each other are told apart by the row the
+-- DELETE removed.
+-- name: DeleteUserSubject :execrows
+DELETE FROM subjects WHERE user_id = $1 AND id = $2;

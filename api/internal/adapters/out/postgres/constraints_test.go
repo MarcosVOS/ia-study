@@ -8,6 +8,7 @@ import (
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/app"
+	"github.com/MarcosVOS/ia-study/api/internal/domain/document"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/user"
 	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
@@ -62,6 +63,31 @@ func TestConstraints(t *testing.T) {
 		}
 		if n := count(t, pool, `SELECT count(*) FROM subjects`); n != 1 {
 			t.Errorf("subjects rows: %d, want 1", n)
+		}
+	})
+
+	// C14: an upload whose subject was deleted between its ownership read and the row
+	// it writes (US-09). The foreign key is what catches it, so its name has to reach
+	// the use case as subject.ErrNotFound - the same answer as a subject that never
+	// existed (RF-39).
+	t.Run("documents_subject_id_fkey", func(t *testing.T) {
+		if got := postgres.Constraints["documents_subject_id_fkey"]; got != subject.ErrNotFound {
+			t.Fatalf("Constraints[documents_subject_id_fkey] = %v, want subject.ErrNotFound", got)
+		}
+		pool := testsupport.Postgres(t)
+		uow := newUnitOfWork(t, pool, postgres.Constraints)
+		// A subject id nobody has: the insert the upload makes is the same one, and
+		// what the database raises is the name the map has to carry.
+		err := uow.Do(context.Background(), func(ctx context.Context, tx app.Tx) error {
+			return tx.Documents().Create(ctx, document.Document{
+				ID: uuid.NewV7(), SubjectID: uuid.NewV7(), Name: "aula-01.pdf", Status: document.Processing,
+			})
+		})
+		if !errors.Is(err, subject.ErrNotFound) {
+			t.Fatalf("a PDF under a subject that is gone: %v, want subject.ErrNotFound", err)
+		}
+		if n := count(t, pool, `SELECT count(*) FROM documents`); n != 0 {
+			t.Errorf("documents rows: %d, want 0", n)
 		}
 	})
 }
