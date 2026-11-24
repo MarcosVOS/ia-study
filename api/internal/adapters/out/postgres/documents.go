@@ -132,6 +132,25 @@ func (r documents) NotifyUpdated(ctx context.Context, id uuid.UUID) error {
 	return r.q.NotifyDocumentUpdated(ctx, pgUUID(id))
 }
 
+func (r documents) Delete(ctx context.Context, userID, id uuid.UUID) (bool, error) {
+	rows, err := r.q.DeleteUserDocument(ctx, db.DeleteUserDocumentParams{
+		UserID: pgUUID(userID), ID: pgUUID(id),
+	})
+	return rows > 0, err
+}
+
+func (r documents) IDsOfUser(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := r.q.ListUserDocumentIDs(ctx, pgUUID(userID))
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		ids[i] = row.Bytes
+	}
+	return ids, nil
+}
+
 func (r documents) NameTaken(ctx context.Context, subjectID uuid.UUID, name string) (bool, error) {
 	return r.q.DocumentNameTaken(ctx, db.DocumentNameTakenParams{
 		SubjectID: pgUUID(subjectID), Name: name,

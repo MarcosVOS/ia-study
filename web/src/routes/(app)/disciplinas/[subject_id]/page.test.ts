@@ -612,7 +612,8 @@ describe('T-06 Disciplina', () => {
 		vi.unstubAllGlobals();
 
 		// Sucesso with PDFs: frame 9:334 - the heading and its count, the bordered
-		// "Enviar PDFs", the search, the compact dropzone, then the list.
+		// "Enviar PDFs", the search, the compact dropzone, then the list, whose refused
+		// row carries "Fechar" and whose ready row carries the "⋯" (item 0013).
 		stubFetch(
 			...screenAnswers(
 				{
@@ -634,7 +635,9 @@ describe('T-06 Disciplina', () => {
 			'h2 PDFs',
 			'button-secondary Enviar PDFs',
 			'field Buscar PDF',
-			'button Solte os PDFs aqui. Só PDFs com texto selecionável.'
+			'button Solte os PDFs aqui. Só PDFs com texto selecionável.',
+			'button-ghost Fechar',
+			'button-ghost ⋯'
 		]);
 		withPdfs.unmount();
 		vi.unstubAllGlobals();
@@ -960,5 +963,200 @@ describe('T-06 Disciplina', () => {
 		// The channel is carrying the events, so the focus asks for nothing.
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		expect(requests).toHaveLength(3);
+	});
+
+	// Apagar PDF (US-12) and the "Fechar" of a refused one (US-10): the row goes from the
+	// list, and what the header counts is read again from the subject.
+
+	/** The 204 of a delete, which carries no body. */
+	const deleted = () => new Response(null, { status: 204 });
+
+	/** Opens the "⋯" of a row and chooses "Apagar PDF", as a student does. */
+	async function chooseDelete(name: string): Promise<void> {
+		const before = modals.length;
+		await fireEvent.click(screen.getByRole('button', { name: `Ações de ${name}` }));
+		await fireEvent.click(await screen.findByRole('button', { name: 'Apagar PDF' }));
+		await waitFor(() => expect(modals.length).toBe(before + 1));
+	}
+
+	const rowNames = () =>
+		[...screen.getByRole('list', { name: 'PDFs' }).querySelectorAll('li .name')].map((el) =>
+			el.textContent?.trim()
+		);
+
+	it('T-06 asks before deleting a PDF', async () => {
+		const items = [document_('aula-01.pdf', { status: 'ready', page_count: 24 })];
+		const requests = stubFetch(...screenAnswers({ items, next_cursor: null }, { ...subject, document_count: 1 }));
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+
+		await chooseDelete('aula-01.pdf');
+
+		// The question names the PDF, and the modal says what goes with it.
+		const modal = modals[0];
+		const said = modal.textContent?.replace(/\s+/g, ' ') ?? '';
+		expect(said).toContain('Apagar "aula-01.pdf"?');
+		expect(said).toContain('Não pode ser desfeito');
+		// Cancelar first and focused, the destructive action to its right.
+		const buttons = [...modal.querySelectorAll('.modal-actions button')].map((b) => b.textContent?.trim());
+		expect(buttons).toEqual(['Cancelar', 'Apagar PDF']);
+		expect(document.activeElement?.textContent?.trim()).toBe('Cancelar');
+
+		// Nothing was asked of the API, and Cancelar leaves the PDF where it is.
+		expect(requests).toHaveLength(2);
+		await fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+		await waitFor(() => expect(screen.queryByText('Apagar "aula-01.pdf"?')).toBeNull());
+		expect(requests).toHaveLength(2);
+		expect(rowNames()).toEqual(['aula-01.pdf']);
+	});
+
+	it('T-06 removes the PDF it deleted', async () => {
+		const gone = document_('aula-01.pdf', { status: 'ready', page_count: 24 });
+		const kept = document_('aula-02-metricas.pdf', { status: 'ready', page_count: 7 });
+		const requests = stubFetch(
+			...screenAnswers({ items: [gone, kept], next_cursor: null }, { ...subject, document_count: 2 }),
+			deleted(),
+			// The count in the header is the subject's, so the screen reads it again.
+			json(200, { ...subject, document_count: 1 })
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		expect(screen.getByRole('heading', { level: 2, name: 'PDFs' }).parentElement?.querySelector('.count')?.textContent).toBe('2');
+
+		await chooseDelete('aula-01.pdf');
+		await fireEvent.click(screen.getByRole('button', { name: 'Apagar PDF' }));
+
+		await waitFor(() => expect(requests).toHaveLength(4));
+		expect(requests[2].method).toBe('DELETE');
+		expect(new URL(requests[2].url).pathname).toBe(`/api/documents/${gone.id}`);
+		await waitFor(() => expect(rowNames()).toEqual(['aula-02-metricas.pdf']));
+		await waitFor(() =>
+			expect(
+				screen.getByRole('heading', { level: 2, name: 'PDFs' }).parentElement?.querySelector('.count')?.textContent
+			).toBe('1')
+		);
+		expect(notice.text).toBe('PDF apagado');
+	});
+
+	// M-03's loading state in docs/wireframes.md: "Botão desabilitado enquanto apaga",
+	// which is what keeps a second click from sending a second delete.
+	it('T-06 disables the delete while it is in flight', async () => {
+		const items = [document_('aula-01.pdf', { status: 'ready', page_count: 24 })];
+		const pending = deferred();
+		const requests = stubFetch(
+			...screenAnswers({ items, next_cursor: null }, { ...subject, document_count: 1 }),
+			pending.promise,
+			json(200, { ...subject, document_count: 0 }),
+			json(200, noDocuments)
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		await chooseDelete('aula-01.pdf');
+
+		const confirm = screen.getByRole('button', { name: 'Apagar PDF' });
+		await fireEvent.click(confirm);
+
+		await waitFor(() => expect(confirm.getAttribute('aria-busy')).toBe('true'));
+		expect((confirm as HTMLButtonElement).disabled).toBe(true);
+		// A second click while it is in flight sends nothing more.
+		await fireEvent.click(confirm);
+		expect(requests).toHaveLength(3);
+
+		pending.resolve(new Response(null, { status: 204 }));
+		await waitFor(() => expect(modals[0].open).toBe(false));
+	});
+
+	it('T-06 reports a delete that failed', async () => {
+		const items = [document_('aula-01.pdf', { status: 'ready', page_count: 24 })];
+		const requests = stubFetch(
+			...screenAnswers({ items, next_cursor: null }, { ...subject, document_count: 1 }),
+			problem(500, 'internal_error'),
+			deleted(),
+			json(200, { ...subject, document_count: 0 }),
+			json(200, noDocuments)
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+
+		await chooseDelete('aula-01.pdf');
+		await fireEvent.click(screen.getByRole('button', { name: 'Apagar PDF' }));
+
+		// The modal stays open with the failure, and the row is still there.
+		await screen.findByText('Não foi possível apagar');
+		expect(modals[0].open).toBe(true);
+		expect(rowNames()).toEqual(['aula-01.pdf']);
+		expect(notice.text).toBe('');
+
+		// "Tentar de novo" sends it again, and this time it goes.
+		await fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+		await waitFor(() => expect(requests).toHaveLength(5));
+		await waitFor(() => expect(modals[0].open).toBe(false));
+	});
+
+	it('T-06 closes a refused PDF without asking', async () => {
+		const refused = document_('aula-01.pdf', { status: 'rejected', rejection_reason: 'scanned' });
+		const kept = document_('aula-02-metricas.pdf', { status: 'ready', page_count: 7 });
+		const requests = stubFetch(
+			...screenAnswers({ items: [refused, kept], next_cursor: null }, { ...subject, document_count: 2 }),
+			deleted(),
+			json(200, { ...subject, document_count: 1 })
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+
+		// No modal: a refused PDF has nothing for the student to lose.
+		expect(modals).toHaveLength(0);
+		await waitFor(() => expect(requests).toHaveLength(4));
+		expect(requests[2].method).toBe('DELETE');
+		expect(new URL(requests[2].url).pathname).toBe(`/api/documents/${refused.id}`);
+		await waitFor(() => expect(rowNames()).toEqual(['aula-02-metricas.pdf']));
+	});
+
+	it('T-06 invites the first PDF after the last one goes', async () => {
+		const only = document_('aula-01.pdf', { status: 'ready', page_count: 24 });
+		const requests = stubFetch(
+			...screenAnswers({ items: [only], next_cursor: null }, { ...subject, document_count: 1 }),
+			deleted(),
+			// The subject has no PDF left, which is what turns the screen around.
+			json(200, { ...subject, document_count: 0 }),
+			json(200, noDocuments)
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+
+		await chooseDelete('aula-01.pdf');
+		await fireEvent.click(screen.getByRole('button', { name: 'Apagar PDF' }));
+
+		await screen.findByText('Envie o primeiro PDF da disciplina');
+		expect(requests).toHaveLength(5);
+		expect(screen.queryByRole('list', { name: 'PDFs' })).toBeNull();
+		expect(screen.queryByRole('heading', { level: 2, name: 'PDFs' })).toBeNull();
+		expect(screen.queryByLabelText('Buscar PDF')).toBeNull();
+		expect(screen.getByRole('button', { name: 'Escolher PDFs' })).toBeTruthy();
+	});
+
+	it('T-06 removes a row from a page it has scrolled to', async () => {
+		const first = document_('aula-01.pdf', { status: 'ready', page_count: 2 });
+		const second = document_('aula-02-metricas.pdf', { status: 'ready', page_count: 7 });
+		const requests = stubFetch(
+			...screenAnswers({ items: [first], next_cursor: 'c1' }, { ...subject, document_count: 2 }),
+			json(200, { items: [second], next_cursor: null }),
+			deleted(),
+			json(200, { ...subject, document_count: 1 })
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		reportVisible();
+		await screen.findByText('aula-02-metricas.pdf');
+
+		await chooseDelete('aula-02-metricas.pdf');
+		await fireEvent.click(screen.getByRole('button', { name: 'Apagar PDF' }));
+
+		// The row of the second page is the list's, and it leaves it without the pages
+		// the student already walked being thrown away.
+		await waitFor(() => expect(rowNames()).toEqual(['aula-01.pdf']));
+		expect(requests).toHaveLength(5);
 	});
 });

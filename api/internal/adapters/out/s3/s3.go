@@ -57,6 +57,18 @@ func (s Store) Put(ctx context.Context, key string, body io.Reader, size int64) 
 	return err
 }
 
+// Delete removes what key holds. A key that is not there answers no error, which is the
+// storage's own behaviour and not a case this adapter maps: DeleteObject of a key that
+// was never there is a success, and that is what lets the removal job of item 0013 be
+// retried after it deleted the object and failed before reporting itself done (door 3).
+// TestStoreDelete asserts both halves against the real storage.
+func (s Store) Delete(ctx context.Context, key string) error {
+	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Bucket: aws.String(s.bucket), Key: aws.String(key),
+	})
+	return err
+}
+
 // Get opens what key holds; the caller closes it.
 func (s Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{

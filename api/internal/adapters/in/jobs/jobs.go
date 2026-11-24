@@ -52,6 +52,7 @@ func Config(o Options) (*river.Config, error) {
 		return nil, err
 	}
 	river.AddWorker(workers, docs)
+	river.AddWorker(workers, &deleteObject{documents: o.Documents})
 	return &river.Config{
 		Queues:                      queues,
 		Workers:                     workers,

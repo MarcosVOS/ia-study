@@ -49,6 +49,18 @@ func (m *memoryStore) Put(_ context.Context, key string, body io.Reader, _ int64
 	return nil
 }
 
+// Delete removes what key holds, and answers no error for a key it does not have, the
+// way the real storage does (item 0013 door 3).
+func (m *memoryStore) Delete(_ context.Context, key string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.fail != nil {
+		return m.fail
+	}
+	delete(m.objects, key)
+	return nil
+}
+
 func (m *memoryStore) Get(_ context.Context, key string) (io.ReadCloser, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

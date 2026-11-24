@@ -191,3 +191,16 @@ func (s *server) GetDocument(ctx context.Context, req GetDocumentRequestObject) 
 	}
 	return GetDocument200JSONResponse(toDocument(doc)), nil
 }
+
+// DeleteDocument deletes the PDF and enqueues the removal of its object (US-12, RNF-23).
+// A PDF of another student, and one already deleted, answer 404 (RF-39, RNF-18).
+func (s *server) DeleteDocument(ctx context.Context, req DeleteDocumentRequestObject) (DeleteDocumentResponseObject, error) {
+	err := s.documents.Delete(ctx, currentUserID(ctx), uuid.UUID(req.DocumentId))
+	if isNotFound(err) {
+		return DeleteDocument404ApplicationProblemPlusJSONResponse(newProblem(ctx, NotFound, "", nil)), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return DeleteDocument204Response{}, nil
+}

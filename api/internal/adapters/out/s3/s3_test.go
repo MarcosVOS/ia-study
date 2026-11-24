@@ -2,6 +2,7 @@ package s3
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -43,5 +44,35 @@ func TestHeadBucketMissing(t *testing.T) {
 func TestHeadBucketUnreachable(t *testing.T) {
 	if err := check(t, storage("http://127.0.0.1:1", bucket)); err == nil {
 		t.Fatal("endpoint where nothing listens succeeded, want an error")
+	}
+}
+
+// TestStoreDelete is item 0013 door 3: the delete takes the object out, and a key that is
+// not there is a success, which is what makes the removal job safe to retry.
+func TestStoreDelete(t *testing.T) {
+	endpoint := startSeaweedFS(t)
+	cfg := storage(endpoint, bucket)
+	store := NewStore(NewClient(cfg), cfg.Bucket)
+	ctx := context.Background()
+	const key = "documents/0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c11.pdf"
+	const body = "%PDF-1.7 a page of text"
+
+	if err := store.Put(ctx, key, strings.NewReader(body), int64(len(body))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Get(ctx, key); err != nil {
+		t.Fatalf("the object was not stored: %v", err)
+	}
+
+	if err := store.Delete(ctx, key); err != nil {
+		t.Fatalf("Delete of the object it holds: %v", err)
+	}
+	if _, err := store.Get(ctx, key); err == nil {
+		t.Error("the object is still there after the delete")
+	}
+
+	// The second delete is the retry of a job that already did the work.
+	if err := store.Delete(ctx, key); err != nil {
+		t.Errorf("Delete of a key that is not there: %v, want no error", err)
 	}
 }

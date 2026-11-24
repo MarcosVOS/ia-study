@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 20,
+  "next_id": 27,
   "lessons": [
     {
       "id": "L-001",
@@ -11,17 +11,19 @@
       "text": "Before a check names the CSS class of a Figma component, read the instance's Variant property in Figma; a look-alike variant passes every copy and order test.",
       "signal": "spec_deviation",
       "scope": "web",
-      "status": "candidate",
+      "status": "confirmed",
       "features": [
-        "password-reset"
+        "password-reset",
+        "delete-document"
       ],
-      "recurrence": 1,
+      "recurrence": 2,
       "harmful": 0,
       "evidence": [
-        "C42, round 1: frame 31:1240 instance 31:1297 Variant=Secondary, check had .button-ghost (web)"
+        "C42, round 1: frame 31:1240 instance 31:1297 Variant=Secondary, check had .button-ghost (web)",
+        "C19 - web/src/routes/(app)/disciplinas/[subject_id]/page.test.ts:639 (web)"
       ],
       "created": "2026-10-28T21:30:47Z",
-      "last_seen": "2026-10-28T21:30:47Z"
+      "last_seen": "2026-11-24T03:03:20Z"
     },
     {
       "id": "L-002",
@@ -209,17 +211,19 @@
       "text": "Before a check cites go test -run with a subtest name, run it and read the count: a pattern that matches no subtest exits 0 with '[no tests to run]', which is a green check with no test behind it.",
       "signal": "gate_fail",
       "scope": "api",
-      "status": "candidate",
+      "status": "confirmed",
       "features": [
-        "documents"
+        "documents",
+        "delete-document"
       ],
-      "recurrence": 1,
+      "recurrence": 2,
       "harmful": 0,
       "evidence": [
-        "api/internal/adapters/in/http/subjects_test.go:537 (api)"
+        "api/internal/adapters/in/http/subjects_test.go:537 (api)",
+        "C13 - .specs/features/delete-document/checks.md:76 (api)"
       ],
       "created": "2026-11-17T22:36:55Z",
-      "last_seen": "2026-11-17T22:36:55Z"
+      "last_seen": "2026-11-22T19:19:50Z"
     },
     {
       "id": "L-013",
@@ -245,17 +249,19 @@
       "text": "Name the Test policy row's file from the code that decides, not from the adapter that runs it: a dispatch moved into the service layer leaves its branch rows with no own-layer proof.",
       "signal": "spec_deviation",
       "scope": "api",
-      "status": "candidate",
+      "status": "confirmed",
       "features": [
-        "documents"
+        "documents",
+        "delete-document"
       ],
-      "recurrence": 1,
+      "recurrence": 2,
       "harmful": 0,
       "evidence": [
-        "api/internal/app/document/document.go:296 (api)"
+        "api/internal/app/document/document.go:296 (api)",
+        "api/internal/adapters/out/postgres/documents_test.go:216 (api)"
       ],
       "created": "2026-11-17T22:36:55Z",
-      "last_seen": "2026-11-17T22:36:55Z"
+      "last_seen": "2026-11-22T19:19:55Z"
     },
     {
       "id": "L-015",
@@ -317,17 +323,19 @@
       "text": "Classify every file the item changes under the Test policy rows, including a shared component that only gains a method",
       "signal": "ac_gap",
       "scope": "web-components",
-      "status": "candidate",
+      "status": "confirmed",
       "features": [
-        "events-channel"
+        "events-channel",
+        "delete-document"
       ],
-      "recurrence": 1,
+      "recurrence": 2,
       "harmful": 0,
       "evidence": [
-        "checks.md Test policy evidence (web-components)"
+        "checks.md Test policy evidence (web-components)",
+        "checks.md Test policy evidence - api/internal/app/account/account.go (api)"
       ],
       "created": "2026-11-20T14:59:44Z",
-      "last_seen": "2026-11-20T14:59:44Z"
+      "last_seen": "2026-11-22T19:19:55Z"
     },
     {
       "id": "L-019",
@@ -335,17 +343,144 @@
       "text": "Open every binding Figma frame in one session before the rate limit, because a frame nobody saw cannot be recorded as checked",
       "signal": "gate_fail",
       "scope": "",
-      "status": "candidate",
+      "status": "confirmed",
       "features": [
-        "events-channel"
+        "events-channel",
+        "delete-document"
       ],
-      "recurrence": 1,
+      "recurrence": 2,
       "harmful": 0,
       "evidence": [
         "verification.md Binding sources"
       ],
       "created": "2026-11-20T14:59:44Z",
-      "last_seen": "2026-11-20T14:59:44Z"
+      "last_seen": "2026-11-22T19:19:55Z"
+    },
+    {
+      "id": "L-020",
+      "key": "surviving_mutant::force the interleaving a concurrency claim names because goroutines started together can still run in sequence and leave the branch they race for asserted by nothing",
+      "text": "Force the interleaving a concurrency claim names, because goroutines started together can still run in sequence and leave the branch they race for asserted by nothing",
+      "signal": "surviving_mutant",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "delete-document"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "api/internal/adapters/out/postgres/documents.go:135 (api)"
+      ],
+      "created": "2026-11-22T19:20:01Z",
+      "last_seen": "2026-11-22T19:20:01Z"
+    },
+    {
+      "id": "L-021",
+      "key": "surviving_mutant::prove an error mapping branch against a double that returns that error because a real dependency which never produces it leaves the branch dead and the proof green either way",
+      "text": "Prove an error-mapping branch against a double that returns that error, because a real dependency which never produces it leaves the branch dead and the proof green either way",
+      "signal": "surviving_mutant",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "delete-document"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "api/internal/adapters/out/s3/s3.go:68 (api)"
+      ],
+      "created": "2026-11-22T19:20:01Z",
+      "last_seen": "2026-11-22T19:20:01Z"
+    },
+    {
+      "id": "L-022",
+      "key": "ac_gap::give every state a wireframe s state table names its own check including a loading state that only disables a button",
+      "text": "Give every state a wireframe's state table names its own check, including a loading state that only disables a button",
+      "signal": "ac_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "delete-document"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "web/src/lib/components/delete-pdf-modal.svelte:81 (web)"
+      ],
+      "created": "2026-11-22T19:20:01Z",
+      "last_seen": "2026-11-22T19:20:01Z"
+    },
+    {
+      "id": "L-023",
+      "key": "spec_precision_gap::map a route s status member to a proof that sends a request not to one that reads the contract document",
+      "text": "Map a route's status member to a proof that sends a request, not to one that reads the contract document",
+      "signal": "spec_precision_gap",
+      "scope": "checks",
+      "status": "candidate",
+      "features": [
+        "delete-document"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C1 - .specs/features/delete-document/checks.md Coverage (checks)"
+      ],
+      "created": "2026-11-22T19:20:01Z",
+      "last_seen": "2026-11-22T19:20:01Z"
+    },
+    {
+      "id": "L-024",
+      "key": "surviving_mutant::a proof that reads with select for update cannot interleave two writers the second blocks until the first commits and then finds no row so the branch after its read is never reached",
+      "text": "A proof that reads with SELECT ... FOR UPDATE cannot interleave two writers: the second blocks until the first commits and then finds no row, so the branch after its read is never reached",
+      "signal": "surviving_mutant",
+      "scope": "postgres",
+      "status": "candidate",
+      "features": [
+        "delete-document"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "R2-F2 - api/internal/adapters/out/postgres/documents_test.go:251 (postgres)"
+      ],
+      "created": "2026-11-22T21:59:58Z",
+      "last_seen": "2026-11-22T21:59:58Z"
+    },
+    {
+      "id": "L-025",
+      "key": "ac_gap::assert the icon of an action the design draws with one because an arrangement expectation compares textcontent and cannot see a glyph that is missing",
+      "text": "Assert the icon of an action the design draws with one, because an arrangement expectation compares textContent and cannot see a glyph that is missing",
+      "signal": "ac_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "delete-document"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "web/src/lib/testing/arrangement.ts:25 (web)"
+      ],
+      "created": "2026-11-24T03:03:24Z",
+      "last_seen": "2026-11-24T03:03:24Z"
+    },
+    {
+      "id": "L-026",
+      "key": "gate_fail::never end a shell proof s exit trap with a command that fails when it has nothing to do such as pkill under set e the trap aborts and the script exits non zero after printing pass",
+      "text": "Never end a shell proof's EXIT trap with a command that fails when it has nothing to do, such as pkill: under set -e the trap aborts and the script exits non-zero after printing PASS",
+      "signal": "gate_fail",
+      "scope": "dev-proofs",
+      "status": "candidate",
+      "features": [
+        "delete-document"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "tests/dev/dev_env_test.sh:1587 (dev-proofs)"
+      ],
+      "created": "2026-11-24T03:19:30Z",
+      "last_seen": "2026-11-24T03:19:30Z"
     }
   ]
 }
