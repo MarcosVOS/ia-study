@@ -5,6 +5,11 @@ Plan: `.specs/features/delete-subject/plan.md`
 
 24 checks in 2 slices · 0 one-way doors · 1 open, of which 0 block
 
+AC 10 and C16 were corrected before the code that closes them: both said the subject was
+read again when the `⋯` menu opened, which contradicts the binding `docs/wireframes.md`
+("M-02 ... Busca as contagens ao abrir") and would have read the subject to rename it too.
+The read moved to AC 11 and C17, where the wireframe puts it.
+
 The open question is the plan's: the Figma MCP refused every call today, so no frame of this
 item was opened in this session. C23 claims what the one frame I could read decides - the
 title row's `⋯` as frame `9:334` draws it, from the PNG recorded in
@@ -75,10 +80,10 @@ Proof: `tests/dev/dev_env_test.sh subject_delete_removes_objects`
 
 ### S2 - the student reads what goes before confirming · 3 files · 70 KB · ~18k
 
-**C16** - The `⋯` of T-06 offers "Renomear" and "Apagar disciplina", in that order, and opening it reads `GET /api/subjects/{subject_id}` again (AC 10)
+**C16** - The `⋯` of T-06 offers "Renomear" and "Apagar disciplina", in that order (AC 10)
 Proof: `npm --prefix web test -- -t "T-06 offers Apagar disciplina in the menu"`
 
-**C17** - Choosing "Apagar disciplina" opens M-02 quoting that subject's name, saying how many PDFs go, that it cannot be undone and that "Renomear" corrects only the name, with "Cancelar" holding the initial focus and the destructive action to its right (AC 11)
+**C17** - Choosing "Apagar disciplina" opens M-02 quoting that subject's name, saying how many PDFs go, that it cannot be undone and that "Renomear" corrects only the name, with "Cancelar" holding the initial focus and the destructive action to its right, and reads `GET /api/subjects/{subject_id}` again for the count it quotes (AC 11)
 Proof: `npm --prefix web test -- -t "T-06 asks before deleting the subject"`
 
 **C18** - The count M-02 quotes follows the subject: several PDFs in the plural, one in the singular, and none with the count clause dropped (AC 11, plan assumption)
@@ -117,6 +122,7 @@ Proof: `tests/dev/dev_env_test.sh web_subject_removal_screens`
 | M-02 states (5) | counting C19 · asking C17 · deleting C22 · failed C21 · succeeded C20 | - |
 | the count M-02 quotes (3) | several PDFs C18 · one PDF C18 · no PDF C18, table-driven over all 3 | - |
 | T-06 `⋯` menu items (2) | "Renomear" C16 · "Apagar disciplina" C16 | - |
+| when M-02's count is read (1) | on M-02 opening C17 | - |
 
 - Claims naming a status code, a route or a response shape: C1, C2, C5, C7, C8, C9, C10, C12, C13 - each has a proof that crosses the HTTP boundary against the contract
 - Claims about what the storage holds: C15 - proven against the real object storage in DEV (ADR-0017)

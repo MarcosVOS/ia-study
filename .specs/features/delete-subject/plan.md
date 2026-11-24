@@ -125,8 +125,8 @@ lands on T-05.
 
 **Acceptance Criteria**
 
-10. WHEN the student opens the `⋯` of T-06 THEN the menu SHALL offer "Renomear" and "Apagar disciplina", in that order, and the screen SHALL read `GET /api/subjects/{subject_id}` again so the count M-02 quotes is the current one.
-11. WHEN the student chooses "Apagar disciplina" THEN M-02 SHALL open quoting that subject's name, saying how many PDFs go, that it cannot be undone, and that "Renomear" is the way to only correct the name, with "Cancelar" holding the initial focus and the destructive action to its right, as `docs/wireframes.md` M-02 draws it.
+10. WHEN the student opens the `⋯` of T-06 THEN the menu SHALL offer "Renomear" and "Apagar disciplina", in that order.
+11. WHEN the student chooses "Apagar disciplina" THEN M-02 SHALL open quoting that subject's name, saying how many PDFs go, that it cannot be undone, and that "Renomear" is the way to only correct the name, with "Cancelar" holding the initial focus and the destructive action to its right, as `docs/wireframes.md` M-02 draws it, and the screen SHALL read `GET /api/subjects/{subject_id}` again so the count it quotes is the current one ("Busca as contagens ao abrir").
 12. WHILE the re-read of criterion 10 is in flight M-02 SHALL show the count as a waiting line instead of a number, and SHALL keep the count the screen already held if that read fails.
 13. WHEN M-02 is confirmed and the API answers `204` THEN the browser SHALL go to T-05, which SHALL list the student's subjects without that one, and the screen SHALL show "Disciplina apagada".
 14. IF the delete fails THEN M-02 SHALL stay open showing "não foi possível apagar" with a "Tentar de novo" that sends it again, and the student SHALL stay on T-06.
@@ -166,6 +166,7 @@ lands on T-05.
 | Surface | Decision | Landing |
 | --- | --- | --- |
 | screen T-06 | the `⋯` menu and what it offers | AC 10, AC 15 |
+| modal M-02 | when the count it quotes is read | AC 11 - on opening, which is where `docs/wireframes.md` puts it ("Busca as contagens ao abrir"), and not on opening the menu, which would read the subject to rename it too |
 | screen T-06 | destructive action confirms before doing it | AC 11 |
 | screen T-06 | loading state while the count is read and while the delete is in flight | AC 12, AC 16 |
 | screen T-06 | error state of the delete | AC 14 |
