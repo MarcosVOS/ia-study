@@ -168,6 +168,30 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: tests/dev/dev_env_test.sh:1587 (dev-proofs)
 - last seen: 2026-11-24T03:19:30Z
 
+### L-027 - When a guard rejects input that an earlier guard already rejects, assert a case that only the last guard can reject
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `maintenance` · harmful: 0
+- features: periodic-cleanup
+- evidence: api/internal/app/maintenance/maintenance.go:163 (maintenance)
+- last seen: 2026-11-24T20:21:58Z
+
+### L-028 - Do not name a library option in a claim unless the proof can read it back; assert its effect instead
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `jobs` · harmful: 0
+- features: periodic-cleanup
+- evidence: C18 (jobs)
+- last seen: 2026-11-24T20:22:06Z
+
+### L-029 - Assert the value a log field carries, not just that the field name is present
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `observability` · harmful: 0
+- features: periodic-cleanup
+- evidence: C19 (observability)
+- last seen: 2026-11-24T20:22:06Z
+
+### L-030 - Every surface the plan's prose promises needs an acceptance criterion, or the build ships only the criterion
+- signal: `spec_deviation` · recurrence: 1 feature(s) · harmful: 0
+- features: periodic-cleanup
+- evidence: .specs/features/periodic-cleanup/plan.md Flow step 7
+- last seen: 2026-11-24T20:22:06Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.
