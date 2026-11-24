@@ -68,3 +68,22 @@ SELECT id, user_id, expires_at, used_at FROM password_resets WHERE token_hash = 
 
 -- name: UsePasswordResets :exec
 UPDATE password_resets SET used_at = $2 WHERE user_id = $1 AND used_at IS NULL;
+
+-- The three database sweeps of the periodic cleanup (item 0015). Each is one statement
+-- scoped by its own time column: what is stale is decided by the WHERE and by nothing
+-- read before it, so a row that goes stale between two runs is taken by the next one.
+
+-- A session unused since before the cutoff: it is already refused at authentication
+-- (RNF-22), and this is what stops it holding a row and a token hash for ever.
+-- name: DeleteIdleSessions :execrows
+DELETE FROM sessions WHERE last_used_at < $1;
+
+-- A link that was used, or that ran out before now: neither can be redeemed again
+-- (RNF-21), and the used one still holds its token hash in the unique index.
+-- name: DeleteFinishedPasswordResets :execrows
+DELETE FROM password_resets WHERE used_at IS NOT NULL OR expires_at < $1;
+
+-- An attempt older than the window the counter of RNF-19 reads. Rows outside it only
+-- ever leave on a successful login, which the address an attacker is guessing never has.
+-- name: DeleteOldLoginAttempts :execrows
+DELETE FROM login_attempts WHERE attempted_at < $1;

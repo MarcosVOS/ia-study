@@ -81,6 +81,33 @@ func (q *Queries) DocumentNameTaken(ctx context.Context, arg DocumentNameTakenPa
 	return exists, err
 }
 
+const existingDocumentIDs = `-- name: ExistingDocumentIDs :many
+SELECT id FROM documents WHERE id = ANY($1::uuid[])
+`
+
+// Which of these ids still have a PDF, for the periodic cleanup to tell an object its
+// PDF owns from one nobody can reach (ADR-0007, item 0015). It belongs to no student:
+// the sweep runs for the system.
+func (q *Queries) ExistingDocumentIDs(ctx context.Context, ids []pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, existingDocumentIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const findDocument = `-- name: FindDocument :one
 SELECT d.id, d.subject_id, d.name, d.status, d.rejection_reason, d.page_count, d.created_at
 FROM documents d JOIN subjects s ON s.id = d.subject_id

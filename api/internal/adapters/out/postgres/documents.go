@@ -165,6 +165,22 @@ func (r documents) IDsOfSubject(ctx context.Context, userID, subjectID uuid.UUID
 	return ids, nil
 }
 
+func (r documents) ExistingIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	keys := make([]pgtype.UUID, len(ids))
+	for i, id := range ids {
+		keys[i] = pgUUID(id)
+	}
+	rows, err := r.q.ExistingDocumentIDs(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		out[i] = row.Bytes
+	}
+	return out, nil
+}
+
 func (r documents) NameTaken(ctx context.Context, subjectID uuid.UUID, name string) (bool, error) {
 	return r.q.DocumentNameTaken(ctx, db.DocumentNameTakenParams{
 		SubjectID: pgUUID(subjectID), Name: name,

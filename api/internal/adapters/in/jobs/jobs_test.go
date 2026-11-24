@@ -28,6 +28,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/app"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
+	"github.com/MarcosVOS/ia-study/api/internal/app/maintenance"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/redact"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
@@ -97,10 +98,11 @@ func newStack(t *testing.T) stack {
 	}))
 
 	client, err := jobs.NewClient(s.pool, jobs.Options{
-		Queues:    map[string]int{"email": 4, "documents": 4},
-		Resets:    account.NewResets(uow, s.mail, "http://localhost:5173"),
-		Documents: documents,
-		Logger:    tel.Logger(),
+		Queues:      map[string]int{"email": 4, "documents": 4},
+		Resets:      account.NewResets(uow, s.mail, "http://localhost:5173"),
+		Documents:   documents,
+		Maintenance: maintenance.New(uow, s.store, nil),
+		Logger:      tel.Logger(),
 	})
 	if err != nil {
 		t.Fatal(err)

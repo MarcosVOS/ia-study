@@ -14,8 +14,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 	"uuid"
 
+	"github.com/MarcosVOS/ia-study/api/internal/app"
 	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
 )
 
@@ -29,6 +31,8 @@ import (
 type memoryStore struct {
 	mu      sync.Mutex
 	objects map[string][]byte
+	// storedAt is when each object was written, which a listing answers.
+	storedAt map[string]time.Time
 	fail    error
 	// beforePut runs at the start of Put, so a test can change the database inside the
 	// window the upload leaves open between reading who owns the subject and writing
@@ -51,8 +55,10 @@ func (m *memoryStore) Put(_ context.Context, key string, body io.Reader, _ int64
 	}
 	if m.objects == nil {
 		m.objects = map[string][]byte{}
+		m.storedAt = map[string]time.Time{}
 	}
 	m.objects[key] = data
+	m.storedAt[key] = time.Now()
 	return nil
 }
 
@@ -76,6 +82,21 @@ func (m *memoryStore) Get(_ context.Context, key string) (io.ReadCloser, error) 
 		return nil, fmt.Errorf("no object under %q", key)
 	}
 	return io.NopCloser(bytes.NewReader(data)), nil
+}
+
+// List answers what the store holds under prefix, with the instant each object was
+// written, which is the shape the periodic cleanup of item 0015 reads.
+func (m *memoryStore) List(_ context.Context, prefix string) ([]app.Object, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []app.Object
+	for key := range m.objects {
+		if strings.HasPrefix(key, prefix) {
+			out = append(out, app.Object{Key: key, ModifiedAt: m.storedAt[key]})
+		}
+	}
+	slices.SortFunc(out, func(a, b app.Object) int { return strings.Compare(a.Key, b.Key) })
+	return out, nil
 }
 
 func (m *memoryStore) keys() []string {

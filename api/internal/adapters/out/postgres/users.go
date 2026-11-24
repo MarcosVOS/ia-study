@@ -172,3 +172,18 @@ func (r users) FindPasswordReset(ctx context.Context, tokenHash []byte, lock boo
 func (r users) UsePasswordResets(ctx context.Context, userID uuid.UUID, at time.Time) error {
 	return r.q.UsePasswordResets(ctx, db.UsePasswordResetsParams{UserID: pgUUID(userID), UsedAt: pgTime(at)})
 }
+
+// The three sweeps of the periodic cleanup (item 0015). Each answers how many rows the
+// statement took, which is what the job reports.
+
+func (r users) DeleteIdleSessions(ctx context.Context, before time.Time) (int64, error) {
+	return r.q.DeleteIdleSessions(ctx, pgTime(before))
+}
+
+func (r users) DeleteFinishedPasswordResets(ctx context.Context, now time.Time) (int64, error) {
+	return r.q.DeleteFinishedPasswordResets(ctx, pgTime(now))
+}
+
+func (r users) DeleteOldLoginAttempts(ctx context.Context, before time.Time) (int64, error) {
+	return r.q.DeleteOldLoginAttempts(ctx, pgTime(before))
+}

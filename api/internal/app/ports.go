@@ -85,6 +85,20 @@ type Users interface {
 	FindPasswordReset(ctx context.Context, tokenHash []byte, lock bool) (r user.PasswordReset, found bool, err error)
 	// UsePasswordResets marks every unused link of the user as used at at.
 	UsePasswordResets(ctx context.Context, userID uuid.UUID, at time.Time) error
+
+	// The three sweeps of the periodic cleanup (item 0015). Each is one statement
+	// scoped by its own time column, and each answers how many rows it took, which is
+	// what the job reports (ADR-0015).
+
+	// DeleteIdleSessions deletes every session last used before at, which is how a
+	// session that expired by RNF-22 stops holding a row and a token hash.
+	DeleteIdleSessions(ctx context.Context, before time.Time) (int64, error)
+	// DeleteFinishedPasswordResets deletes every link already used and every link that
+	// expired before now, both of which can no longer be redeemed (RNF-21).
+	DeleteFinishedPasswordResets(ctx context.Context, now time.Time) (int64, error)
+	// DeleteOldLoginAttempts deletes every attempt older than before, which is outside
+	// the window the counter of RNF-19 ever reads.
+	DeleteOldLoginAttempts(ctx context.Context, before time.Time) (int64, error)
 }
 
 // Subjects is the repository of the Subject aggregate: subjects.
@@ -177,6 +191,11 @@ type Documents interface {
 	// IDsOfSubject lists every PDF of one subject of the student, for the object
 	// removals the deletion of a subject enqueues (US-09, RNF-23).
 	IDsOfSubject(ctx context.Context, userID, subjectID uuid.UUID) ([]uuid.UUID, error)
+	// ExistingIDs answers which of ids still have a row, for the periodic cleanup to
+	// tell an object its PDF owns from one nobody can reach (ADR-0007, item 0015). It
+	// is the only read of this repository that belongs to no student: the sweep runs
+	// for the system.
+	ExistingIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 
 // DocumentPage asks for one page of a subject's PDFs (ADR-0014).
@@ -210,6 +229,16 @@ type ObjectStore interface {
 	// Delete removes what key holds. A key that is not there answers no error, which is
 	// what makes the object removal of US-12 safe to retry (ADR-0007).
 	Delete(ctx context.Context, key string) error
+	// List answers every object whose key starts with prefix, walking every page of the
+	// storage's listing, with the instant the storage holds for each one. It is what
+	// the periodic cleanup sweeps to find an object no PDF owns (item 0015).
+	List(ctx context.Context, prefix string) ([]Object, error)
+}
+
+// Object is one entry of a storage listing: where it is and when it was last written.
+type Object struct {
+	Key        string
+	ModifiedAt time.Time
 }
 
 // TextExtractor reads the text of a PDF held in a local file (ADR-0023): pdftotext runs

@@ -79,3 +79,36 @@ func (s Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	}
 	return out.Body, nil
 }
+
+// listPageSize is how many keys one listing asks for. Zero means the storage decides,
+// which is what runs in production.
+var listPageSize int32
+
+// List answers every object under prefix with the instant the storage holds for it,
+// walking every page of the listing: a bucket with more objects than one page answers
+// is the normal case once a pilot has run for a while, and an orphan past the first
+// page is exactly the one a single-page sweep would keep for ever (item 0015).
+func (s Store) List(ctx context.Context, prefix string) ([]app.Object, error) {
+	var out []app.Object
+	pages := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{
+		Bucket: aws.String(s.bucket), Prefix: aws.String(prefix),
+	}, func(o *s3.ListObjectsV2PaginatorOptions) {
+		// Zero leaves the storage's own page size, which is what production uses; the
+		// pagination test lowers it, because filling a real page would take a thousand
+		// objects to prove one loop.
+		o.Limit = listPageSize
+	})
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, object := range page.Contents {
+			if object.Key == nil || object.LastModified == nil {
+				continue
+			}
+			out = append(out, app.Object{Key: *object.Key, ModifiedAt: *object.LastModified})
+		}
+	}
+	return out, nil
+}
