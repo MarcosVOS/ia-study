@@ -636,7 +636,7 @@ describe('T-06 Disciplina', () => {
 			'button-secondary Enviar PDFs',
 			'field Buscar PDF',
 			'button Solte os PDFs aqui. Só PDFs com texto selecionável.',
-			'button-secondary Fechar',
+			'button-ghost Fechar',
 			'button-ghost ⋯'
 		]);
 		withPdfs.unmount();

@@ -7,6 +7,7 @@
 	import fileText from '#lib/assets/icons/file-text.svg';
 	import fileWarning from '#lib/assets/icons/file-warning.svg';
 	import loader from '#lib/assets/icons/loader.svg';
+	import x from '#lib/assets/icons/x.svg';
 
 	interface Props {
 		name: string;
@@ -80,7 +81,9 @@
 			{/if}
 		</div>
 	{:else if rowState === 'rejected' && close}
-		<button class="button button-secondary" type="button" onclick={close}>Fechar</button>
+		<button class="button button-ghost" type="button" onclick={close}>
+			<img src={x} alt="" width="20" height="20" aria-hidden="true" />Fechar
+		</button>
 	{/if}
 </div>
 

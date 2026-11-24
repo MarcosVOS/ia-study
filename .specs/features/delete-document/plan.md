@@ -156,6 +156,7 @@ RNF-23 for US-05: the rows already go, and now the files do too.
 
 | # | Kind | Question | Until answered |
 | --- | --- | --- | --- |
+| 2 | open | The `⋯` of a ready row: round 3 of the verification opened the `PdfRow` component and read, from the render, the `⋯` as neutral and the "Fechar" as accent, while the code draws the `⋯` with the accent variant the same screen's title row uses. The named variant property of neither layer could be read - the call after the screenshot was refused by the plan's limit - so the `⋯` was left as it is rather than inverted on an inference | nothing in the behaviour; what stays undecided is which variant the row's `⋯` is, until one call reads the layer's variant property. The "Fechar" half of the same finding was concrete and is fixed (C30) |
 | 1 | open | The three binding Figma nodes could not be opened: the account's Starter plan allowed two MCP calls today and refused the third. I read the page structure (which is how I know the file has no frame for any modal) but not `9:334`'s row area, `31:1333` or the `PdfRow` component `6:135` | AC 16 and AC 14 are written from `docs/wireframes.md` and from `PdfRow`'s own comment, which name the `⋯` and the "Fechar" but not their composition. The checks that name a selector of those two controls wait for one frame read, which is one call in the next quota window |
 
 ## Observable

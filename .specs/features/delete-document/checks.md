@@ -3,7 +3,7 @@
 Profile: ui
 Plan: `.specs/features/delete-document/plan.md`
 
-29 checks in 2 slices · 3 one-way doors · 1 open, of which 0 block
+30 checks in 2 slices · 3 one-way doors · 1 open, of which 0 block
 
 Round 1 of the verification failed this set, and the fixes are in it: C13's proof named a
 test that does not exist (`TestDeleteObject/storage_refuses` for what is
@@ -94,6 +94,9 @@ Proof: `npm --prefix web test -- -t "T-06 reports a delete that failed"`
 **C19** - Each state of a row carries the actions the design gives it and no others: `ready` the `⋯`, `rejected` the "Fechar", `uploading` and `processing` neither (AC 16)
 Proof: `npm --prefix web test -- -t "PdfRow carries the actions of each state"`
 
+**C30** - "Fechar" is drawn as the `PdfRow` component of the design draws it: borderless, in the accent, with the ✕ before the label, which is two strokes crossing and not merely some icon (AC 16, Figma `6:135`)
+Proof: `npm --prefix web test -- -t "PdfRow draws Fechar as the design draws it"`
+
 **C20** - "Fechar" on a refused row deletes that PDF with no confirmation asked, and the row leaves the list (AC 13, plan assumption)
 Proof: `npm --prefix web test -- -t "T-06 closes a refused PDF without asking"`
 
@@ -138,6 +141,7 @@ Proof: `tests/dev/dev_env_test.sh account_deletion_removes_objects`
 | what the delete must leave behind (3) | no `documents` row C2 · no `pages` row C2 · exactly one job C3 | - |
 | the job's outcomes (3) | the object is removed C11 · the object was already gone C12 · the storage refuses C13 | - |
 | `ObjectStore.Delete` against the real storage (2) | the key exists C14 · the key does not C14 | - |
+| what the design draws for "Fechar" (3) | the borderless accent variant C30 · the ✕ glyph C30 · the label still reading Fechar C30 | - |
 | row actions per state of `PdfRow` (4) | `ready` carries the `⋯` C19 · `rejected` carries "Fechar" C19 · `uploading` carries neither C19 · `processing` carries neither C19 | - |
 | T-06 after a delete (4) | the row leaves and the count drops C17 · the delete failed C18 · it was the last PDF C21 · the row was on a page scrolled to C22 | - |
 | `remove` decisions, at its own layer (3) | the row is on the first page C22 · on a page it appended C22 · no row matches C22 | - |
@@ -173,7 +177,7 @@ Evidence:
 - `internal/adapters/out/s3`: `Delete` forwards one call and maps nothing - the storage itself answers success for a key that is not there -> instrumentation, and what door 3 relies on is asserted against the real storage anyway (C14). Round 1 found the mapping branch this line used to describe unreachable, and it was removed rather than proven
 - `internal/adapters/in/jobs`'s delete worker: forwards the id to the store and lets the error through -> instrumentation, covered by C11, C12 and C13
 - `web/src/lib/components/paginated-list.svelte`: `remove` decides over 3 rows - the row is on the first page, on a page the list appended, or on none of them - and is not reached across a boundary, so it owes a proof at its own layer with one case per row (C22). Item 0012's verification found exactly this file classified nowhere, and a mutation of its sibling `replace` survived the whole suite
-- `web/src/lib/components/pdf-row.svelte`: which actions each of its four states carries is a mapping table with 4 rows -> decides, proven at its own layer (C19)
+- `web/src/lib/components/pdf-row.svelte`: which actions each of its four states carries is a mapping table with 4 rows -> decides, proven at its own layer (C19), and what each action is drawn as is proven there too (C30). Round 3 of the verification opened the component of the design and found "Fechar" drawn with the bordered neutral variant and no ✕: the arrangement expectation compares `textContent` and the variant class, so it could see neither the missing glyph nor the wrong variant, which is lesson L-001 happening to this item
 - T-06's delete handling: the `⋯` asks and "Fechar" does not, the API answers or fails, the list empties or not - 3 rows -> decides, proven at the screen's layer, which is where the repo proves T-06 (C16 to C21)
 - M-03: a dialog whose buttons call what the screen handed it, with no rule of its own -> entry point that decides nothing, proven at the screen's layer (C16, C18)
 - closest analogue in the repo: `internal/app/document`'s refusal dispatch and `PaginatedList.replace`, both of which ended up needing their own layer after a verification found the end-to-end path standing in for them
