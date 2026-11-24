@@ -2,9 +2,15 @@
 
 **Verdict**: PASS
 **Profile**: ui
-**Diff range**: 32badb5..3dde3db
-**Round**: 4 - scoped
+**Diff range**: 32badb5..2699cde
+**Round**: 5 - scoped
 **Verifier**: independent sub-agent (author != verifier)
+
+**Round 5** accounts for `2699cde`, which changes `tests/dev/dev_env_test.sh` and nothing else: it
+is the fix for the one thing round 4 carried out of the feature. All five DEV proofs the checks
+cite were re-run at the new HEAD **by exit code**, and one fault was injected to show the harness
+can still report a failure - see `## The DEV harness exit status`. Every other section carries from
+`3dde3db`.
 
 Round 3 failed this feature on one thing: the `PdfRow` component of the design draws the refused
 row's action borderless, in the accent, with an ✕ before the label, and the code drew the bordered
@@ -15,32 +21,42 @@ render, injected two faults on the new surface and killed both. Everything else 
 
 One thing is **not** fixed and, after looking at it twice more, I am **not** failing the feature on
 it: the tone of the row's `⋯`. The reasoning is under the Binding sources table and again in
-`## The DEV proof exits 1 on success
+`## The DEV harness exit status
 
-`tests/dev/dev_env_test.sh web_subject_delete_screens` printed `PASS: web_subject_delete_screens`
-and then exited **1**, in both of my runs this round. No assertion failed: `fail()` prints `FAIL:`
-and exits (`tests/dev/dev_env_test.sh:11`), `pass()` only echoes (`:12`), and the runner calls
-`pass "$name"` last (`:1663`, the file’s last line). The non-zero comes from the EXIT trap at
-`tests/dev/dev_env_test.sh:1587`:
+*Verified at `2699cde`. This is the one thing round 4 carried out of the feature, and the only
+thing `2699cde` changes.*
 
-`trap 'cleanup; stop_vite; pkill -f "api/.bin/worker" 2>/dev/null; unset SESSION_COOKIE' EXIT`
+**What round 4 found.** `tests/dev/dev_env_test.sh web_subject_delete_screens` printed
+`PASS: web_subject_delete_screens` and exited **1**, twice. No assertion failed: `fail()` prints
+`FAIL:` and exits (`tests/dev/dev_env_test.sh:11`), `pass()` only echoes (`:12`), and the runner
+calls `pass "$name"` last (`:1663`). The non-zero came from the EXIT trap, under
+`set -euo pipefail` (`:6`): `pkill` answers 1 when nothing matches, `set -e` aborted the trap
+there, and the shell exited 1 on a passing proof. `make test-dev` (`Makefile:70`) is
+`for t in ...; do tests/dev/dev_env_test.sh $t || exit 1; done`, so a passing proof aborted the
+whole DEV suite.
 
-The script runs under `set -euo pipefail` (`:6`). When no `api/.bin/worker` is alive at teardown -
-because `cleanup` already took the stack down, or because the worker was killed earlier - `pkill`
-returns 1, `set -e` aborts the trap there, `unset` never runs, and the shell exits 1 on a passing
-proof. In round 1 the same proof exited 0, which is what makes it worse than a plain failure: the
-exit status depends on whether a process happens to still be alive.
+**What `2699cde` does.** The three traps that kill a worker end their `pkill`s with `|| true`
+(`:1382`, `:1436`, `:1587`), and the six standalone `pkill ... && sleep 1` guards became
+`if pkill ...; then sleep 1; fi`, so the compound carries no status of its own. No product code is
+touched, which is why no fault is owed on the product this round.
 
-It has a consequence beyond this report. `make test-dev` (`Makefile:70`) is
-`for t in ...; do tests/dev/dev_env_test.sh $t || exit 1; done`, so a passing proof aborts the
-whole DEV suite and every proof after it silently never runs.
+**Re-run by exit code, not by the word PASS.** All five DEV proofs the checks cite, each on its own
+stack at `2699cde`:
 
-**It is not this feature’s defect and it does not fail it.** The same trap predates this item:
-`git blame` puts the identical line at `:1382` (`test_web_subject_pdf_ready_live`) and the sibling
-at `:1436` on `2f9cee9`, 2026-11-18, item 0012, and `bbc00bf` copied the pattern into one more
-proof. C25’s own assertions are located, ran and passed twice. The fix is one token in each of the
-three traps - `pkill ... || true`, or moving `unset` ahead of it - and it belongs to whoever owns
-the DEV harness, with the other two traps fixed in the same change.
+| Proof | Checks it carries | Verdict | Exit |
+| --- | --- | --- | --- |
+| `document_delete_removes_object` | C23 | `PASS` | 0 |
+| `document_delete_retries_without_storage` | C13 second clause, C24 | `PASS` | 0 |
+| `account_deletion_removes_objects` | C28 | `PASS` | 0 |
+| `web_subject_delete_screens` | C25 | `PASS` | 0 |
+| `worker_serves_documents_queue` | C15 second assembly | `PASS` | 0 |
+
+**And one fault, because `|| true` on a teardown is exactly the shape of change that can silence a
+failure.** The coordinator judged none was owed, and on the product that is right; on the harness
+itself the risk the fix introduces is that nothing can fail any more, and only an injected failure
+answers it. R5-F1 is in the Faults table: with an assertion of `web_subject_delete_screens` made
+impossible, the proof printed `FAIL: T-06 after the delete` and exited **1**, from the step that
+runs with the fixed trap at `:1587` installed. The failure signal survived the fix.
 
 ## Open, not failing`, so it can be overruled on sight.
 
@@ -121,19 +137,19 @@ Rows marked *carried* were verified at an earlier commit and their files are unt
 | C12 | a job whose object is already gone finishes as done | `-run 'TestDeleteObject/object_already_gone'` PASS | `jobs/document_deletion_test.go:106` | PASS - carried |
 | C13 | a storage that refuses makes the job fail so River retries, and the rows stay deleted | `-run 'TestRemoveObject/storage_refuses'` PASS and the DEV retry proof | `jobs/document_deletion_test.go:128`, `:113-117`; `tests/dev/dev_env_test.sh:1542`, `:1552` | PASS - carried |
 | C14 | the s3 `Delete` removes a key that is there and answers no error for one that is not | `-run 'TestStoreDelete'` PASS against the real storage | `api/internal/adapters/out/s3/s3_test.go:67`, `:70`, `:75` | PASS - carried |
-| C15 | the worker registers the kind in `documents`, in the one config both assemblies build | `-run 'TestConfigRegistersDeleteObjectWorker'` PASS; `worker_serves_documents_queue` exit 0 | `jobs/document_deletion_test.go:146`, `:149`, `:152`, `:168`; `jobs.go:54`, `:69`, `cmd/worker/main.go:61` | PASS - carried |
+| C15 | the worker registers the kind in `documents`, in the one config both assemblies build | `-run 'TestConfigRegistersDeleteObjectWorker'` PASS (carried from `3dde3db`); `tests/dev/dev_env_test.sh worker_serves_documents_queue` at `2699cde`: `PASS` and **exit 0** | `jobs/document_deletion_test.go:146`, `:149`, `:152`, `:168`; `jobs.go:54`, `:69`, `cmd/worker/main.go:61` | PASS - carried |
 | C16 | the `⋯` offers "Apagar PDF" and opens M-03, Cancelar focused, destructive to its right | `-t "T-06 asks before deleting a PDF"` PASS | `page.test.ts:998`, `:1002`, `:1003` | PASS - carried |
 | C17 | confirming takes the row out, drops the count and shows "PDF apagado" | `-t "T-06 removes the PDF it deleted"` PASS | `page.test.ts:1024`, `:1030`, `:1032`, `:1035`, `:1038` | PASS - carried |
 | C18 | a failed delete leaves M-03 open with the message and a retry that resends | `-t "T-06 reports a delete that failed"` PASS | `page.test.ts:1085`, `:1086`, `:1087`, `:1091`, `:1093` | PASS - carried |
 | C21 | deleting the last PDF leaves the invitation with no heading and no search | `-t "T-06 invites the first PDF after the last one goes"` PASS | `page.test.ts:1132`, `:1134`, `:1135`, `:1136`, `:1137` | PASS - carried |
 | C22 | the removal reaches a row on any loaded page, and answers that it found none otherwise | four proofs PASS | `paginated-list.test.ts:130`, `:132`, `:143`, `:145`, `:153`, `:155`; `page.test.ts:1159` | PASS - carried |
 | C29 | while a delete is in flight M-03's destructive button is disabled and busy | `-t "T-06 disables the delete while it is in flight"` PASS | `page.test.ts:1059`, `:1060`, `:1063` | PASS - carried |
-| C23 | in DEV, the row and the object go and the name is free again | `document_delete_removes_object` exit 0 at `3f8ea05` | `tests/dev/dev_env_test.sh:1507`, `:1510`, `:1512`, `:1514`, `:1519` | PASS - carried |
-| C24 | in DEV, with the storage down the PDF leaves at once and the job retries | `document_delete_retries_without_storage` exit 0 at `3f8ea05` | `tests/dev/dev_env_test.sh:1540`, `:1542`, `:1552`, `:1554`-`:1555` | PASS - carried |
-| C25 | in DEV, the browser walks the `⋯` into M-03, the row goes, and the screenshots are written | `tests/dev/dev_env_test.sh web_subject_delete_screens`, run twice: both printed `PASS: web_subject_delete_screens` and `screenshots in /tmp/ia-study-shots`, and both exited **1** from the teardown rather than from an assertion - see `## The DEV proof exits 1 on success` | `tests/dev/dev_env_test.sh:1609` the menu reads `Apagar PDF`, `:1614` the focus is `Cancelar`, `:1622` two rows before, `:1631` one fewer with no new navigation entry, `:1645`-`:1648` the empty screen | PASS |
+| C23 | in DEV, the row and the object go and the name is free again | `tests/dev/dev_env_test.sh document_delete_removes_object` at `2699cde`: `PASS` and **exit 0** | `tests/dev/dev_env_test.sh:1507`, `:1510`, `:1512`, `:1514`, `:1519` | PASS - carried |
+| C24 | in DEV, with the storage down the PDF leaves at once and the job retries | `tests/dev/dev_env_test.sh document_delete_retries_without_storage` at `2699cde`: `PASS` and **exit 0** | `tests/dev/dev_env_test.sh:1540`, `:1542`, `:1552`, `:1554`-`:1555` | PASS - carried |
+| C25 | in DEV, the browser walks the `⋯` into M-03, the row goes, and the screenshots are written | `tests/dev/dev_env_test.sh web_subject_delete_screens` at `2699cde`: `PASS` and **exit 0**. At `3dde3db` the same proof printed `PASS` and exited 1 twice; `2699cde` fixed the teardown and I re-ran it by exit code - see `## The DEV harness exit status` | `tests/dev/dev_env_test.sh:1609` the menu reads `Apagar PDF`, `:1614` the focus is `Cancelar`, `:1622` two rows before, `:1631` one fewer with no new navigation entry, `:1645`-`:1648` the empty screen | PASS |
 | C26 | an account with PDFs enqueues one job per PDF in the same transaction | `-run '.../with_documents'` PASS | `document_deletion_test.go:283`, `:287`, `:290` | PASS - carried |
 | C27 | an account with no PDF enqueues no job | `-run '.../no_documents'` PASS | `document_deletion_test.go:303` | PASS - carried |
-| C28 | in DEV, deleting an account holding two PDFs leaves neither object | `account_deletion_removes_objects` exit 0 at `bbc00bf` | `tests/dev/dev_env_test.sh:1569`, `:1575`, `:1577`-`:1578` | PASS - carried |
+| C28 | in DEV, deleting an account holding two PDFs leaves neither object | `tests/dev/dev_env_test.sh account_deletion_removes_objects` at `2699cde`: `PASS` and **exit 0** | `tests/dev/dev_env_test.sh:1569`, `:1575`, `:1577`-`:1578` | PASS - carried |
 
 **Proof runs this round.** Web, whole suite with `--reporter=verbose`: **17 files, 139 tests, exit
 0**, with `PdfRow draws Fechar as the design draws it` shown by name. Go, whole tree
@@ -184,13 +200,14 @@ rest carry from `3f8ea05`.*
 
 ## Faults injected
 
-Isolated in `git worktree add /tmp/dd-fault4 HEAD --detach`. The real tree's
+Isolated in `git worktree add /tmp/dd-fault5 HEAD --detach` this round, and in `/tmp/dd-fault4` at `3dde3db`. The real tree's
 `git status --porcelain` before this round was the two `.specs` lessons files, and it matched
 after; the scratch worktree was removed. Two faults this round, both on the surface the fix
 created; the rest carry.
 
 | Mutation | Location | Killed |
 | --- | --- | --- |
+| R5-F1: an assertion of the DEV browser proof made impossible - the row count the screen must hold before the delete, `before !== 2` becomes `before !== 3` | `tests/dev/dev_env_test.sh:1622`, in a scratch worktree | yes - `FAIL: T-06 after the delete` and **exit 1**, with the trap `2699cde` rewrote installed and running. The fix did not silence the failure path |
 | R4-F1: the ✕ removed from the button, the label left alone - the exact shape of the defect round 3 found | `web/src/lib/components/pdf-row.svelte:85` | yes - C30's proof FAIL: "the ✕ before the label: expected null not to be null" at `pdf-row.test.ts:73`. **And the same mutant left the arrangement proof green**: `follows the wireframe drawing` passed in all three of its files with the glyph gone, which is the coverage C30 claims to add, measured rather than argued |
 | R4-F2: the variant swapped back, `button-ghost` becomes `button-secondary` | `web/src/lib/components/pdf-row.svelte:84` | yes - C30's proof FAIL: "expected [ 'button', 'button-secondary', …(1) ] to include 'button-ghost'" at `pdf-row.test.ts:70` |
 | R3-F1 (carried from `3f8ea05`): the `404` branch of the service neutralised | `api/internal/app/document/document.go:166-168` | yes - `TestDeleteDocumentService/another` FAIL at `deletes_test.go:90` |
@@ -221,10 +238,9 @@ ghost the code already uses, the renders were showing a value and there is nothi
 
 ## Ranked gaps
 
-None that fail this feature. One thing to carry out of it, which is the repo’s and not this
-item’s: `tests/dev/dev_env_test.sh:1587` and its two siblings at `:1382` and `:1436` exit 1 on a
-passing run whenever no worker survives teardown, which also aborts `make test-dev` at the first
-of them (`Makefile:70`). Every check has a located assertion that settles its claim, every coverage member has a
+None. The one thing round 4 carried out of this feature - the DEV proofs exiting 1 on a passing
+run - is fixed at `2699cde` and verified here by exit code, on all five of them, with an injected
+failure to show the signal still works. Every check has a located assertion that settles its claim, every coverage member has a
 proof, every Test policy row is met, and every mutant injected across four rounds was killed on
 the surface that owns it. The four rounds closed, in order: a check whose proof named a test that
 did not exist; a surviving mutant on the row count; a dead branch in the s3 adapter removed rather
