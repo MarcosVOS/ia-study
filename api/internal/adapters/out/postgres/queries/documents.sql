@@ -81,3 +81,10 @@ WHERE d.subject_id = s.id AND s.user_id = $1 AND d.id = $2;
 -- deleted (RNF-23). Read inside the transaction that deletes the rows, before they go.
 -- name: ListUserDocumentIDs :many
 SELECT d.id FROM documents d JOIN subjects s ON s.id = d.subject_id WHERE s.user_id = $1;
+
+-- Every PDF of one subject of the student, for the jobs that remove their objects when
+-- the subject is deleted (US-09, RNF-23). Read inside the transaction that deletes the
+-- subject, before the cascade takes them.
+-- name: ListSubjectDocumentIDs :many
+SELECT d.id FROM documents d JOIN subjects s ON s.id = d.subject_id
+WHERE s.user_id = $1 AND d.subject_id = $2;

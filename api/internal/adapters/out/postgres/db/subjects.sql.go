@@ -26,6 +26,29 @@ func (q *Queries) CreateSubject(ctx context.Context, arg CreateSubjectParams) er
 	return err
 }
 
+const deleteUserSubject = `-- name: DeleteUserSubject :execrows
+DELETE FROM subjects WHERE user_id = $1 AND id = $2
+`
+
+type DeleteUserSubjectParams struct {
+	UserID pgtype.UUID
+	ID     pgtype.UUID
+}
+
+// The delete of US-09: the row goes and `documents`, and `pages` under them, follow it
+// through the cascades of migration 00006. One statement, scoped to the owner, so there
+// is no window between reading who owns the subject and taking it away: another
+// student's id, an id nobody has and one already deleted all come back as no row
+// deleted (RF-39), and two requests racing each other are told apart by the row the
+// DELETE removed.
+func (q *Queries) DeleteUserSubject(ctx context.Context, arg DeleteUserSubjectParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserSubject, arg.UserID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const findSubject = `-- name: FindSubject :one
 SELECT s.id, s.user_id, s.name,
   (SELECT count(*) FROM documents d WHERE d.subject_id = s.id)::int AS document_count

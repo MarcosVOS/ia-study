@@ -99,6 +99,12 @@ type Subjects interface {
 	Rename(ctx context.Context, userID, id uuid.UUID, name string) (s SubjectDetailRow, found bool, err error)
 	// List returns one page of the student's subjects, in the order of RF-19.
 	List(ctx context.Context, p SubjectPage) ([]SubjectRow, error)
+	// Delete removes the student's subject and, through the cascades, its PDFs and
+	// their pages, in one statement scoped to the owner; deleted reports whether a row
+	// was there to take. False is every way there is not one: another student's id, an
+	// id nobody has, and one a request that got there first already removed (RF-39).
+	// The objects go with the jobs the same transaction enqueues (US-09, RNF-23).
+	Delete(ctx context.Context, userID, id uuid.UUID) (deleted bool, err error)
 }
 
 // SubjectPage asks for one page of a student's subjects (ADR-0014).
@@ -168,6 +174,9 @@ type Documents interface {
 	// IDsOfUser lists every PDF of one student, for the object removals the deletion of
 	// an account enqueues (US-05, RNF-23).
 	IDsOfUser(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+	// IDsOfSubject lists every PDF of one subject of the student, for the object
+	// removals the deletion of a subject enqueues (US-09, RNF-23).
+	IDsOfSubject(ctx context.Context, userID, subjectID uuid.UUID) ([]uuid.UUID, error)
 }
 
 // DocumentPage asks for one page of a subject's PDFs (ADR-0014).

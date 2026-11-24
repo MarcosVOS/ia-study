@@ -205,6 +205,39 @@ func (q *Queries) ListDocuments(ctx context.Context, arg ListDocumentsParams) ([
 	return items, nil
 }
 
+const listSubjectDocumentIDs = `-- name: ListSubjectDocumentIDs :many
+SELECT d.id FROM documents d JOIN subjects s ON s.id = d.subject_id
+WHERE s.user_id = $1 AND d.subject_id = $2
+`
+
+type ListSubjectDocumentIDsParams struct {
+	UserID    pgtype.UUID
+	SubjectID pgtype.UUID
+}
+
+// Every PDF of one subject of the student, for the jobs that remove their objects when
+// the subject is deleted (US-09, RNF-23). Read inside the transaction that deletes the
+// subject, before the cascade takes them.
+func (q *Queries) ListSubjectDocumentIDs(ctx context.Context, arg ListSubjectDocumentIDsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listSubjectDocumentIDs, arg.UserID, arg.SubjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserDocumentIDs = `-- name: ListUserDocumentIDs :many
 SELECT d.id FROM documents d JOIN subjects s ON s.id = d.subject_id WHERE s.user_id = $1
 `

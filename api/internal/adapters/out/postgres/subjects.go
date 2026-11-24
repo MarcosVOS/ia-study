@@ -55,6 +55,13 @@ func (r subjects) Rename(ctx context.Context, userID, id uuid.UUID, name string)
 	}, true, nil
 }
 
+func (r subjects) Delete(ctx context.Context, userID, id uuid.UUID) (bool, error) {
+	rows, err := r.q.DeleteUserSubject(ctx, db.DeleteUserSubjectParams{
+		UserID: pgUUID(userID), ID: pgUUID(id),
+	})
+	return rows > 0, err
+}
+
 func (r subjects) List(ctx context.Context, p app.SubjectPage) ([]app.SubjectRow, error) {
 	// Never nil: an empty array means no search, and the statement takes it as such.
 	terms := p.Terms
