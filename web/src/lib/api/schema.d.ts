@@ -237,7 +237,17 @@ export interface paths {
         get: operations["getSubject"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a subject of the student
+         * @description Deletes the subject and everything under it at once - the PDFs and their
+         *     pages - and creates one job per PDF to remove its object from the storage
+         *     right after (US-09, RNF-23, ADR-0007). It is what "Apagar disciplina" of
+         *     M-02 calls. A subject of another student, and one already deleted, answer
+         *     404 not_found (RF-39, RNF-18). The sessions, questions, answers and reports
+         *     join this deletion through the cascade in item 0017, when those tables
+         *     exist.
+         */
+        delete: operations["deleteSubject"];
         options?: never;
         head?: never;
         /**
@@ -817,6 +827,29 @@ export interface operations {
                     "application/json": components["schemas"]["Subject"];
                 };
             };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteSubject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };
