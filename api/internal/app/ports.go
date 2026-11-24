@@ -159,10 +159,12 @@ type Documents interface {
 	// the transaction that wrote the change, so a transaction that does not commit
 	// notifies nobody, and it reads the status from the row (ADR-0018).
 	NotifyUpdated(ctx context.Context, id uuid.UUID) error
-	// Delete removes the PDF and, through the cascade, its pages; deleted reports
-	// whether a row was there to delete. The object of the storage goes with the job
-	// the same transaction enqueues (US-12, RNF-23).
-	Delete(ctx context.Context, id uuid.UUID) (deleted bool, err error)
+	// Delete removes the student's PDF and, through the cascade, its pages, in one
+	// statement scoped to the owner; deleted reports whether a row was there to take.
+	// False is every way there is not one: another student's id, an id nobody has, and
+	// one a request that got there first already removed (RF-39). The object goes with
+	// the job the same transaction enqueues (US-12, RNF-23).
+	Delete(ctx context.Context, userID, id uuid.UUID) (deleted bool, err error)
 	// IDsOfUser lists every PDF of one student, for the object removals the deletion of
 	// an account enqueues (US-05, RNF-23).
 	IDsOfUser(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)

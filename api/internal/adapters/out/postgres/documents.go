@@ -132,8 +132,10 @@ func (r documents) NotifyUpdated(ctx context.Context, id uuid.UUID) error {
 	return r.q.NotifyDocumentUpdated(ctx, pgUUID(id))
 }
 
-func (r documents) Delete(ctx context.Context, id uuid.UUID) (bool, error) {
-	rows, err := r.q.DeleteDocument(ctx, pgUUID(id))
+func (r documents) Delete(ctx context.Context, userID, id uuid.UUID) (bool, error) {
+	rows, err := r.q.DeleteUserDocument(ctx, db.DeleteUserDocumentParams{
+		UserID: pgUUID(userID), ID: pgUUID(id),
+	})
 	return rows > 0, err
 }
 

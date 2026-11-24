@@ -26,20 +26,6 @@ func (q *Queries) CreateDocument(ctx context.Context, arg CreateDocumentParams) 
 	return err
 }
 
-const deleteDocument = `-- name: DeleteDocument :execrows
-DELETE FROM documents WHERE id = $1
-`
-
-// The delete of US-12: the row goes and `pages` follows it through the cascade of
-// migration 00006. By id alone, because the caller has already read the owner.
-func (q *Queries) DeleteDocument(ctx context.Context, id pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteDocument, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deleteDocumentPages = `-- name: DeleteDocumentPages :exec
 DELETE FROM pages WHERE document_id = $1
 `
@@ -47,6 +33,30 @@ DELETE FROM pages WHERE document_id = $1
 func (q *Queries) DeleteDocumentPages(ctx context.Context, documentID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteDocumentPages, documentID)
 	return err
+}
+
+const deleteUserDocument = `-- name: DeleteUserDocument :execrows
+DELETE FROM documents d
+USING subjects s
+WHERE d.subject_id = s.id AND s.user_id = $1 AND d.id = $2
+`
+
+type DeleteUserDocumentParams struct {
+	UserID pgtype.UUID
+	ID     pgtype.UUID
+}
+
+// The delete of US-12: the row goes and `pages` follows it through the cascade of
+// migration 00006. One statement, scoped to the owner, so there is no window between
+// reading who owns the PDF and taking it away: another student's id, an id nobody has
+// and one already deleted all come back as no row deleted (RF-39), and two requests
+// racing each other are told apart by the row the DELETE removed.
+func (q *Queries) DeleteUserDocument(ctx context.Context, arg DeleteUserDocumentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserDocument, arg.UserID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const documentNameTaken = `-- name: DocumentNameTaken :one

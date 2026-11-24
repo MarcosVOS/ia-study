@@ -170,7 +170,7 @@ func TestDocumentListUsesIndex(t *testing.T) {
 
 // deletableDocument gives a student, a subject and one ready PDF with a page, and the
 // unit of work to reach them through.
-func deletableDocument(t *testing.T) (app.UnitOfWork, *pgxpool.Pool, uuid.UUID) {
+func deletableDocument(t *testing.T) (app.UnitOfWork, *pgxpool.Pool, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	pool := testsupport.Postgres(t)
@@ -189,83 +189,78 @@ func deletableDocument(t *testing.T) (app.UnitOfWork, *pgxpool.Pool, uuid.UUID) 
 		VALUES ($1, $2, 'aula-01.pdf', 'ready', 2)`, documentID, subjectID); err != nil {
 		t.Fatal(err)
 	}
-	return uow, pool, documentID
+	return uow, pool, userID, documentID
 }
 
 // TestDocumentDeleteReportsWhetherARowWentAway: the delete answers what it did, and that
-// answer is what the route turns into a 204 or a 404. A Delete that always claimed to
-// have removed a row would turn a second delete into a 204 and tell the student a PDF
-// went away twice.
+// answer is the only thing the route turns into a 204 or a 404. A delete that always
+// claimed to have removed a row would tell a student a PDF went away twice, and would
+// hand another student's PDF the same success as their own.
 func TestDocumentDeleteReportsWhetherARowWentAway(t *testing.T) {
 	ctx := context.Background()
-	uow, _, documentID := deletableDocument(t)
+	uow, _, userID, documentID := deletableDocument(t)
 
-	var first, second, never bool
-	if err := uow.Do(ctx, func(ctx context.Context, tx app.Tx) (err error) {
-		first, err = tx.Documents().Delete(ctx, documentID)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := uow.Do(ctx, func(ctx context.Context, tx app.Tx) (err error) {
-		second, err = tx.Documents().Delete(ctx, documentID)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := uow.Do(ctx, func(ctx context.Context, tx app.Tx) (err error) {
-		never, err = tx.Documents().Delete(ctx, uuid.NewV7())
-		return err
-	}); err != nil {
-		t.Fatal(err)
+	deleted := func(t *testing.T, owner, id uuid.UUID) bool {
+		t.Helper()
+		var out bool
+		if err := uow.Do(ctx, func(ctx context.Context, tx app.Tx) (err error) {
+			out, err = tx.Documents().Delete(ctx, owner, id)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return out
 	}
 
-	if !first {
+	// Another student's id, while the row is still there: scoped to the owner in the
+	// statement itself, so no read can disagree with it (RF-39).
+	if deleted(t, uuid.NewV7(), documentID) {
+		t.Error("another student's delete reported a deletion")
+	}
+	if !deleted(t, userID, documentID) {
 		t.Error("the delete of the row that was there reported no deletion")
 	}
-	if second {
+	if deleted(t, userID, documentID) {
 		t.Error("the second delete of the same id reported a deletion, so a 404 would answer 204")
 	}
-	if never {
+	if deleted(t, userID, uuid.NewV7()) {
 		t.Error("the delete of an id nobody has reported a deletion")
 	}
 }
 
-// TestDocumentDeleteUnderInterleavedTransactions is the race of two students' tabs, made
-// deterministic: both transactions read the row before either deletes it, so what tells
-// them apart is the delete itself and not the read.
+// TestDocumentDeleteUnderInterleavedTransactions is the race of two tabs of the same
+// student, with nothing serialising them before the delete: both transactions reach the
+// statement together, and the row lock inside it is what tells them apart. The loser is
+// the case the service turns into a 404, and a delete that always reported success would
+// give it a 204 and a second object removal.
 func TestDocumentDeleteUnderInterleavedTransactions(t *testing.T) {
 	ctx := context.Background()
-	uow, pool, documentID := deletableDocument(t)
+	uow, pool, userID, documentID := deletableDocument(t)
 
-	read := make(chan struct{}, 2)
-	both := make(chan struct{})
+	ready := make(chan struct{}, 2)
+	go_ := make(chan struct{})
 	results := make([]bool, 2)
 	var wg sync.WaitGroup
 	for i := range results {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_ = uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
-				// Both see the row...
-				if _, found, err := tx.Documents().LockByID(ctx, documentID); err == nil && !found {
-					return nil
-				} else if err != nil {
-					return err
-				}
-				read <- struct{}{}
-				<-both
-				// ...and only one of them takes it away.
-				deleted, err := tx.Documents().Delete(ctx, documentID)
+			if err := uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
+				// Both transactions are open and inside the unit of work before either
+				// runs the statement, so neither waits on anything the other read.
+				ready <- struct{}{}
+				<-go_
+				deleted, err := tx.Documents().Delete(ctx, userID, documentID)
 				results[i] = deleted
 				return err
-			})
+			}); err != nil {
+				t.Error(err)
+			}
 		}()
 	}
-	// LockByID holds a row lock until its transaction ends, so only one of the two can
-	// be inside the read at a time; the second reads after the first commits.
-	<-read
-	close(both)
+	<-ready
+	<-ready
+	close(go_)
 	wg.Wait()
 
 	if results[0] == results[1] {
@@ -318,7 +313,7 @@ func TestDocumentDeleteAndJobAreOneTransaction(t *testing.T) {
 
 	refused := errors.New("the rest of the request failed")
 	err = uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
-		deleted, err := tx.Documents().Delete(ctx, documentID)
+		deleted, err := tx.Documents().Delete(ctx, userID, documentID)
 		if err != nil {
 			return err
 		}
@@ -347,7 +342,7 @@ func TestDocumentDeleteAndJobAreOneTransaction(t *testing.T) {
 	// The same two writes, committed: the rows go, the pages follow through the cascade
 	// and exactly one removal is queued.
 	if err := uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
-		if _, err := tx.Documents().Delete(ctx, documentID); err != nil {
+		if _, err := tx.Documents().Delete(ctx, userID, documentID); err != nil {
 			return err
 		}
 		return tx.Jobs().Enqueue(ctx, appdocument.DeleteObject{DocumentID: documentID})

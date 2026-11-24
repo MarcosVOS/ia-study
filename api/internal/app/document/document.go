@@ -155,15 +155,11 @@ func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (domain.Documen
 // deleted (RF-39).
 func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	return s.uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
-		if _, found, err := tx.Documents().FindByID(ctx, userID, id); err != nil {
-			return err
-		} else if !found {
-			return domain.ErrNotFound
-		}
-		// The delete decides and not the read above: two requests can both see the row,
-		// and the one whose DELETE removes it is the one that succeeds, because the
-		// other waits on the row lock and then affects nothing.
-		deleted, err := tx.Documents().Delete(ctx, id)
+		// The delete decides, with no read in front of it to disagree with: whoever
+		// removes the row is the one that succeeds, and every way there is no row to
+		// remove - another student's, nobody's, or one a request that got there first
+		// already took - is the same answer.
+		deleted, err := tx.Documents().Delete(ctx, userID, id)
 		if err != nil {
 			return err
 		}

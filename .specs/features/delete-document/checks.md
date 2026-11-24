@@ -55,7 +55,7 @@ Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestDocumentDelete
 **C7** - A `document_id` that is not a UUID answers `400 malformed_request` (validation)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestDeleteDocument/malformed_id' -count=1`
 
-**C8** - Two deletes of the same PDF at the same time answer `204` once and `404` once, and leave exactly one job; what tells the two apart is the delete and not the read before it (concurrency)
+**C8** - Two deletes of the same PDF at the same time answer `204` once and `404` once, and leave exactly one job: the delete is one statement with no read in front of it, so what tells the two apart is the row one of them removed (concurrency)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestDeleteDocument/race' -count=1`
 Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestDocumentDeleteUnderInterleavedTransactions' -count=1`
 
@@ -167,10 +167,10 @@ rows add. They are the same four rows items 0011 and 0012 built under.
 
 Evidence:
 
-- `internal/app/document`'s delete: the owner decides between a `404` and a deletion, and the deletion carries the enqueue - 2 rows, reached across the HTTP boundary -> decides, proven at the boundary (C2, C5, C6) **and** at its own layer, where the service itself is called (C2, C5 and C6 each carry a `TestDeleteDocumentService` proof). The round-1 verification found this row unmet: the own-layer proof it cited drove the ports directly and nothing in the tree called `Service.Delete`
-- `internal/adapters/out/postgres/documents.go`: `Delete` turns the row count into the answer that decides a `204` from a `404` - 2 rows, not reached across a boundary from its own package -> decides, proven at its own layer (C6, C8). A mutation that always reported a deletion survived round 1 because only the boundary tests covered it
+- `internal/app/document`'s delete: one row removed means the enqueue, none means `ErrNotFound` - 2 rows, reached across the HTTP boundary -> decides, proven at the boundary (C2, C5, C6) **and** at its own layer, where the service itself is called (C2, C5 and C6 each carry a `TestDeleteDocumentService` proof). Round 1 found this row unmet, and round 2 found the `ErrNotFound` row unreachable in every proof: the service read the owner before deleting, and that read answered first in every case a test could produce. The read is gone - the statement is scoped to the owner - so the branch is now the only decision and every not-found case exercises it
+- `internal/adapters/out/postgres/documents.go`: `Delete` is one statement scoped to the owner, and the row count it reports is what decides a `204` from a `404` - 2 rows -> decides, proven at its own layer over all four ways there is no row (another student's, nobody's, already deleted, lost the race) in C6 and C8. A mutation that always reported a deletion survived round 1 because only the boundary tests covered it
 - `internal/app/account`'s deletion: it reads the student's PDFs and enqueues one removal each, in the transaction that deletes the rows - 2 rows, zero PDFs and some -> decides, proven at the boundary (C26, C27), which is the only place the account deletion can be driven from
-- `internal/adapters/out/s3`: `Delete` maps the storage's "no such key" onto success and every other failure onto an error - 2 rows -> decides, proven at its own layer against the real storage (C14)
+- `internal/adapters/out/s3`: `Delete` forwards one call and maps nothing - the storage itself answers success for a key that is not there -> instrumentation, and what door 3 relies on is asserted against the real storage anyway (C14). Round 1 found the mapping branch this line used to describe unreachable, and it was removed rather than proven
 - `internal/adapters/in/jobs`'s delete worker: forwards the id to the store and lets the error through -> instrumentation, covered by C11, C12 and C13
 - `web/src/lib/components/paginated-list.svelte`: `remove` decides over 3 rows - the row is on the first page, on a page the list appended, or on none of them - and is not reached across a boundary, so it owes a proof at its own layer with one case per row (C22). Item 0012's verification found exactly this file classified nowhere, and a mutation of its sibling `replace` survived the whole suite
 - `web/src/lib/components/pdf-row.svelte`: which actions each of its four states carries is a mapping table with 4 rows -> decides, proven at its own layer (C19)
