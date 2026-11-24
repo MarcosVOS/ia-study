@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
@@ -28,6 +29,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/app"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
+	"github.com/MarcosVOS/ia-study/api/internal/app/maintenance"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/redact"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
@@ -65,6 +67,9 @@ type stack struct {
 	spans     *tracetest.InMemoryExporter
 	metrics   *sdkmetric.ManualReader
 	completed <-chan *river.Event
+	// client is the worker's River client, for a test that needs a second run of a job
+	// the scheduler only queues once.
+	client *river.Client[pgx.Tx]
 }
 
 func newStack(t *testing.T) stack {
@@ -97,14 +102,16 @@ func newStack(t *testing.T) stack {
 	}))
 
 	client, err := jobs.NewClient(s.pool, jobs.Options{
-		Queues:    map[string]int{"email": 4, "documents": 4},
-		Resets:    account.NewResets(uow, s.mail, "http://localhost:5173"),
-		Documents: documents,
-		Logger:    tel.Logger(),
+		Queues:      map[string]int{"email": 4, "documents": 4},
+		Resets:      account.NewResets(uow, s.mail, "http://localhost:5173"),
+		Documents:   documents,
+		Maintenance: maintenance.New(uow, s.store, nil),
+		Logger:      tel.Logger(),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.client = client
 	completed, unsubscribe := client.Subscribe(river.EventKindJobCompleted)
 	t.Cleanup(unsubscribe)
 	s.completed = completed

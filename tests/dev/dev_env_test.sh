@@ -1766,6 +1766,139 @@ test_web_subject_removal_screens() {
 	echo "screenshots in $dir"
 }
 
+# The periodic cleanup of item 0015, in the DEV stack. The worker schedules it by itself
+# on the documents queue (ADR-0008, rule 7): nothing here enqueues anything.
+
+# cleanups_done: how many maintenance.cleanup jobs have finished so far. The DEV database
+# keeps what earlier runs left, so a proof waits for one more than it started with and
+# never for "at least one".
+cleanups_done() {
+	psql_dev "SELECT count(*) FROM river_job WHERE kind = 'maintenance.cleanup'
+		AND queue = 'documents' AND state = 'completed'"
+}
+
+# wait_cleanup <baseline> <seconds>: waits until one more cleanup than baseline has
+# finished.
+wait_cleanup() {
+	local i done_
+	for ((i = 0; i < $2 * 2; i++)); do
+		done_="$(cleanups_done)"
+		[ "${done_:-0}" -gt "$1" ] && return 0
+		sleep 0.5
+	done
+	fail "no new maintenance.cleanup finished in $2 s (done: $(cleanups_done), baseline: $1)"
+}
+
+# The worker schedules the cleanup by itself, and the three database sweeps take what is
+# past its window while the fresh row beside it stays (item 0015, C21).
+#
+# The stack is brought up in two steps on purpose: the rows this proof ages are exactly
+# what the cleanup deletes, and the worker runs one as it starts (RunOnStart), so a test
+# that wrote them with the worker already up would be racing its own subject.
+test_maintenance_runs_on_schedule() {
+	if pkill -f "api/.bin/worker" 2>/dev/null; then sleep 1; fi
+	load_env
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	start_go api
+	wait_code "$(health_url api)/readyz" 200 20
+
+	local jar subject idle link
+	jar="$(mktemp)"
+	subject="$(events_subject "$jar")"
+	[ -n "$subject" ] || fail "no student to age rows for"
+
+	# One row on each side of every window, each tracked by its own id: the DEV database
+	# is the developer's own and may already hold anything, so a global count would be
+	# measuring somebody else's rows. The student's own session is the fresh one.
+	idle="$(uuidgen | tr 'A-Z' 'a-z')"
+	link="$(uuidgen | tr 'A-Z' 'a-z')"
+	psql_dev "INSERT INTO sessions (id, user_id, token_hash, last_used_at)
+		SELECT '$idle', id, decode(replace(gen_random_uuid()::text, '-', ''), 'hex'),
+		now() - interval '31 days' FROM users LIMIT 1" >/dev/null
+	psql_dev "INSERT INTO password_resets (id, user_id, token_hash, expires_at)
+		SELECT '$link', id, decode(replace(gen_random_uuid()::text, '-', ''), 'hex'),
+		now() - interval '2 hours' FROM users LIMIT 1" >/dev/null
+	psql_dev "DELETE FROM login_attempts WHERE email IN ('stale@x.com', 'fresh@x.com')" >/dev/null
+	psql_dev "INSERT INTO login_attempts (email, attempted_at)
+		VALUES ('stale@x.com', now() - interval '16 minutes'), ('fresh@x.com', now())" >/dev/null
+
+	[ "$(psql_dev "SELECT count(*) FROM sessions WHERE id = '$idle'")" = 1 ] ||
+		fail "the idle session was not written"
+	[ "$(psql_dev "SELECT count(*) FROM password_resets WHERE id = '$link'")" = 1 ] ||
+		fail "the expired link was not written"
+
+	# Only now does the scheduler exist: RunOnStart puts the first cleanup in the queue
+	# as the worker starts, and nothing else enqueues anything.
+	local before
+	before="$(cleanups_done)"
+	start_go worker
+	wait_code "$(health_url worker)/readyz" 200 20
+	wait_cleanup "$before" 30
+
+	[ "$(psql_dev "SELECT count(*) FROM sessions WHERE id = '$idle'")" = 0 ] ||
+		fail "the session idle for 31 days is still there"
+	[ "$(psql_dev "SELECT count(*) FROM password_resets WHERE id = '$link'")" = 0 ] ||
+		fail "the expired link is still there"
+	[ "$(psql_dev "SELECT count(*) FROM login_attempts WHERE email = 'stale@x.com'")" = 0 ] ||
+		fail "the attempt from 16 minutes ago is still there"
+
+	# And what is inside its window stays: the student's own session, and the attempt of
+	# a moment ago.
+	[ "$(psql_dev "SELECT count(*) FROM login_attempts WHERE email = 'fresh@x.com'")" = 1 ] ||
+		fail "a login attempt inside the window was deleted"
+	[ "$(http_code "http://${API_HTTP_ADDR}/api/subjects/$subject" -b "$jar")" = 200 ] ||
+		fail "the student's own session was deleted by the cleanup"
+}
+
+# What the sweep must never take, against the real storage: an object a PDF owns, and an
+# orphan that is younger than the 24 h of ADR-0007 - which every orphan is, minutes after
+# an upload (item 0015, C14).
+#
+# The objects are written before the worker starts, for the same reason the sweep proof
+# above does it: the cleanup runs as the worker starts, and the next one is an hour away.
+test_maintenance_keeps_the_objects_it_must() {
+	if pkill -f "api/.bin/worker" 2>/dev/null; then sleep 1; fi
+	load_env
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	start_go api
+	wait_code "$(health_url api)/readyz" 200 20
+
+	local jar subject owned orphan before
+	jar="$(mktemp)"
+	subject="$(events_subject "$jar")"
+	# The upload writes the object and the row; the text extraction is the worker's and
+	# is not what this proof is about, so the PDF stays processing and still owns its
+	# object.
+	owned="$(events_pdf "$jar" "$subject" 2)"
+	[ "$(object_code "$owned")" = 200 ] || fail "the upload stored no object for $owned"
+	[ "$(psql_dev "SELECT count(*) FROM documents WHERE id = '$owned'")" = 1 ] ||
+		fail "the upload wrote no row for $owned"
+
+	# An object with no row at all, written straight to the storage, as the upload would
+	# leave behind if the database write failed (ADR-0007).
+	orphan="$(uuidgen | tr 'A-Z' 'a-z')"
+	printf '%%PDF-1.7 orphan' | curl -sf -X PUT --data-binary @- $(s3_signed) \
+		"$S3_ENDPOINT/$S3_BUCKET/documents/$orphan.pdf" >/dev/null ||
+		fail "the orphan object was not stored"
+	[ "$(object_code "$orphan")" = 200 ] || fail "the orphan object is not in the bucket"
+	[ "$(psql_dev "SELECT count(*) FROM documents WHERE id = '$orphan'")" = 0 ] ||
+		fail "the orphan has a row, so it is not an orphan"
+
+	before="$(cleanups_done)"
+	start_go worker
+	wait_code "$(health_url worker)/readyz" 200 20
+	wait_cleanup "$before" 30
+
+	# Both stay: one has its PDF, and the other is minutes old. A sweep that took either
+	# would be destroying a student's file.
+	[ "$(object_code "$owned")" = 200 ] || fail "the object of a PDF that exists was deleted"
+	[ "$(object_code "$orphan")" = 200 ] || fail "an orphan younger than 24 h was deleted"
+	[ "$(psql_dev "SELECT count(*) FROM documents WHERE id = '$owned'")" = 1 ] ||
+		fail "the PDF row went away with the cleanup"
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"

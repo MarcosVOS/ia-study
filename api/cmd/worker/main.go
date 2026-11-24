@@ -20,6 +20,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/smtp"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
+	"github.com/MarcosVOS/ia-study/api/internal/app/maintenance"
 	"github.com/MarcosVOS/ia-study/api/internal/config"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 )
@@ -58,11 +59,13 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	store := s3.NewStore(storage, cfg.Storage.Bucket)
 	queue, err := jobs.NewClient(pool, jobs.Options{
-		Queues:    cfg.Queues,
-		Resets:    account.NewResets(uow, mailer, cfg.WebBaseURL),
-		Documents: document.New(uow, s3.NewStore(storage, cfg.Storage.Bucket), pdftotext.Extractor{}),
-		Logger:    tel.Logger(),
+		Queues:      cfg.Queues,
+		Resets:      account.NewResets(uow, mailer, cfg.WebBaseURL),
+		Documents:   document.New(uow, store, pdftotext.Extractor{}),
+		Maintenance: maintenance.New(uow, store, nil),
+		Logger:      tel.Logger(),
 	})
 	if err != nil {
 		return err

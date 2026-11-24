@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/jobs"
+	"github.com/MarcosVOS/ia-study/api/internal/app"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
 )
@@ -115,6 +116,7 @@ type refusingStore struct{ err error }
 func (r refusingStore) Put(context.Context, string, io.Reader, int64) error { return r.err }
 func (r refusingStore) Get(context.Context, string) (io.ReadCloser, error)  { return nil, r.err }
 func (r refusingStore) Delete(context.Context, string) error                { return r.err }
+func (r refusingStore) List(context.Context, string) ([]app.Object, error)  { return nil, r.err }
 
 func TestRemoveObject(t *testing.T) {
 	t.Run("storage_refuses", func(t *testing.T) {

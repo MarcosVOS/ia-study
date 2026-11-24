@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 27,
+  "next_id": 31,
   "lessons": [
     {
       "id": "L-001",
@@ -481,6 +481,78 @@
       ],
       "created": "2026-11-24T03:19:30Z",
       "last_seen": "2026-11-24T03:19:30Z"
+    },
+    {
+      "id": "L-027",
+      "key": "surviving_mutant::when a guard rejects input that an earlier guard already rejects assert a case that only the last guard can reject",
+      "text": "When a guard rejects input that an earlier guard already rejects, assert a case that only the last guard can reject",
+      "signal": "surviving_mutant",
+      "scope": "maintenance",
+      "status": "candidate",
+      "features": [
+        "periodic-cleanup"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "api/internal/app/maintenance/maintenance.go:163 (maintenance)"
+      ],
+      "created": "2026-11-24T20:21:58Z",
+      "last_seen": "2026-11-24T20:21:58Z"
+    },
+    {
+      "id": "L-028",
+      "key": "ac_gap::do not name a library option in a claim unless the proof can read it back assert its effect instead",
+      "text": "Do not name a library option in a claim unless the proof can read it back; assert its effect instead",
+      "signal": "ac_gap",
+      "scope": "jobs",
+      "status": "candidate",
+      "features": [
+        "periodic-cleanup"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C18 (jobs)"
+      ],
+      "created": "2026-11-24T20:22:06Z",
+      "last_seen": "2026-11-24T20:22:06Z"
+    },
+    {
+      "id": "L-029",
+      "key": "spec_precision_gap::assert the value a log field carries not just that the field name is present",
+      "text": "Assert the value a log field carries, not just that the field name is present",
+      "signal": "spec_precision_gap",
+      "scope": "observability",
+      "status": "candidate",
+      "features": [
+        "periodic-cleanup"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C19 (observability)"
+      ],
+      "created": "2026-11-24T20:22:06Z",
+      "last_seen": "2026-11-24T20:22:06Z"
+    },
+    {
+      "id": "L-030",
+      "key": "spec_deviation::every surface the plan s prose promises needs an acceptance criterion or the build ships only the criterion",
+      "text": "Every surface the plan's prose promises needs an acceptance criterion, or the build ships only the criterion",
+      "signal": "spec_deviation",
+      "scope": "",
+      "status": "candidate",
+      "features": [
+        "periodic-cleanup"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        ".specs/features/periodic-cleanup/plan.md Flow step 7"
+      ],
+      "created": "2026-11-24T20:22:06Z",
+      "last_seen": "2026-11-24T20:22:06Z"
     }
   ]
 }

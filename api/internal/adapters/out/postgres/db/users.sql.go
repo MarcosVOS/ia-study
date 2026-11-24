@@ -86,6 +86,52 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
 	return err
 }
 
+const deleteFinishedPasswordResets = `-- name: DeleteFinishedPasswordResets :execrows
+DELETE FROM password_resets WHERE used_at IS NOT NULL OR expires_at < $1
+`
+
+// A link that was used, or that ran out before now: neither can be redeemed again
+// (RNF-21), and the used one still holds its token hash in the unique index.
+func (q *Queries) DeleteFinishedPasswordResets(ctx context.Context, expiresAt pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteFinishedPasswordResets, expiresAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteIdleSessions = `-- name: DeleteIdleSessions :execrows
+
+DELETE FROM sessions WHERE last_used_at < $1
+`
+
+// The three database sweeps of the periodic cleanup (item 0015). Each is one statement
+// scoped by its own time column: what is stale is decided by the WHERE and by nothing
+// read before it, so a row that goes stale between two runs is taken by the next one.
+// A session unused since before the cutoff: it is already refused at authentication
+// (RNF-22), and this is what stops it holding a row and a token hash for ever.
+func (q *Queries) DeleteIdleSessions(ctx context.Context, lastUsedAt pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteIdleSessions, lastUsedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteOldLoginAttempts = `-- name: DeleteOldLoginAttempts :execrows
+DELETE FROM login_attempts WHERE attempted_at < $1
+`
+
+// An attempt older than the window the counter of RNF-19 reads. Rows outside it only
+// ever leave on a successful login, which the address an attacker is guessing never has.
+func (q *Queries) DeleteOldLoginAttempts(ctx context.Context, attemptedAt pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldLoginAttempts, attemptedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteSession = `-- name: DeleteSession :exec
 DELETE FROM sessions WHERE id = $1
 `

@@ -88,3 +88,9 @@ SELECT d.id FROM documents d JOIN subjects s ON s.id = d.subject_id WHERE s.user
 -- name: ListSubjectDocumentIDs :many
 SELECT d.id FROM documents d JOIN subjects s ON s.id = d.subject_id
 WHERE s.user_id = $1 AND d.subject_id = $2;
+
+-- Which of these ids still have a PDF, for the periodic cleanup to tell an object its
+-- PDF owns from one nobody can reach (ADR-0007, item 0015). It belongs to no student:
+-- the sweep runs for the system.
+-- name: ExistingDocumentIDs :many
+SELECT id FROM documents WHERE id = ANY(sqlc.arg(ids)::uuid[]);

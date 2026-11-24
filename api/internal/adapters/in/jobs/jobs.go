@@ -23,6 +23,7 @@ import (
 
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
+	"github.com/MarcosVOS/ia-study/api/internal/app/maintenance"
 )
 
 // Retention keeps completed, cancelled and discarded jobs (ADR-0008, rule 6).
@@ -34,7 +35,11 @@ type Options struct {
 	Queues    map[string]int
 	Resets    *account.Resets
 	Documents *document.Service
-	Logger    *slog.Logger
+	// Maintenance runs the periodic cleanup (item 0015). Without it the task is not
+	// scheduled at all, rather than scheduled onto a worker with nothing behind it:
+	// a process that cannot run the cleanup must not be the one that queues it.
+	Maintenance *maintenance.Service
+	Logger      *slog.Logger
 }
 
 // Config is the River configuration of the worker. It fails when a worker of a queue it
@@ -53,12 +58,18 @@ func Config(o Options) (*river.Config, error) {
 	}
 	river.AddWorker(workers, docs)
 	river.AddWorker(workers, &deleteObject{documents: o.Documents})
+	river.AddWorker(workers, &cleanup{maintenance: o.Maintenance, logger: o.Logger})
+	var periodic []*river.PeriodicJob
+	if o.Maintenance != nil {
+		periodic = append(periodic, cleanupPeriodicJob())
+	}
 	return &river.Config{
 		Queues:                      queues,
 		Workers:                     workers,
 		CompletedJobRetentionPeriod: Retention,
 		CancelledJobRetentionPeriod: Retention,
 		DiscardedJobRetentionPeriod: Retention,
+		PeriodicJobs:                periodic,
 		Middleware:                  []rivertype.Middleware{river.WorkerMiddlewareFunc(traced)},
 		Logger:                      o.Logger,
 	}, nil
