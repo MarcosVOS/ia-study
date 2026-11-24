@@ -33,7 +33,7 @@ type memoryStore struct {
 	objects map[string][]byte
 	// storedAt is when each object was written, which a listing answers.
 	storedAt map[string]time.Time
-	fail    error
+	fail     error
 	// beforePut runs at the start of Put, so a test can change the database inside the
 	// window the upload leaves open between reading who owns the subject and writing
 	// the row (item 0014, C13).
