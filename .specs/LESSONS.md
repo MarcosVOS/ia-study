@@ -8,17 +8,39 @@
 
 Corroborated across multiple features. Safe to apply as guidance.
 
-_none_
+### L-001 - Before a check names the CSS class of a Figma component, read the instance's Variant property in Figma; a look-alike variant passes every copy and order test.
+- signal: `spec_deviation` · recurrence: 2 feature(s) · scope: `web` · harmful: 0
+- features: password-reset, delete-document
+- evidence: C42, round 1: frame 31:1240 instance 31:1297 Variant=Secondary, check had .button-ghost (web) (+1 more)
+- last seen: 2026-11-24T03:03:20Z
+
+### L-012 - Before a check cites go test -run with a subtest name, run it and read the count: a pattern that matches no subtest exits 0 with '[no tests to run]', which is a green check with no test behind it.
+- signal: `gate_fail` · recurrence: 2 feature(s) · scope: `api` · harmful: 0
+- features: documents, delete-document
+- evidence: api/internal/adapters/in/http/subjects_test.go:537 (api) (+1 more)
+- last seen: 2026-11-22T19:19:50Z
+
+### L-014 - Name the Test policy row's file from the code that decides, not from the adapter that runs it: a dispatch moved into the service layer leaves its branch rows with no own-layer proof.
+- signal: `spec_deviation` · recurrence: 2 feature(s) · scope: `api` · harmful: 0
+- features: documents, delete-document
+- evidence: api/internal/app/document/document.go:296 (api) (+1 more)
+- last seen: 2026-11-22T19:19:55Z
+
+### L-018 - Classify every file the item changes under the Test policy rows, including a shared component that only gains a method
+- signal: `ac_gap` · recurrence: 2 feature(s) · scope: `web-components` · harmful: 0
+- features: events-channel, delete-document
+- evidence: checks.md Test policy evidence (web-components) (+1 more)
+- last seen: 2026-11-22T19:19:55Z
+
+### L-019 - Open every binding Figma frame in one session before the rate limit, because a frame nobody saw cannot be recorded as checked
+- signal: `gate_fail` · recurrence: 2 feature(s) · harmful: 0
+- features: events-channel, delete-document
+- evidence: verification.md Binding sources
+- last seen: 2026-11-22T19:19:55Z
 
 ## Candidates (under observation - do NOT load as guidance yet)
 
 Seen once or not yet corroborated. Tracked, not trusted.
-
-### L-001 - Before a check names the CSS class of a Figma component, read the instance's Variant property in Figma; a look-alike variant passes every copy and order test.
-- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
-- features: password-reset
-- evidence: C42, round 1: frame 31:1240 instance 31:1297 Variant=Secondary, check had .button-ghost (web)
-- last seen: 2026-10-28T21:30:47Z
 
 ### L-002 - A component that draws its border with box-shadow must restore the focus ring in its own :focus-visible rule, with a test that requires it for every such variant.
 - signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
@@ -80,22 +102,10 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: C16 - api/internal/app/account/deletion_test.go:137 (postgres)
 - last seen: 2026-10-29T15:09:15Z
 
-### L-012 - Before a check cites go test -run with a subtest name, run it and read the count: a pattern that matches no subtest exits 0 with '[no tests to run]', which is a green check with no test behind it.
-- signal: `gate_fail` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
-- features: documents
-- evidence: api/internal/adapters/in/http/subjects_test.go:537 (api)
-- last seen: 2026-11-17T22:36:55Z
-
 ### L-013 - A count that filters by status needs a case with rows of another status in the same subject, or dropping the filter leaves every assertion green.
 - signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
 - features: documents
 - evidence: api/internal/adapters/out/postgres/db/subjects.sql.go:63 (api)
-- last seen: 2026-11-17T22:36:55Z
-
-### L-014 - Name the Test policy row's file from the code that decides, not from the adapter that runs it: a dispatch moved into the service layer leaves its branch rows with no own-layer proof.
-- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
-- features: documents
-- evidence: api/internal/app/document/document.go:296 (api)
 - last seen: 2026-11-17T22:36:55Z
 
 ### L-015 - A new migration takes over 'the last migration' from the previous item's test: run the whole package, not only the proofs a check names, because a regression inside an unnamed existing test is invisible to a per-proof run.
@@ -116,17 +126,47 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: plan.md Assumptions row 1
 - last seen: 2026-11-20T14:59:44Z
 
-### L-018 - Classify every file the item changes under the Test policy rows, including a shared component that only gains a method
-- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web-components` · harmful: 0
-- features: events-channel
-- evidence: checks.md Test policy evidence (web-components)
-- last seen: 2026-11-20T14:59:44Z
+### L-020 - Force the interleaving a concurrency claim names, because goroutines started together can still run in sequence and leave the branch they race for asserted by nothing
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: delete-document
+- evidence: api/internal/adapters/out/postgres/documents.go:135 (api)
+- last seen: 2026-11-22T19:20:01Z
 
-### L-019 - Open every binding Figma frame in one session before the rate limit, because a frame nobody saw cannot be recorded as checked
-- signal: `gate_fail` · recurrence: 1 feature(s) · harmful: 0
-- features: events-channel
-- evidence: verification.md Binding sources
-- last seen: 2026-11-20T14:59:44Z
+### L-021 - Prove an error-mapping branch against a double that returns that error, because a real dependency which never produces it leaves the branch dead and the proof green either way
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: delete-document
+- evidence: api/internal/adapters/out/s3/s3.go:68 (api)
+- last seen: 2026-11-22T19:20:01Z
+
+### L-022 - Give every state a wireframe's state table names its own check, including a loading state that only disables a button
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: delete-document
+- evidence: web/src/lib/components/delete-pdf-modal.svelte:81 (web)
+- last seen: 2026-11-22T19:20:01Z
+
+### L-023 - Map a route's status member to a proof that sends a request, not to one that reads the contract document
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `checks` · harmful: 0
+- features: delete-document
+- evidence: C1 - .specs/features/delete-document/checks.md Coverage (checks)
+- last seen: 2026-11-22T19:20:01Z
+
+### L-024 - A proof that reads with SELECT ... FOR UPDATE cannot interleave two writers: the second blocks until the first commits and then finds no row, so the branch after its read is never reached
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `postgres` · harmful: 0
+- features: delete-document
+- evidence: R2-F2 - api/internal/adapters/out/postgres/documents_test.go:251 (postgres)
+- last seen: 2026-11-22T21:59:58Z
+
+### L-025 - Assert the icon of an action the design draws with one, because an arrangement expectation compares textContent and cannot see a glyph that is missing
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: delete-document
+- evidence: web/src/lib/testing/arrangement.ts:25 (web)
+- last seen: 2026-11-24T03:03:24Z
+
+### L-026 - Never end a shell proof's EXIT trap with a command that fails when it has nothing to do, such as pkill: under set -e the trap aborts and the script exits non-zero after printing PASS
+- signal: `gate_fail` · recurrence: 1 feature(s) · scope: `dev-proofs` · harmful: 0
+- features: delete-document
+- evidence: tests/dev/dev_env_test.sh:1587 (dev-proofs)
+- last seen: 2026-11-24T03:19:30Z
 
 ## Quarantined (failed when applied - ignore)
 

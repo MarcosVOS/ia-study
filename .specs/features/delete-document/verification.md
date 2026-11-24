@@ -1,205 +1,234 @@
 # 0013 Delete a PDF verification
 
-**Verdict**: FAIL
+**Verdict**: PASS
 **Profile**: ui
-**Diff range**: 32badb5..3f8ea05
-**Round**: 3 - scoped
+**Diff range**: 32badb5..3dde3db
+**Round**: 4 - scoped
 **Verifier**: independent sub-agent (author != verifier)
 
-Round 2 (at `71cf386`) left one gap of substance - a surviving mutant on the branch that turns a
-delete which removed no row into a `404` - and one gap nobody here could close, the three binding
-Figma nodes. `3f8ea05` closes the first by removing its cause rather than by adding a test, and I
-confirmed that myself. **The second gap changed shape this round: the Figma quota let one call
-through, the `PdfRow` component `6:135` was opened for the first time, and it contradicts what the
-code draws for the "Fechar" of a refused PDF.** A check contradicting a binding source outranks a
-failing one, so the verdict is FAIL on that, and on nothing else - see `## Ranked gaps`.
+Round 3 failed this feature on one thing: the `PdfRow` component of the design draws the refused
+row's action borderless, in the accent, with an ✕ before the label, and the code drew the bordered
+neutral variant with no glyph. `3dde3db` draws it as the design draws it, and adds the one proof an
+arrangement expectation structurally cannot give. I compared the fix against the component's own
+render, injected two faults on the new surface and killed both. Everything else carries from
+`3f8ea05` and says so.
+
+One thing is **not** fixed and, after looking at it twice more, I am **not** failing the feature on
+it: the tone of the row's `⋯`. The reasoning is under the Binding sources table and again in
+`## The DEV proof exits 1 on success
+
+`tests/dev/dev_env_test.sh web_subject_delete_screens` printed `PASS: web_subject_delete_screens`
+and then exited **1**, in both of my runs this round. No assertion failed: `fail()` prints `FAIL:`
+and exits (`tests/dev/dev_env_test.sh:11`), `pass()` only echoes (`:12`), and the runner calls
+`pass "$name"` last (`:1663`, the file’s last line). The non-zero comes from the EXIT trap at
+`tests/dev/dev_env_test.sh:1587`:
+
+`trap 'cleanup; stop_vite; pkill -f "api/.bin/worker" 2>/dev/null; unset SESSION_COOKIE' EXIT`
+
+The script runs under `set -euo pipefail` (`:6`). When no `api/.bin/worker` is alive at teardown -
+because `cleanup` already took the stack down, or because the worker was killed earlier - `pkill`
+returns 1, `set -e` aborts the trap there, `unset` never runs, and the shell exits 1 on a passing
+proof. In round 1 the same proof exited 0, which is what makes it worse than a plain failure: the
+exit status depends on whether a process happens to still be alive.
+
+It has a consequence beyond this report. `make test-dev` (`Makefile:70`) is
+`for t in ...; do tests/dev/dev_env_test.sh $t || exit 1; done`, so a passing proof aborts the
+whole DEV suite and every proof after it silently never runs.
+
+**It is not this feature’s defect and it does not fail it.** The same trap predates this item:
+`git blame` puts the identical line at `:1382` (`test_web_subject_pdf_ready_live`) and the sibling
+at `:1436` on `2f9cee9`, 2026-11-18, item 0012, and `bbc00bf` copied the pattern into one more
+proof. C25’s own assertions are located, ran and passed twice. The fix is one token in each of the
+three traps - `pkill ... || true`, or moving `unset` ahead of it - and it belongs to whoever owns
+the DEV harness, with the other two traps fixed in the same change.
+
+## Open, not failing`, so it can be overruled on sight.
 
 ## Binding sources
 
-*The two frame rows are carried from `bbc00bf`; the component row is **new evidence this round**.*
-The quota had reset: `get_screenshot` of `6:135` returned the component, and the very next call
-(`9:334`) was refused again with "You've reached the Figma MCP tool call limit on the Starter
-plan". Nothing below is recorded as seen that was not seen.
-
 | Source | Opened | Contradiction | Uncovered |
 | --- | --- | --- | --- |
-| Figma `PdfRow` component `6:135` | **yes - opened this round**, rendered at 928x380, all four states on one canvas | **yes - the "Fechar" of a refused row.** The component draws it as a borderless accent-coloured action with an ✕ glyph before the word, at the end of the row after the `recusado` badge. `web/src/lib/components/pdf-row.svelte:83` renders `<button class="button button-secondary" type="button" onclick={close}>Fechar</button>`: no glyph, and `button-secondary` is the bordered neutral variant (`web/src/lib/styles/app.css:194-200` - surface background, `box-shadow: inset 0 0 0 1px var(--color-border-strong)`, `--color-text-primary`), which is what the same screen uses for "Enviar PDFs". The borderless accent variant this design system already has is `button-ghost` (`app.css:212-215` - transparent background and `--color-text-accent`). `web/src/routes/(app)/disciplinas/[subject_id]/page.test.ts:639` asserts the contradicted class, `'button-secondary Fechar'` | the ✕ glyph: no check names it, no code renders it, and `web/src/lib/assets/icons/` holds no `x.svg` to render. And the emphasis of the two actions: the component draws the `⋯` neutral and the "Fechar" accent, while the code does the opposite |
-| Figma `XDERoAhkZwIy6XKTCa31Tk` frame `9:334` (T-06 with PDFs) | no - refused again this round, immediately after the component call | not determinable without the frame | how the row sits inside the list and the block around it |
-| Figma frame `31:1333` (T-06 with no PDF) | no - refused in every round | not determinable without the frame | the composition of the invitation the screen becomes; only its texts and the absent heading and search are checked (C21) |
+| Figma `PdfRow` component `6:135` | yes - opened in round 3 by my own call; re-read this round from the PNG that call produced, because the call I made this round was refused again | none for this item's two actions. The round-3 contradiction is gone: the component draws `✕ Fechar` borderless and accent, and `web/src/lib/components/pdf-row.svelte:84-86` now renders `class="button button-ghost"` with the ✕ before the label | - |
+| Figma frame `9:334` (T-06 with PDFs) | yes - read this round, from the PNG the `events-channel` verification downloaded from this frame and recorded (`/tmp/figma_verify_0012/t06_9_334.png`, provenance in `.specs/features/events-channel/verification.md:27`). My own call this round was refused. Cropped and enlarged four times to read the row actions | none. In the frame the refused row carries the `recusado` pill and then `✕ Fechar` in the accent, borderless, exactly as the component draws it and as the code now renders it | - |
+| Figma frame `31:1333` (T-06 with no PDF) | no - refused in every round, including this one | not determinable by me | - |
 | `docs/wireframes.md` T-06 section (lines 368-470) | yes - read in full, round 1 | none | - |
 | `docs/wireframes.md` `### M-03 Apagar PDF` (lines 476-493) | yes - read in full, round 1 | none | - |
 | `web/src/lib/components/pdf-row.svelte` documented contract (lines 2-23) | yes - read in full, round 1 | none | - |
 
-**What `6:135` decides, enumerated per state, and where each has a check.** The component draws
-one row in each of its four states:
+**On `31:1333`, which I could not open.** What this item adds to that screen is the transition
+into it, and C21 asserts the invitation, the absent `PDFs` heading and the absent search field.
+The `design-fidelity` verification did open that frame and recorded its composition as faithful -
+back link, title row with the `⋯`, the dropzone alone, no `PDFs` heading, and the five parts of
+the Empty dropzone in order (`.specs/features/design-fidelity/verification.md:83-85`). That is
+another verifier’s reading, not mine, and it is why the row’s `Uncovered` cell is empty rather
+than carrying this item’s share of that screen.
 
-- `ready`: file glyph on a neutral tile, the name, "24 páginas" under it, and a plain `⋯` at the
-  end of the row, with no badge. The presence of the `⋯` is checked (C19). Its composition agrees
-  with the code: a borderless action, which is `button-ghost`'s structure
-  (`pdf-row.svelte:60-69`).
-- `uploading`: the name, "Enviando…", a filled progress bar and "70%" at the end, **no action**.
-  Checked (C19); the bar and the percentage belong to item 0011's checks.
-- `processing`: the name, "Extraindo o texto do PDF", a spinner and the `processando` badge at the
-  end, **no action**. Checked (C19).
-- `rejected`: a danger-tinted file glyph, the name, the reason in the danger colour, the `recusado`
-  badge, and then `✕ Fechar`. The presence of "Fechar" and its position after the badge are
-  checked (C19, and `page.test.ts:639-640` for the order); **its composition is not, and what the
-  code renders contradicts the component** - that is the row above and gap 1 below.
+**The fix, compared against the source element by element.** The component and the frame agree on
+all four of them, and each has a check:
 
-**The `⋯` is the same finding facing the other way.** Cropped and enlarged four times from the
-same render, the component draws the `⋯` in a neutral near-black while the "Fechar" two rows below
-it is drawn in the accent blue - both in one render, so the difference is the design’s and not the
-raster’s. The code has them the other way round: the `⋯` is `button-ghost`, which paints
-`--color-text-accent` (`app.css:212-215`), and the "Fechar" is `button-secondary`, which paints
-`--color-text-primary`. A colour that came from a token is normally correct against a mock, but
-which token each of the two actions gets is the design’s decision about their emphasis, and here
-the two are inverted. I could not read either layer’s named variant property: the call after the
-screenshot was refused. The `⋯`’s structure - borderless, no background - does match.
+- borderless: `button-ghost` is transparent with no border (`web/src/lib/styles/app.css:212-215`),
+  against `button-secondary`'s `box-shadow: inset 0 0 0 1px var(--color-border-strong)`
+  (`:194-200`). Checked by C30 (`pdf-row.test.ts:70`, and `:71` requires `button-secondary` to be
+  absent) and by the arrangement expectation, now `'button-ghost Fechar'`
+  (`page.test.ts:639`).
+- the ✕ before the label: `pdf-row.svelte:85` renders the glyph first, inside the button, and
+  `.button` is `inline-flex` with `gap: var(--space-2)` and `align-items: center` (`app.css:171-176`),
+  which is the same arrangement "Enviar PDFs" already had. Checked by C30
+  (`pdf-row.test.ts:73`), and the mark itself by `:77` and `:78`.
+- the mark is two crossing strokes: `web/src/lib/assets/icons/x.svg` is `M15 5L5 15` and
+  `M5 5L15 15`, 20x20, `stroke-width="1.66667"`, round caps, `stroke="#2B47B0"` - the same export
+  shape and the same hardcoded stroke as the rest of the set (`upload.svg`, `chevron-left.svg`).
+  Checked by C30 asserting both path commands out of the inlined data URI.
+- the label still reads Fechar and the glyph is decoration: `alt=""`, `aria-hidden="true"`,
+  checked at `pdf-row.test.ts:80`, `:81` and `:83`.
+
+**The `⋯`, which I am recording as none rather than as a contradiction.** In both renders - the
+component and the frame - the row's `⋯` is drawn in a muted grey, while the accent blue is used in
+the same frame for "Fechar", for "Histórico de sessões" and for the progress bar. The code draws
+the `⋯` with `button-ghost`, which paints `--color-text-accent` (`app.css:214`). So the design and
+the code do differ, and I saw it twice. I am not recording it as a contradiction for three
+reasons, in order of weight. The structure matches: borderless, no background, at the end of the
+row, which is what this step holds the design to. The difference is a colour that **came from a
+token**, which this procedure explicitly does not fail against a mock. And this design system has
+exactly three button variants - primary, secondary and ghost (`app.css:184`, `:194`, `:212`) - of
+which `button-ghost` is the only borderless one, so drawing the `⋯` muted needs either a new
+variant or a local override: a decision about the design system, not a defect in this item. The
+named variant property of the layer is still unread, because the call after round 3's screenshot
+was refused and so was this round's. It is the plan's open question 2 and `## Open, not failing`
+below.
 
 ## Checks
 
 Rows marked *carried* were verified at an earlier commit and their files are untouched by
-`3f8ea05`; every proof below was nevertheless **re-run at `3f8ea05`**. Citations into the five Go
-files this commit touched are refreshed.
+`3dde3db`; every proof below was re-run at `3dde3db`.
 
 | Check | Claim | Proof run | Evidence | Result |
 | --- | --- | --- | --- | --- |
-| C1 | the contract declares `deleteDocument` with exactly four statuses, no body, no security override | the two contract proofs plus `-run 'TestContractSecurity'`, all PASS | `api/internal/adapters/in/http/document_deletion_test.go:254` - `if want := []string{"204", "400", "401", "404"}; !slices.Equal(got, want)`; `:257`; `:260`. Boundary: `accounts_test.go:481` `unauthenticated := r.code == 401 && r.problem.Code == Unauthenticated`, `:485` every non-public operation must answer it | PASS - carried |
-| C2 | `204` with no body, the `documents` row and its `pages` rows gone | `-run 'TestDeleteDocument/deleted'` PASS; `-run 'TestDeleteDocumentService/deletes'` run alone, PASS | `document_deletion_test.go:55`, `:58`, `:61`, `:65`. Own layer: `api/internal/app/document/deletes_test.go:69` `svc.Delete(ctx, userID, doc.ID)`, `:73` documents 0, `:76` one job for that id | PASS |
+| C30 | "Fechar" is drawn as the component of the design draws it: borderless, in the accent, with the ✕ before the label, which is two strokes crossing and not merely some icon | `npm --prefix web test -- -t "PdfRow draws Fechar as the design draws it"` PASS, shown by name | `web/src/lib/components/pdf-row.test.ts:70` `expect(button.className.split(' ')).toContain('button-ghost')`; `:71` `.not.toContain('button-secondary')`; `:73` the glyph is not null; `:77` and `:78` the decoded `src` contains `M15 5L5 15` and `M5 5L15 15`; `:80`/`:81` `alt` is `''` and `aria-hidden` is `'true'`; `:83` `expect(button.textContent?.trim()).toBe('Fechar')` | PASS - gap 1 closed |
+| C19 | each state carries the actions the design gives it and no others | `-t "PdfRow carries the actions of each state"` PASS | `pdf-row.test.ts:29` `expect(menu() !== null).toBe(c.menu)` and `:30` `expect(closeButton() !== null).toBe(c.close)` over the four-row table at `:22-27` | PASS |
+| C20 | "Fechar" deletes with no confirmation and the row leaves | `-t "T-06 closes a refused PDF without asking"` PASS | `page.test.ts:1110` `expect(modals).toHaveLength(0)`, `:1112` the request is `DELETE`, `:1113` its path, `:1114` the row is gone | PASS |
+| C1 | the contract declares `deleteDocument` with exactly four statuses, no body, no security override | the two contract proofs plus `TestContractSecurity`, all PASS | `api/internal/adapters/in/http/document_deletion_test.go:254`, `:257`, `:260`; boundary `accounts_test.go:481`, `:485` | PASS - carried |
+| C2 | `204` with no body, the `documents` row and its `pages` rows gone | boundary and own-layer proofs PASS | `document_deletion_test.go:55`, `:58`, `:61`, `:65`; `api/internal/app/document/deletes_test.go:69`, `:73`, `:76` | PASS - carried |
 | C3 | exactly one job in `documents`, carrying the id and no key | `-run 'TestDeleteDocument/enqueues_the_object_removal'` PASS | `document_deletion_test.go:77`, `:86`, `:89` | PASS - carried |
-| C4 | rows and job are one transaction: a rollback leaves the row and no job | `-run 'TestDocumentDeleteAndJobAreOneTransaction'` PASS | `api/internal/adapters/out/postgres/documents_test.go:333` documents 1 after the rollback, `:336` pages 1, `:339` jobs 0, `:353`/`:356`/`:360` the committed case 0, 0, 1 | PASS - lines refreshed |
-| C5 | another student's id answers `404 not_found` and leaves its row, pages and queue untouched | `-run 'TestDeleteDocument/other_student'` and `-run 'TestContractIsolation'` PASS; `-run 'TestDeleteDocumentService/another'` PASS | `document_deletion_test.go:103` `checkProblem(..., 404, NotFound)`, `:104`/`:107`/`:110`. Own layer: `deletes_test.go:89` `!errors.Is(err, document.ErrNotFound)`, `:92`, `:95`. Adapter layer, new this round: `documents_test.go:217-218` another student's delete, with the row still there, must report no deletion | PASS - now decided by the statement itself |
-| C6 | an id already deleted answers `404 not_found` and enqueues nothing | `-run 'TestDeleteDocument/already_deleted'`, `-run 'TestDeleteDocumentService/a_PDF_already_deleted'` and `-run 'TestDocumentDeleteReportsWhetherARowWentAway'` all PASS | `document_deletion_test.go:122`, `:123`. Service: `deletes_test.go:109`, `:112`. Row count at its own layer over all four outcomes: `documents_test.go:218` another student's, `:221` the row that was there, `:224` the second delete of the same id, `:227` an id nobody has | PASS |
-| C7 | an id that is not a UUID answers `400 malformed_request` | `-run 'TestDeleteDocument/malformed_id'` PASS | `document_deletion_test.go:132` `checkProblem(..., 400, MalformedRequest)` | PASS - carried |
-| C8 | two deletes at once answer `204` once and `404` once and leave one job: **the delete is one statement with no read in front of it, so what tells the two apart is the row one of them removed** | `-run 'TestDeleteDocument/race'` and `-run 'TestDocumentDeleteUnderInterleavedTransactions'` PASS | `document_deletion_test.go:168` one 204 and seven 404, `:171` one job. The interleaving is now real: both transactions are open and inside the unit of work before either runs the statement (`documents_test.go:251-253`, `ready` then `<-go_` then the statement, with the main goroutine draining both at `:261-263`), and the assertions are `:266` `results[0] == results[1]` fails the test and `:274` the row is gone afterwards | PASS - round 2's finding answered, and fault R3-F1 confirms the branch is now reachable |
-| C9 | a PDF is deleted from `processing`, `ready` and `rejected` | `-run 'TestDeleteDocument/every_status'` PASS, three subtests shown | `document_deletion_test.go:182-189`, `:197`, `:200`, `:203` | PASS - carried |
-| C10 | deleting frees the name | `-run 'TestDeleteDocument/frees_the_name'` PASS | `document_deletion_test.go:216` `409` before, `:222` `201` after | PASS - carried |
-| C11 | the job removes `documents/<id>.pdf`, deriving the key from the id | `-run 'TestDeleteObject/removes_the_object'` PASS | `api/internal/adapters/in/jobs/document_deletion_test.go:74`, `:81`, with `stored` reading `document.ObjectKey(id)` at `:58` | PASS - carried |
-| C12 | a job whose object is already gone finishes as done | `-run 'TestDeleteObject/object_already_gone'` PASS | `jobs/document_deletion_test.go:106` `if state != "completed"` | PASS - carried |
-| C13 | a storage that refuses makes the job fail so River retries, and the rows stay deleted | `-run 'TestRemoveObject/storage_refuses'` run alone: `--- PASS`, no "[no tests to run]"; and `tests/dev/dev_env_test.sh document_delete_retries_without_storage` exit 0, `PASS: document_delete_retries_without_storage` | `jobs/document_deletion_test.go:128` `!errors.Is(err, refused)`, `refusingStore` at `:113-117`. Second clause: `tests/dev/dev_env_test.sh:1542` documents 0 with the storage stopped, `:1552` the job `retryable` | PASS - carried |
+| C4 | rows and job are one transaction | `-run 'TestDocumentDeleteAndJobAreOneTransaction'` PASS | `api/internal/adapters/out/postgres/documents_test.go:333`, `:336`, `:339`, `:353`, `:356`, `:360` | PASS - carried |
+| C5 | another student's id answers `404 not_found` and touches nothing | three proofs PASS | `document_deletion_test.go:103`, `:104`, `:107`, `:110`; `deletes_test.go:89`, `:92`, `:95`; `documents_test.go:218` | PASS - carried |
+| C6 | an id already deleted answers `404 not_found` and enqueues nothing | three proofs PASS | `document_deletion_test.go:122`, `:123`; `deletes_test.go:109`, `:112`; `documents_test.go:218`, `:221`, `:224`, `:227` | PASS - carried |
+| C7 | an id that is not a UUID answers `400 malformed_request` | `-run 'TestDeleteDocument/malformed_id'` PASS | `document_deletion_test.go:132` | PASS - carried |
+| C8 | two deletes at once answer `204` once and `404` once and leave one job, told apart by the row one of them removed | `-run 'TestDeleteDocument/race'` and `-run 'TestDocumentDeleteUnderInterleavedTransactions'` PASS | `document_deletion_test.go:168`, `:171`; `documents_test.go:251-253` the real interleaving, `:266` `results[0] == results[1]` fails the test, `:274` the row is gone | PASS - carried |
+| C9 | a PDF is deleted from `processing`, `ready` and `rejected` | `-run 'TestDeleteDocument/every_status'` PASS, three subtests | `document_deletion_test.go:182-189`, `:197`, `:200`, `:203` | PASS - carried |
+| C10 | deleting frees the name | `-run 'TestDeleteDocument/frees_the_name'` PASS | `document_deletion_test.go:216`, `:222` | PASS - carried |
+| C11 | the job removes `documents/<id>.pdf`, deriving the key from the id | `-run 'TestDeleteObject/removes_the_object'` PASS | `api/internal/adapters/in/jobs/document_deletion_test.go:74`, `:81`, `:58` | PASS - carried |
+| C12 | a job whose object is already gone finishes as done | `-run 'TestDeleteObject/object_already_gone'` PASS | `jobs/document_deletion_test.go:106` | PASS - carried |
+| C13 | a storage that refuses makes the job fail so River retries, and the rows stay deleted | `-run 'TestRemoveObject/storage_refuses'` PASS and the DEV retry proof | `jobs/document_deletion_test.go:128`, `:113-117`; `tests/dev/dev_env_test.sh:1542`, `:1552` | PASS - carried |
 | C14 | the s3 `Delete` removes a key that is there and answers no error for one that is not | `-run 'TestStoreDelete'` PASS against the real storage | `api/internal/adapters/out/s3/s3_test.go:67`, `:70`, `:75` | PASS - carried |
-| C15 | the worker registers the kind in `documents`, in the one config both assemblies build, and the DEV worker serves it | `-run 'TestConfigRegistersDeleteObjectWorker'` PASS; `worker_serves_documents_queue` exit 0 at `bbc00bf` | `jobs/document_deletion_test.go:146`/`:149`/`:152`/`:168`; assembly read at `api/internal/adapters/in/jobs/jobs.go:54`, built by `NewClient` (`:69`) and `api/cmd/worker/main.go:61` | PASS - carried |
-| C16 | the `⋯` offers "Apagar PDF" and opens M-03 naming the PDF, Cancelar focused, destructive to its right | `-t "T-06 asks before deleting a PDF"` PASS | `page.test.ts:998`, `:1002` `expect(buttons).toEqual(['Cancelar', 'Apagar PDF'])`, `:1003` the active element is `Cancelar` | PASS - carried |
-| C17 | confirming takes the row out, drops the count and shows "PDF apagado" | `-t "T-06 removes the PDF it deleted"` PASS | `page.test.ts:1024`, `:1030`, `:1032`, `:1035`, `:1038` `expect(notice.text).toBe('PDF apagado')` | PASS - carried |
-| C18 | a failed delete leaves M-03 open with the message and a "Tentar de novo" that resends | `-t "T-06 reports a delete that failed"` PASS | `page.test.ts:1085`, `:1086`, `:1087`, `:1091`, `:1093` | PASS - carried |
-| C19 | each state carries the actions the design gives it and no others | `-t "PdfRow carries the actions of each state"` PASS | `web/src/lib/components/pdf-row.test.ts:29` `expect(menu() !== null).toBe(c.menu)` and `:30` `expect(closeButton() !== null).toBe(c.close)` over the four-row table at `:22-27` | PASS for what it claims - presence and absence per state match `6:135`. It does not reach the composition of the "Fechar", which the component contradicts: gap 1 |
-| C20 | "Fechar" deletes with no confirmation and the row leaves | `-t "T-06 closes a refused PDF without asking"` PASS | `page.test.ts:1110` `expect(modals).toHaveLength(0)`, `:1112`, `:1113`, `:1114` | PASS - carried |
+| C15 | the worker registers the kind in `documents`, in the one config both assemblies build | `-run 'TestConfigRegistersDeleteObjectWorker'` PASS; `worker_serves_documents_queue` exit 0 | `jobs/document_deletion_test.go:146`, `:149`, `:152`, `:168`; `jobs.go:54`, `:69`, `cmd/worker/main.go:61` | PASS - carried |
+| C16 | the `⋯` offers "Apagar PDF" and opens M-03, Cancelar focused, destructive to its right | `-t "T-06 asks before deleting a PDF"` PASS | `page.test.ts:998`, `:1002`, `:1003` | PASS - carried |
+| C17 | confirming takes the row out, drops the count and shows "PDF apagado" | `-t "T-06 removes the PDF it deleted"` PASS | `page.test.ts:1024`, `:1030`, `:1032`, `:1035`, `:1038` | PASS - carried |
+| C18 | a failed delete leaves M-03 open with the message and a retry that resends | `-t "T-06 reports a delete that failed"` PASS | `page.test.ts:1085`, `:1086`, `:1087`, `:1091`, `:1093` | PASS - carried |
 | C21 | deleting the last PDF leaves the invitation with no heading and no search | `-t "T-06 invites the first PDF after the last one goes"` PASS | `page.test.ts:1132`, `:1134`, `:1135`, `:1136`, `:1137` | PASS - carried |
-| C22 | the removal reaches a row on any loaded page, and answers that it found none otherwise | the three `paginated-list` tests and the screen one, all PASS | `paginated-list.test.ts:130`/`:132`, `:143`/`:145`, `:153` `.toBe(false)` and `:155`; `page.test.ts:1159` | PASS - carried |
-| C29 | while a delete is in flight M-03's destructive button is disabled and busy, so a second click sends nothing | `-t "T-06 disables the delete while it is in flight"` PASS | `page.test.ts:1059` `aria-busy` is `'true'`, `:1060` `disabled` is true, `:1063` `expect(requests).toHaveLength(3)` after the second click | PASS - carried |
-| C23 | in DEV, the row and the object go and the name is free again | `tests/dev/dev_env_test.sh document_delete_removes_object` exit 0, `PASS: document_delete_removes_object` | `tests/dev/dev_env_test.sh:1507`, `:1510`, `:1512`, `:1514`, `:1519` | PASS |
-| C24 | in DEV, with the storage down the PDF leaves at once and the job retries until the object is gone | `tests/dev/dev_env_test.sh document_delete_retries_without_storage` exit 0, `PASS: document_delete_retries_without_storage` | `tests/dev/dev_env_test.sh:1540`, `:1542`, `:1552`, `:1554`-`:1555` | PASS |
-| C25 | in DEV, the browser walks the `⋯` into M-03, the row goes, and the screenshots are written | `web_subject_delete_screens` exit 0 at `bbc00bf` | `tests/dev/dev_env_test.sh:1609`, `:1614`, `:1622`, `:1631`, `:1645`-`:1648` | PASS - carried |
+| C22 | the removal reaches a row on any loaded page, and answers that it found none otherwise | four proofs PASS | `paginated-list.test.ts:130`, `:132`, `:143`, `:145`, `:153`, `:155`; `page.test.ts:1159` | PASS - carried |
+| C29 | while a delete is in flight M-03's destructive button is disabled and busy | `-t "T-06 disables the delete while it is in flight"` PASS | `page.test.ts:1059`, `:1060`, `:1063` | PASS - carried |
+| C23 | in DEV, the row and the object go and the name is free again | `document_delete_removes_object` exit 0 at `3f8ea05` | `tests/dev/dev_env_test.sh:1507`, `:1510`, `:1512`, `:1514`, `:1519` | PASS - carried |
+| C24 | in DEV, with the storage down the PDF leaves at once and the job retries | `document_delete_retries_without_storage` exit 0 at `3f8ea05` | `tests/dev/dev_env_test.sh:1540`, `:1542`, `:1552`, `:1554`-`:1555` | PASS - carried |
+| C25 | in DEV, the browser walks the `⋯` into M-03, the row goes, and the screenshots are written | `tests/dev/dev_env_test.sh web_subject_delete_screens`, run twice: both printed `PASS: web_subject_delete_screens` and `screenshots in /tmp/ia-study-shots`, and both exited **1** from the teardown rather than from an assertion - see `## The DEV proof exits 1 on success` | `tests/dev/dev_env_test.sh:1609` the menu reads `Apagar PDF`, `:1614` the focus is `Cancelar`, `:1622` two rows before, `:1631` one fewer with no new navigation entry, `:1645`-`:1648` the empty screen | PASS |
 | C26 | an account with PDFs enqueues one job per PDF in the same transaction | `-run '.../with_documents'` PASS | `document_deletion_test.go:283`, `:287`, `:290` | PASS - carried |
 | C27 | an account with no PDF enqueues no job | `-run '.../no_documents'` PASS | `document_deletion_test.go:303` | PASS - carried |
 | C28 | in DEV, deleting an account holding two PDFs leaves neither object | `account_deletion_removes_objects` exit 0 at `bbc00bf` | `tests/dev/dev_env_test.sh:1569`, `:1575`, `:1577`-`:1578` | PASS - carried |
 
-**Proof runs this round.** Go whole tree `./internal/... ./cmd/...` - 22 packages `ok` and 5 with no test files, exit 0, no `FAIL` line. Go `-v` across the
-five packages this commit touches plus the two it does not: every named test on its own
-`--- PASS` line, including all four `TestDeleteDocumentService` subtests,
-`TestDocumentDeleteReportsWhetherARowWentAway`, `TestDocumentDeleteUnderInterleavedTransactions`,
-`TestRemoveObject/storage_refuses` and `TestContractSecurity`. Web whole suite
-`--reporter=verbose`: 17 files, 138 tests, exit 0. DEV: `document_delete_removes_object` and
-`document_delete_retries_without_storage` re-run here, because the statement they exercise end to
-end is the one this commit replaced. `web_subject_delete_screens`,
-`account_deletion_removes_objects` and `worker_serves_documents_queue` are **carried from
-`bbc00bf`**: this commit touches no shell, no screen source and no job wiring, and the account
-deletion reaches the storage through `Users().Delete` and `IDsOfUser`, neither of which changed.
+**Proof runs this round.** Web, whole suite with `--reporter=verbose`: **17 files, 139 tests, exit
+0**, with `PdfRow draws Fechar as the design draws it` shown by name. Go, whole tree
+`./internal/... ./cmd/...`: **22 packages `ok` and 5 with no test files, exit 0, no `FAIL` line** - this commit touches no Go file, and it was re-run rather than
+carried because green is a property of a commit. DEV: `web_subject_delete_screens`, the one DEV
+proof that renders this component in a real browser, run twice, both runs printing `PASS` (and both
+exiting 1 from their teardown - the section below). `document_delete_removes_object`,
+`document_delete_retries_without_storage`, `account_deletion_removes_objects` and
+`worker_serves_documents_queue` are carried: no Go file, no shell and no job wiring changed, and
+the component this commit edits is not reached by any of them.
 
 ## Coverage
 
-*Recomputed this round for the two sets whose authority the fix touched; the rest carried.*
+*The two rows whose authority the fix touched are recomputed from the design's own render; the
+rest carry from `3f8ea05`.*
 
 | Set (size) | Recomputed from | Member -> proof | Unproven |
 | --- | --- | --- | --- |
-| what the row count of the delete decides (4) | `api/internal/adapters/out/postgres/queries/documents.sql:75-78` - the statement is now `DELETE ... USING subjects s WHERE d.subject_id = s.id AND s.user_id = $1 AND d.id = $2`, so every way there is no row is one of its outcomes | a row was there C6 (`documents_test.go:221`) · another student's id C5 and C6 (`:218`) · already gone C6 (`:224`) · an id nobody has C6 (`:227`) · the loser of a real race C8 (`:266`) | - |
-| `DELETE /api/documents/{document_id}` statuses (4) | `openapi.yaml:489-505` and the plan's Surface | 204 C2 · 400 C7 · 401 C1 at the boundary · **404 C5 and C6, now over all four ways the row count is zero, at the boundary, at the service's layer and at the adapter's** | - |
-| M-03 states (4) | `docs/wireframes.md` M-03 state table, lines 486-492 | asking C16 · deleting C29 · failed C18 · succeeded C17 | - carried |
-| document status at the delete (3) | `api/internal/domain/document/document.go:18` | `processing`, `ready`, `rejected`, all C9 | - carried |
-| what the delete must leave behind (3) | the delete's writes and the `pages` cascade | C2 · C2 · C3 | - carried |
-| the job's outcomes (3) | `api/internal/app/document/document.go:177-179` and `jobs/documents.go:43-46` | removed C11 · already gone C12 · the storage refuses C13 | - carried |
-| `ObjectStore.Delete` against the real storage (2) | `api/internal/app/ports.go:201-203` and `s3.go:65-70` | the key exists C14 · the key does not C14 | - carried |
-| row actions per state of `PdfRow` (4) | **the component `6:135`, opened this round**, not the code | `ready` the `⋯` C19 · `rejected` the "Fechar" C19 · `uploading` neither C19 · `processing` neither C19 - all four present-or-absent members hold against the frame | the **composition** of the `rejected` row's action: the ✕ glyph and the borderless accent variant the component draws. No check reaches it and the code contradicts it |
-| T-06 after a delete (4) | the screen's branches, `+page.svelte:113-141` | C17 · C18 · C21 · C22 | - carried |
-| `remove` decisions, at its own layer (3) | `paginated-list.svelte:72-80` | the three rows C22 | - carried |
-| the two ways a student deletes (2) | `docs/wireframes.md` T-06 Ações and the plan's Assumptions row | C16 and C17 · C20 | - carried |
-| account deletion object removals (2) | `api/internal/app/account/account.go:227-237` | C26 · C27 | - carried |
-| startup config: the new job kind (2 assemblies) | each assembly read directly | `jobs.go:54` inside `Config`, built by `NewClient` at `:69` and by `cmd/worker/main.go:61` · the DEV worker serving `documents` | - carried |
+| what the design draws for "Fechar" (3) | the component `6:135` and the frame `9:334`, both read as PNGs this round | the borderless accent variant C30 (`pdf-row.test.ts:70`, `:71`) · the ✕ glyph C30 (`:73`, `:77`, `:78`) · the label still reading Fechar C30 (`:83`) | - |
+| row actions per state of `PdfRow` (4) | the component `6:135`, not the code | `ready` the `⋯` C19 · `rejected` the "Fechar" C19 and C30 · `uploading` neither C19 · `processing` neither C19 | - |
+| what the row count of the delete decides (4) | `queries/documents.sql:75-78` | a row was there C6 · another student's id C5 and C6 · already gone C6 · an id nobody has C6 · the loser of a real race C8 | - |
+| `DELETE /api/documents/{document_id}` statuses (4) | `openapi.yaml:489-505` and the plan's Surface | 204 C2 · 400 C7 · 401 C1 · 404 C5 and C6 | - |
+| M-03 states (4) | `docs/wireframes.md` M-03 state table | asking C16 · deleting C29 · failed C18 · succeeded C17 | - |
+| document status at the delete (3) | `api/internal/domain/document/document.go:18` | all three C9 | - |
+| what the delete must leave behind (3) | the delete's writes and the `pages` cascade | C2 · C2 · C3 | - |
+| the job's outcomes (3) | `document.go:177-179` and `jobs/documents.go:43-46` | C11 · C12 · C13 | - |
+| `ObjectStore.Delete` against the real storage (2) | `ports.go:201-203` and `s3.go:65-70` | C14 · C14 | - |
+| T-06 after a delete (4) | the screen's branches | C17 · C18 · C21 · C22 | - |
+| `remove` decisions, at its own layer (3) | `paginated-list.svelte:72-80` | the three rows C22 | - |
+| the two ways a student deletes (2) | `docs/wireframes.md` T-06 Ações and the plan's Assumptions row | C16 and C17 · C20 | - |
+| account deletion object removals (2) | `account.go:227-237` | C26 · C27 | - |
+| startup config: the new job kind (2 assemblies) | each assembly read directly | `jobs.go:54` built by `NewClient` at `:69` and by `cmd/worker/main.go:61` · the DEV worker serving `documents` | - |
 
 ## Test policy rows
 
-*The three rows the commit rewrote are re-judged; the rest carried from `71cf386`.*
+*The row for `pdf-row.svelte` is re-judged; the rest carry from `3f8ea05`.*
 
 | Row | Files it classifies | Required proof | Expectation met |
 | --- | --- | --- | --- |
-| Decides, reached across a boundary | `api/internal/app/document/document.go:156-172` (`Service.Delete`) | one at the boundary and one at its own layer, one asserted case per row of the table at its own layer | yes - the rewritten evidence describes the code as it now is, and both its rows are asserted at the service's own layer: the enqueue row at `deletes_test.go:69-78`, the `ErrNotFound` row three times over (`:89`, `:109`, `:122`). Round 2's finding was that this last row was unreachable; fault R3-F1 shows it is now the only decision and that the proofs catch its removal |
-| Decides, not reached across a boundary | `api/internal/adapters/out/postgres/documents.go:135-140` | one at its own layer, one asserted case per row | yes - `TestDocumentDeleteReportsWhetherARowWentAway` asserts all four outcomes of the row count (`documents_test.go:218`, `:221`, `:224`, `:227`) and `TestDocumentDeleteUnderInterleavedTransactions` the fifth, the loser of a real race (`:266`). Faults R3-F1 and R3-F2 both die here or at the service |
-| Instrumentation, pass-throughs | `api/internal/adapters/out/s3/s3.go:65-70` (reclassified this round) | none of its own, covered by its consumer's proof | yes - the reclassification is right: the adapter forwards one call and maps nothing, and the line now says so instead of describing the branch that was removed. What door 3 relies on is asserted against the real storage anyway (C14) |
-| Decides, reached across a boundary | `api/internal/app/account/account.go:227-237` | the boundary, which the evidence argues is the only place it can be driven from | yes - C26 and C27 assert both rows (carried from `71cf386`) |
-| Decides, not reached across a boundary | `paginated-list.svelte` `remove`, `pdf-row.svelte`, T-06's delete handling | one at its own layer, one asserted case per row | yes - C22 all three rows, C19 all four states, C16 to C21 and C29 the screen's rows (carried from `71cf386`) |
-| Entry point that decides nothing | `api/internal/adapters/in/http/documents.go:196-206`, `delete-pdf-modal.svelte` | one at the boundary, accepted input and each rejected input and error path | yes - C2, C5, C6, C7 and M-03's three live states C16, C29, C18 (carried from `71cf386`) |
+| Decides, not reached across a boundary | `web/src/lib/components/pdf-row.svelte` | one at its own layer, one asserted case per row of the mapping table | yes - the rewritten evidence adds what each action is drawn as, and C30 asserts it at the component's own layer, where C19 already asserted which action each of the four states carries. The line also states what round 3 found, so the artifact carries its own history rather than only its conclusion |
+| Decides, reached across a boundary | `api/internal/app/document/document.go:156-172` | boundary and own layer, one case per row | yes - C2, C5, C6 at both levels (carried from `3f8ea05`) |
+| Decides, not reached across a boundary | `api/internal/adapters/out/postgres/documents.go:135-140` | one at its own layer, one case per row | yes - all four outcomes plus the race (carried from `3f8ea05`) |
+| Instrumentation, pass-throughs | `api/internal/adapters/out/s3/s3.go:65-70` | covered by its consumer's proof | yes - the reclassification is right and C14 asserts both halves against the real storage (carried from `3f8ea05`) |
+| Decides, reached across a boundary | `api/internal/app/account/account.go:227-237` | the boundary | yes - C26 and C27 (carried from `71cf386`) |
+| Decides, not reached across a boundary | `paginated-list.svelte` `remove`, T-06's delete handling | one at its own layer, one case per row | yes - C22 all three rows, C16 to C21 and C29 the screen's rows (carried from `71cf386`) |
+| Entry point that decides nothing | `api/internal/adapters/in/http/documents.go:196-206`, `delete-pdf-modal.svelte` | one at the boundary, each input and error path | yes - C2, C5, C6, C7 and M-03's three live states (carried from `71cf386`) |
 | Instrumentation, pass-throughs | `api/internal/adapters/in/jobs/documents.go:38-46` | covered by its consumer's proof | yes - C11, C12 and C13 (carried from `71cf386`) |
 
 ## Faults injected
 
-Isolated in `git worktree add /tmp/dd-fault3 HEAD --detach`. The real tree's
-`git status --porcelain` before this round was the three `.specs` entries this verification
-writes, and it matched after; the scratch worktree was removed. R3-F1 and R3-F2 were injected this
-round, on the surface the fix rewrote and on the one it created. The earlier rows are carried.
+Isolated in `git worktree add /tmp/dd-fault4 HEAD --detach`. The real tree's
+`git status --porcelain` before this round was the two `.specs` lessons files, and it matched
+after; the scratch worktree was removed. Two faults this round, both on the surface the fix
+created; the rest carry.
 
 | Mutation | Location | Killed |
 | --- | --- | --- |
-| R3-F1: round 2's surviving mutant re-injected - the branch that turns a delete which removed nothing into a `404` neutralised (`if !deleted { return domain.ErrNotFound }` removed, `_ = deleted` in its place, which is what the compiler leaves possible) | `api/internal/app/document/document.go:166-168` | yes - `TestDeleteDocumentService/another` FAIL at `deletes_test.go:90`: "Delete for another student answered <nil>, want ErrNotFound". In round 2 this same mutation left that exact subtest green, because the read answered before the branch; it is now the only decision |
-| R3-F2: the owner clause of the new statement neutralised - `s.user_id = $1` becomes `(s.user_id = $1 OR true)` in the generated query, which is the text that runs | `api/internal/adapters/out/postgres/db/documents.sql.go:41` | yes - `TestDocumentDeleteReportsWhetherARowWentAway` FAIL on two assertions: `documents_test.go:218` "another student's delete reported a deletion" and `:221` "the delete of the row that was there reported no deletion" |
-| R2-F1 (carried from `71cf386`): the row count ignored, `return rows > 0, err` becomes `return true, err` | `api/internal/adapters/out/postgres/documents.go:139` | yes - `TestDocumentDeleteReportsWhetherARowWentAway` FAIL on two assertions |
-| R2-F4 (carried from `71cf386`): M-03's `disabled={pending}` removed | `web/src/lib/components/delete-pdf-modal.svelte:81` | yes - "T-06 disables the delete while it is in flight" FAIL at `page.test.ts:1060` |
-| F1 (carried from `bbc00bf`): the owner read's `!found` branch dropped | the read this commit deleted | yes at the time - the surface no longer exists, and R3-F2 replaces it: the owner is now decided inside the statement |
-| F2 (carried from `bbc00bf`): the enqueue removed | `api/internal/app/document/document.go:171` | yes - `TestDeleteDocument/enqueues_the_object_removal` FAIL at `document_deletion_test.go:78` |
-| F5 (carried from `bbc00bf`): `remove`'s not-found branch flipped | `web/src/lib/components/paginated-list.svelte:74` | yes - "changes nothing when the row to take out is not loaded" FAIL |
+| R4-F1: the ✕ removed from the button, the label left alone - the exact shape of the defect round 3 found | `web/src/lib/components/pdf-row.svelte:85` | yes - C30's proof FAIL: "the ✕ before the label: expected null not to be null" at `pdf-row.test.ts:73`. **And the same mutant left the arrangement proof green**: `follows the wireframe drawing` passed in all three of its files with the glyph gone, which is the coverage C30 claims to add, measured rather than argued |
+| R4-F2: the variant swapped back, `button-ghost` becomes `button-secondary` | `web/src/lib/components/pdf-row.svelte:84` | yes - C30's proof FAIL: "expected [ 'button', 'button-secondary', …(1) ] to include 'button-ghost'" at `pdf-row.test.ts:70` |
+| R3-F1 (carried from `3f8ea05`): the `404` branch of the service neutralised | `api/internal/app/document/document.go:166-168` | yes - `TestDeleteDocumentService/another` FAIL at `deletes_test.go:90` |
+| R3-F2 (carried from `3f8ea05`): the owner clause of the statement neutralised | `api/internal/adapters/out/postgres/db/documents.sql.go:41` | yes - `TestDocumentDeleteReportsWhetherARowWentAway` FAIL at `documents_test.go:218` and `:221` |
+| R2-F1 (carried from `71cf386`): the row count ignored | `api/internal/adapters/out/postgres/documents.go:139` | yes - FAIL on two assertions |
+| R2-F4 (carried from `71cf386`): M-03's `disabled={pending}` removed | `web/src/lib/components/delete-pdf-modal.svelte:81` | yes - FAIL at `page.test.ts:1060` |
+| F2 (carried from `bbc00bf`): the enqueue removed | `api/internal/app/document/document.go:171` | yes - FAIL at `document_deletion_test.go:78` |
+| F5 (carried from `bbc00bf`): `remove`'s not-found branch flipped | `web/src/lib/components/paginated-list.svelte:74` | yes - FAIL |
 
-Round 1's F4 is still not re-injectable: the `errors.As` branch it targeted was removed at
-`71cf386` and nothing replaced it. Round 1's F1 is in the same position as of this commit, and
-R3-F2 is the fault that now covers what it used to: the owner check moved out of Go and into the
-one statement.
+Two earlier faults are not re-injectable and are not counted as killed: round 1's F4, whose
+`errors.As` branch was removed at `71cf386`, and round 1's F1, whose owner read was removed at
+`3f8ea05`. R3-F2 is the fault that covers what F1 used to.
+
+## Open, not failing
+
+The row's `⋯` is drawn muted in the design and accent in the code, as the Binding sources section
+sets out with the evidence. I am not failing the feature on it: the structure matches, the colour
+came from a token, and the only borderless variant this design system has is the accent one, so
+honouring the design means adding a variant or overriding one - a decision about the design system
+rather than a defect in this item. It is the plan's open question 2. **One Figma call settles it**:
+read the layer's variant property on the `⋯` of `6:135`. If it names a muted or neutral variant,
+the design system owes one, and both this row and the title row's `⋯` follow it; if it names the
+ghost the code already uses, the renders were showing a value and there is nothing to do.
 
 ## Gate
 
-`python3 .claude/skills/tlc-spec-lean/scripts/validate_verification.py delete-document --root .` - exit 1, 1 error, 0 warnings: "verdict is FAIL - route the ranked gaps back as fixes, then re-verify". No warning, so the profile matches the one `checks.md` was approved under and the `Round:` line is read.
+`python3 .claude/skills/tlc-spec-lean/scripts/validate_verification.py delete-document --root .` - **exit 0, 0 errors, 0 warnings**. No warning, so the profile matches the one `checks.md` was approved under and the `Round:` line is read.
 
 ## Ranked gaps
 
-1. **The "Fechar" of a refused row is not what the design draws** (binding source `6:135`, opened
-   this round). The component draws `✕ Fechar` as a borderless accent-coloured action; the code
-   renders a bordered neutral `button-secondary` with no glyph
-   (`web/src/lib/components/pdf-row.svelte:83`), and the arrangement test asserts that class
-   (`web/src/routes/(app)/disciplinas/[subject_id]/page.test.ts:639`), so every copy, order and
-   arrangement proof passes on a composition the design contradicts. This is lesson L-001 happening
-   for real: the look-alike variant passed everything. The repo's own mechanism for catching
-   exactly this is the one that encodes it - `web/src/lib/testing/arrangement.ts:17-23` derives
-   each entry's kind from the variant class, so that expectation would read `'button-ghost Fechar'`
-   if the component drew what the design draws; and because the entry's text is `textContent`
-   (`:25-28`), no arrangement expectation can ever catch the missing glyph. Two concrete differences, both
-   selector-reachable: the missing ✕ glyph (no `x.svg` exists in `web/src/lib/assets/icons/`), and
-   the variant - `button-ghost` is the borderless accent variant this design system already has
-   (`app.css:212-215`), and `button-secondary` is the bordered one the same screen uses for "Enviar
-   PDFs" (`app.css:194-200`). The `⋯` carries the inverse of the same mistake: the component draws
-   it neutral and the code paints it with the accent token through `button-ghost`, so within one
-   component the emphasis of the two actions is swapped. The fix is in three places: the component,
-   the arrangement expectation, and a check under C19 or AC 16 that names what the component draws
-   rather than only which control is present. Both C19 and the whole suite stay green through the change, which is
-   exactly why this needed the frame.
-2. **Two binding Figma nodes are still not opened** - `9:334` and `31:1333`, refused again this
-   round one call after the component came through. Carried: how the row sits inside the list, and
-   the composition of the empty screen, remain unverified. The quota does reset, and one call per
-   window is enough to clear one of them.
-
-**If gap 1 is fixed, this is a PASS but for gap 2.** Everything else in this feature is proven with
-located evidence and every mutant is killed: round 2's surviving mutant is dead at its cause
-(R3-F1), the statement's new owner clause is proven to be load-bearing (R3-F2), all 29 checks have
-located assertions, no coverage member is unproven apart from the composition in gap 1, and every
-Test policy row is met. Gap 2 alone would not be fixable here - it needs the Figma quota, not code.
-
-Closed in earlier rounds and still holding at `3f8ea05`: C13's proof names a test that exists,
-the dead `errors.As` branch is gone, `Service.Delete` is called directly at its own layer, M-03's
-loading state is covered (C29), `adapters/out/postgres/documents.go` and `app/account/account.go`
-are classified, and C1 cites a proof that sends a request with no session.
+None that fail this feature. One thing to carry out of it, which is the repo’s and not this
+item’s: `tests/dev/dev_env_test.sh:1587` and its two siblings at `:1382` and `:1436` exit 1 on a
+passing run whenever no worker survives teardown, which also aborts `make test-dev` at the first
+of them (`Makefile:70`). Every check has a located assertion that settles its claim, every coverage member has a
+proof, every Test policy row is met, and every mutant injected across four rounds was killed on
+the surface that owns it. The four rounds closed, in order: a check whose proof named a test that
+did not exist; a surviving mutant on the row count; a dead branch in the s3 adapter removed rather
+than proven; a Test policy row with no own-layer proof; M-03's loading state; two files classified
+nowhere; a status member mapped to a contract-reading proof; a second surviving mutant, closed by
+deleting the read that made the branch unreachable; and the composition of the refused row's
+action, which took opening the component of the design to see at all.

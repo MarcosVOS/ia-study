@@ -1374,12 +1374,12 @@ test_web_subject_pdf_ready_live() {
 	load_env
 	# A worker left behind by another run would take the PDF before the browser ever saw
 	# it processing, and the proof would pass without the channel carrying anything.
-	pkill -f "api/.bin/worker" 2>/dev/null && sleep 1
+	if pkill -f "api/.bin/worker" 2>/dev/null; then sleep 1; fi
 	stack_up
 	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
 	start_go api
 	start_vite
-	trap 'cleanup; stop_vite; pkill -f "api/.bin/worker" 2>/dev/null; unset SESSION_COOKIE' EXIT
+	trap 'cleanup; stop_vite; pkill -f "api/.bin/worker" 2>/dev/null || true; unset SESSION_COOKIE' EXIT
 	wait_code "$(health_url api)/readyz" 200 20
 	wait_code "http://localhost:5173/entrar" 200 30
 
@@ -1425,7 +1425,7 @@ test_web_subject_pdf_ready_live() {
 test_web_subject_channel_reconnects() {
 	load_env
 	# As above: the PDF has to still be processing when the browser opens the screen.
-	pkill -f "api/.bin/worker" 2>/dev/null && sleep 1
+	if pkill -f "api/.bin/worker" 2>/dev/null; then sleep 1; fi
 	stack_up
 	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
 	go -C api build -o "$ROOT/api/.bin/api" ./cmd/api || fail "build api"
@@ -1433,7 +1433,7 @@ test_web_subject_channel_reconnects() {
 	"$ROOT/api/.bin/api" >/tmp/ia-study-api.log 2>&1 &
 	PIDS+=("$!")
 	start_vite
-	trap 'cleanup; stop_vite; pkill -f "api/.bin/api" 2>/dev/null; pkill -f "api/.bin/worker" 2>/dev/null; unset SESSION_COOKIE' EXIT
+	trap 'cleanup; stop_vite; pkill -f "api/.bin/api" 2>/dev/null || true; pkill -f "api/.bin/worker" 2>/dev/null || true; unset SESSION_COOKIE' EXIT
 	wait_code "$(health_url api)/readyz" 200 20
 	wait_code "http://localhost:5173/entrar" 200 30
 
@@ -1493,7 +1493,7 @@ wait_object_gone() {
 # A PDF deleted on the API leaves the database at once and the storage right after, and
 # hands its name back (item 0013, AC 1, AC 6, AC 9).
 test_document_delete_removes_object() {
-	pkill -f "api/.bin/worker" 2>/dev/null && sleep 1
+	if pkill -f "api/.bin/worker" 2>/dev/null; then sleep 1; fi
 	documents_stack
 	local jar subject id
 	jar="$(mktemp)"
@@ -1522,7 +1522,7 @@ test_document_delete_removes_object() {
 # With the storage unreachable, the PDF still leaves the list at once and the job keeps
 # trying until the object is gone (item 0013, AC 8; RNF-23).
 test_document_delete_retries_without_storage() {
-	pkill -f "api/.bin/worker" 2>/dev/null && sleep 1
+	if pkill -f "api/.bin/worker" 2>/dev/null; then sleep 1; fi
 	documents_stack
 	local jar subject id
 	jar="$(mktemp)"
@@ -1557,7 +1557,7 @@ test_document_delete_retries_without_storage() {
 
 # Deleting an account takes the objects of every PDF it held (item 0013, AC 17; RNF-23).
 test_account_deletion_removes_objects() {
-	pkill -f "api/.bin/worker" 2>/dev/null && sleep 1
+	if pkill -f "api/.bin/worker" 2>/dev/null; then sleep 1; fi
 	documents_stack
 	local jar subject first second
 	jar="$(mktemp)"
@@ -1581,10 +1581,10 @@ test_account_deletion_removes_objects() {
 # The browser walks the "⋯" into M-03 and the row goes; then the last PDF goes and the
 # screen becomes the invitation of frame 31:1333 (item 0013, AC 10, AC 11, AC 14).
 test_web_subject_delete_screens() {
-	pkill -f "api/.bin/worker" 2>/dev/null && sleep 1
+	if pkill -f "api/.bin/worker" 2>/dev/null; then sleep 1; fi
 	documents_stack
 	start_vite
-	trap 'cleanup; stop_vite; pkill -f "api/.bin/worker" 2>/dev/null; unset SESSION_COOKIE' EXIT
+	trap 'cleanup; stop_vite; pkill -f "api/.bin/worker" 2>/dev/null || true; unset SESSION_COOKIE' EXIT
 	wait_code "http://localhost:5173/entrar" 200 30
 
 	local jar subject first second
