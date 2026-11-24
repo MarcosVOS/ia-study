@@ -5,6 +5,18 @@ Plan: `.specs/features/periodic-cleanup/plan.md`
 
 21 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
+C14 was corrected before the code that closes it: it asked the DEV proof for an object
+older than 24 h, and nothing in DEV can produce one - a real storage stamps the object with
+now, and the worker reads the real clock. Shortening ADR-0007's window through configuration
+would put the in-flight uploads of a real deployment one environment variable away from being
+deleted, so the removal half stays where the clock can be moved safely (C7), and the DEV proof
+keeps the half that matters there: what the sweep must never take.
+
+C11 was corrected before the code that closes it: it asked for the pagination to be proven
+once at the service's layer and once at the adapter's, but `ObjectStore.List` answers one
+flat slice, so the service cannot tell a second page from a longer first one. The loop is
+the adapter's only decision and is proven there, with the page size forced to one.
+
 ## Checks
 
 Grouped by the plan's slices; numbering runs across the whole feature.
@@ -44,9 +56,8 @@ Proof: `go -C api test ./internal/app/maintenance -run 'TestCleanup/object_too_y
 **C10** - A key that does not match `documents/<uuid>.pdf` is left whatever its age: another prefix, a bare name, and `documents/<not-a-uuid>.pdf` (AC 9, door 2)
 Proof: `go -C api test ./internal/app/maintenance -run 'TestCleanup/foreign_keys' -count=1`
 
-**C11** - The sweep walks every page of the storage listing, so an orphan past the first page is removed (AC 10)
-Proof: `go -C api test ./internal/app/maintenance -run 'TestCleanup/beyond_one_page' -count=1`
-Proof: `go -C api test ./internal/adapters/out/s3 -run 'TestStoreList/pages' -count=1`
+**C11** - The listing walks every page of the storage, so an object past the first page reaches the sweep at all: with the page size forced to one, a bucket of three objects answers all three (AC 10)
+Proof: `go -C api test ./internal/adapters/out/s3 -run 'TestStoreList/walks_every_page' -count=1`
 
 **C12** - `Store.List` answers every key under the prefix with the instant the storage holds for it, against the real storage, and an empty prefix listing answers no key (AC 6, AC 10)
 Proof: `go -C api test ./internal/adapters/out/s3 -run 'TestStoreList' -count=1`
@@ -54,8 +65,8 @@ Proof: `go -C api test ./internal/adapters/out/s3 -run 'TestStoreList' -count=1`
 **C13** - A storage that refuses a delete makes the job fail, so River retries it, and the rows the database sweeps already deleted stay deleted (AC 11)
 Proof: `go -C api test ./internal/app/maintenance -run 'TestCleanup/storage_refuses' -count=1`
 
-**C14** - In DEV, an object with no row and older than 24 h leaves the bucket while an object a PDF owns stays, through the worker and the real storage (AC 6, AC 7, backlog "Pronto quando")
-Proof: `tests/dev/dev_env_test.sh maintenance_removes_orphan_objects`
+**C14** - In DEV, with the real worker and the real storage, the cleanup leaves both an object a PDF owns and an orphan younger than 24 h - the two cases where a delete would destroy a student's file (AC 7, AC 8)
+Proof: `tests/dev/dev_env_test.sh maintenance_keeps_the_objects_it_must`
 
 ### S3 - it runs by itself, once an hour · 4 files · 22 KB · ~6k
 
@@ -87,9 +98,9 @@ Proof: `tests/dev/dev_env_test.sh maintenance_runs_on_schedule`
 | the sweeps the task runs (4) | `sessions` C1 · `password_resets` C2 · `login_attempts` C3 · orphan objects C7 | - |
 | each sweep's stale/fresh pair, which the backlog requires (4) | sessions C1 · password resets C2 · login attempts C3 · objects C7 and C9 | - |
 | `password_resets` reasons to delete (3) | `used_at` set C2 · `expires_at` past C2 · neither, so it stays C2 | - |
-| what the orphan sweep must not delete (4) | a key with a row C8 · a key younger than 24 h C9 · a key outside `documents/<uuid>.pdf` C10 · a row of another table C4 | - |
+| what the orphan sweep must not delete (4) | a key with a row C8 and C14 · a key younger than 24 h C9 and C14 · a key outside `documents/<uuid>.pdf` C10 · a row of another table C4 | - |
 | document status behind a kept object (3) | `processing` C8 · `ready` C8 · `rejected` C8, table-driven over all 3 | - |
-| `ObjectStore.List` against the real storage (3) | keys under the prefix C12 · the instant each was stored C12 · more than one page C11 and C12 | - |
+| `ObjectStore.List` against the real storage (3) | keys under the prefix C12 · the instant each was stored C12 · more than one page C11 | - |
 | the job's outcomes (3) | every sweep succeeds C17 and C19 · a sweep fails C13 and C20 · run twice over the same data C5 | - |
 | startup config: the periodic registration (2 assemblies) | the River config the worker executable and the tests both build C15 · the DEV worker process scheduling it for real C21 | - |
 | the counts the log carries (4) | sessions C19 · password resets C19 · login attempts C19 · objects C19, asserted one by one | - |
