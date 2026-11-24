@@ -319,6 +319,12 @@ func TestCleanup(t *testing.T) {
 			// This product's prefix, but not a key it writes.
 			"documents/not-a-uuid.pdf",
 			"documents/" + uuid.NewV7().String() + ".txt",
+			// These two parse as a uuid and are not what ObjectKey writes: uuid.Parse
+			// accepts the bare 32 hex digits and the uppercase spelling, so a sweep
+			// that only parsed would map them onto a real id and take a key this
+			// product never wrote (item 0015 door 2).
+			"documents/0192f0c46b1e7c3a9a552b8f1d0e4c21.pdf",
+			"documents/0192F0C4-6B1E-7C3A-9A55-2B8F1D0E4C21.pdf",
 		}
 		for _, key := range keys {
 			e.object(t, key)

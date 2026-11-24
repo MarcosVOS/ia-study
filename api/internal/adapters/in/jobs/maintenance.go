@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/riverqueue/river"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app/maintenance"
 )
@@ -45,6 +47,14 @@ type cleanup struct {
 // deleting anything looks exactly like one that had nothing to delete (ADR-0015).
 func (w *cleanup) Work(ctx context.Context, job *river.Job[maintenance.Cleanup]) error {
 	counts, err := w.maintenance.Run(ctx)
+	// On the span as well as in the log: the traced middleware gives every job a span
+	// by kind (ADR-0015), and what this one did is four numbers that belong on it.
+	trace.SpanFromContext(ctx).SetAttributes(
+		attribute.Int64("cleanup.sessions", counts.Sessions),
+		attribute.Int64("cleanup.password_resets", counts.PasswordResets),
+		attribute.Int64("cleanup.login_attempts", counts.LoginAttempts),
+		attribute.Int64("cleanup.objects", counts.Objects),
+	)
 	log := w.logger
 	if log == nil {
 		log = slog.Default()

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/jobs"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/app/maintenance"
@@ -105,6 +107,53 @@ func TestCleanupJob(t *testing.T) {
 			if !strings.Contains(line, `"`+field+`"`) {
 				t.Errorf("the cleanup line carries no %q count; log was %s", field, line)
 			}
+		}
+
+		// And the same four on the job's span, which is where ADR-0015 puts what a job
+		// did: a log line alone sits beside the trace instead of inside it.
+		var span sdktrace.ReadOnlySpan
+		for _, sp := range s.spans.GetSpans().Snapshots() {
+			if sp.Name() == "maintenance.cleanup" {
+				span = sp
+			}
+		}
+		if span == nil {
+			t.Fatal("no span named maintenance.cleanup")
+		}
+		on := map[string]bool{}
+		for _, attr := range span.Attributes() {
+			on[string(attr.Key)] = true
+		}
+		for _, key := range []string{
+			"cleanup.sessions", "cleanup.password_resets", "cleanup.login_attempts", "cleanup.objects",
+		} {
+			if !on[key] {
+				t.Errorf("the cleanup span carries no %s attribute", key)
+			}
+		}
+	})
+
+	t.Run("registered_under_its_id", func(t *testing.T) {
+		// The ID of door 1, asserted where River exposes it: a periodic job can be
+		// removed by its id only if it was registered under that id, and the ID is
+		// what makes River refuse a second registration of the same task.
+		pool := testsupport.Postgres(t)
+		uow, err := postgres.NewUnitOfWork(pool, postgres.Constraints)
+		if err != nil {
+			t.Fatal(err)
+		}
+		client, err := jobs.NewClient(pool, jobs.Options{
+			Queues:      map[string]int{"documents": 1},
+			Maintenance: maintenance.New(uow, nil, nil),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if client.PeriodicJobs().RemoveByID("maintenance.sweep") {
+			t.Error("a periodic job was registered under an id this product does not use")
+		}
+		if !client.PeriodicJobs().RemoveByID(maintenance.Cleanup{}.Kind()) {
+			t.Error("no periodic job is registered under maintenance.cleanup")
 		}
 	})
 

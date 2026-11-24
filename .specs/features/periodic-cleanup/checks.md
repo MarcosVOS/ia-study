@@ -5,6 +5,14 @@ Plan: `.specs/features/periodic-cleanup/plan.md`
 
 21 checks in 3 slices · 2 one-way doors · 0 open, of which 0 block
 
+Round 1 of the verification failed this set, and the fixes are in it: C10's four keys were
+all refused before reaching the canonical-key guard, so a mutant that deleted the guard
+survived - two spellings `uuid.Parse` accepts (bare hex, uppercase) now reach it, and the
+same mutant fails the test; C18 claimed `RunOnStart` and an `ID` that no proof asserted, and
+now names the id assertion River does expose and the two proofs that settle the effect; and
+the plan promised the counts on the job's span where only the log line carried them, so the
+worker now sets them and C19 asserts both. The plan said "five counts" where there are four.
+
 C14 was corrected before the code that closes it: it asked the DEV proof for an object
 older than 24 h, and nothing in DEV can produce one - a real storage stamps the object with
 now, and the worker reads the real clock. Shortening ADR-0007's window through configuration
@@ -53,7 +61,7 @@ Proof: `go -C api test ./internal/app/maintenance -run 'TestCleanup/object_with_
 **C9** - An object under `documents/` younger than 24 h is left, including one stored seconds ago, so an upload between its object and its row is never taken (AC 8, door 2)
 Proof: `go -C api test ./internal/app/maintenance -run 'TestCleanup/object_too_young' -count=1`
 
-**C10** - A key that does not match `documents/<uuid>.pdf` is left whatever its age: another prefix, a bare name, and `documents/<not-a-uuid>.pdf` (AC 9, door 2)
+**C10** - A key that does not match `documents/<uuid>.pdf` is left whatever its age: another prefix, a bare name, `documents/<not-a-uuid>.pdf`, and the two spellings `uuid.Parse` accepts that `ObjectKey` never writes - the bare 32 hex digits and the uppercase form - which is the guard a round-1 mutant survived (AC 9, door 2)
 Proof: `go -C api test ./internal/app/maintenance -run 'TestCleanup/foreign_keys' -count=1`
 
 **C11** - The listing walks every page of the storage, so an object past the first page reaches the sweep at all: with the page size forced to one, a bucket of three objects answers all three (AC 10)
@@ -79,10 +87,12 @@ Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestConfigRegistersTheC
 **C17** - A `maintenance.cleanup` job enqueued into the `documents` queue is completed by the worker, which is what proves the kind has a worker behind it (AC 12)
 Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestCleanupJob/runs' -count=1`
 
-**C18** - The periodic job is registered with `RunOnStart` and an `ID`, so a worker that restarts hourly still runs it and two schedulers cannot register it twice (AC 13, plan assumption)
-Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestConfigRegistersTheCleanup' -count=1`
+**C18** - The periodic job is registered under the ID `maintenance.cleanup`, which is what makes River refuse a second registration of the same task, and under no other id; `RunOnStart` is settled by its effect, since a client that has just started runs one with nobody enqueuing it (AC 13, plan assumption)
+Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestCleanupJob/registered_under_its_id' -count=1`
+Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestCleanupJob/runs' -count=1`
+Proof: `tests/dev/dev_env_test.sh maintenance_runs_on_schedule`
 
-**C19** - A finished cleanup logs how many rows each of the three database sweeps deleted and how many objects the storage sweep removed - four counts, each by name (AC 14, ADR-0015)
+**C19** - A finished cleanup reports how many rows each of the three database sweeps deleted and how many objects the storage sweep removed - four counts, each by name, in the job's log line and on the job's span (AC 14, ADR-0015)
 Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestCleanupJob/logs_the_counts' -count=1`
 
 **C20** - A sweep that fails makes the job return that error to River, and the sweeps that already ran are not undone (AC 15)
@@ -102,8 +112,8 @@ Proof: `tests/dev/dev_env_test.sh maintenance_runs_on_schedule`
 | document status behind a kept object (3) | `processing` C8 · `ready` C8 · `rejected` C8, table-driven over all 3 | - |
 | `ObjectStore.List` against the real storage (3) | keys under the prefix C12 · the instant each was stored C12 · more than one page C11 | - |
 | the job's outcomes (3) | every sweep succeeds C17 and C19 · a sweep fails C13 and C20 · run twice over the same data C5 | - |
-| startup config: the periodic registration (2 assemblies) | the River config the worker executable and the tests both build C15 · the DEV worker process scheduling it for real C21 | - |
-| the counts the log carries (4) | sessions C19 · password resets C19 · login attempts C19 · objects C19, asserted one by one | - |
+| startup config: the periodic registration (2 assemblies) | the River config the worker executable and the tests both build C15 and C18 · the DEV worker process scheduling it for real C21 | - |
+| the counts the run reports (4) | sessions C19 · password resets C19 · login attempts C19 · objects C19, asserted one by one in the log line and on the span | - |
 
 - Claims about what the storage holds: C7, C8, C9, C10, C11, C12, C13, C14 - each has a proof against a real object storage (ADR-0017), never a double
 - Claims about what a statement deletes: C1 to C6 - each asserted against a real PostgreSQL, with the surviving row named as well as the deleted one
@@ -144,7 +154,12 @@ Evidence:
   point that decides nothing, proven at the boundary over its accepted path and its error path
   (C17, C19, C20)
 - the periodic registration in `jobs.Config`: a value, not a branch -> instrumentation, but its
-  identity is door 1, so it is asserted directly in both assemblies (C15, C16, C18, C21)
+  identity is door 1, so it is asserted directly in both assemblies: the kind, the queue and the
+  interval from the configuration (C15, C16), the id from the client River builds out of it
+  (C18), and the whole of it from the DEV worker that schedules it for real (C21). Round 1 of
+  the verification found this row unmet, because the id was asserted nowhere and
+  `river.PeriodicJob` keeps its options unexported - `PeriodicJobs().RemoveByID` is where River
+  exposes it
 - closest analogue in the repo: `internal/app/document`'s refusal dispatch, proven at its own
   layer over every reason after a verification found the end-to-end path standing in for it
 

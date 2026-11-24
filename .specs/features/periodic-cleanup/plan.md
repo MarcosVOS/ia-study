@@ -42,7 +42,7 @@ middleware that spans and logs every job by kind. It adds no dependency and no t
 4. `ObjectStore.List` (new port method) - the keys under `documents/` with the instant each was stored
 5. `Tx.Documents()` (exists, gains one read) - of the ids those keys carry, which ones still have a row
 6. `Store.Delete` (exists) - only a key older than 24 h whose id has no row (door 2)
-7. out: nothing an API answers. The job's own span and log line carry the five counts (ADR-0015), and the next run starts an hour later
+7. out: nothing an API answers. The job's own span and log line carry the four counts (ADR-0015), and the next run starts an hour later
 
 A sweep that fails fails its job: River retries the whole job by the policy of ADR-0008,
 and every sweep is written to be safe to run twice.
@@ -157,7 +157,7 @@ Nobody triggers it, and what it did is readable afterwards.
 
 | Surface | Decision | Landing |
 | --- | --- | --- |
-| scheduled task `maintenance.cleanup` | output format and verbosity | AC 14 - the counts in the job's log line and span, which is what ADR-0015 gives every job |
+| scheduled task `maintenance.cleanup` | output format and verbosity | AC 14 - the four counts in the job's log line, and the same four on its span, which is what ADR-0015 gives every job |
 | scheduled task `maintenance.cleanup` | every flag and its default | n/a - the task takes no argument; its only setting is the interval, which AC 12 fixes |
 | scheduled task `maintenance.cleanup` | exit codes | n/a - it is a job and not a process; what it answers is an error or nil, which AC 15 covers |
 | scheduled task `maintenance.cleanup` | what it does when it fails halfway | AC 11, AC 15 |
