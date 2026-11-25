@@ -10,7 +10,7 @@ O fluxo interno de cada operação está em `docs/sequence-diagrams.md`; as tabe
 flowchart LR
     aluno([Aluno<br/>navegador])
     sistema[IA Study]
-    ia[Provedor de IA<br/>a decidir]
+    ia[Provedor de IA<br/>Anthropic, reserva OpenAI]
     email[Provedor de e-mail<br/>a decidir com a hospedagem]
     storage[Armazenamento de PDFs<br/>compatível com S3]
 
@@ -105,7 +105,7 @@ Cada job e por que não cabe na requisição (ADR-0008).
 
 | Integração | Sai do sistema | Entra no sistema | Estado |
 | ---------- | -------------- | ---------------- | ------ |
-| Provedor de IA | O texto das páginas dos PDFs escolhidos e os enunciados das questões que já existem | Questões com 4 alternativas, gabarito, explicação e página citada; tokens usados | **Pendente:** ADR do spike 0016 |
+| Provedor de IA | O texto das páginas dos PDFs escolhidos e os enunciados das questões que já existem | Questões com 4 alternativas, gabarito, explicação e página citada; tokens usados | `claude-haiku-5-5` primário, `gpt-6.2-sol` reserva (ADR-0024) |
 | Armazenamento de PDFs | O PDF original | O mesmo PDF, para extrair o texto | SeaweedFS no DEV; serviço de produção decidido com a hospedagem |
 | Provedor de e-mail | O e-mail com o link de recuperação | — | Mailpit no DEV; provedor de produção decidido com a hospedagem |
 | Coletor OpenTelemetry | Métricas, traces e logs, sem dados pessoais nem conteúdo (ADR-0015) | — | `otel-lgtm` no DEV; destino de produção decidido com a hospedagem |
@@ -238,5 +238,4 @@ As URLs das telas ficam em português, porque o aluno as vê; as rotas da API, e
 
 | Pendência | Bloqueia | Quando |
 | --------- | -------- | ------ |
-| Provedor e modelo de IA (ADR) | O adaptador `ai` e as vagas do worker de questões (ADR-0008) | Spike 0016 do backlog |
 | Hospedagem (ADR) | Produção: domínio, armazenamento, e-mail, coletor, registry da imagem | Fase 4 do roadmap |

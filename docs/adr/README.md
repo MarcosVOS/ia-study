@@ -27,6 +27,7 @@ Um ADR por decisão difícil de reverter. Um ADR aceito não é editado para mud
 | [0021](0021-hexagonal-architecture.md) | Arquitetura hexagonal no back-end | Aceito |
 | [0022](0022-seaweedfs-dev-storage.md) | SeaweedFS no lugar do MinIO no DEV e nos testes, com o aws-sdk-go-v2 | Aceito |
 | [0023](0023-pdftotext-text-extraction.md) | `pdftotext` do Poppler para extrair o texto das páginas do PDF | Aceito |
+| [0024](0024-provedor-e-modelo-de-ia.md) | Provedor e modelo de IA: `claude-haiku-5-5` primário, `gpt-6.2-sol` reserva | Aceito |
 
 ## Modelo
 
