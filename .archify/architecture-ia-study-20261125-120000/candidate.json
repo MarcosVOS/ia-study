@@ -1,0 +1,352 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "IA Study — arquitetura do MVP",
+    "output": ".archify/architecture-ia-study-20261125-120000/ia-study.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:MarcosVOS/ia-study.git",
+      "revision": "79b73470e4065a2f281e866f856be5eee64b4d07",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "aluno",
+      "type": "external",
+      "label": "Aluno",
+      "sublabel": "navegador",
+      "pos": [
+        40,
+        200
+      ],
+      "size": [
+        120,
+        60
+      ]
+    },
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "Front-end",
+      "sublabel": "SvelteKit :5173",
+      "pos": [
+        220,
+        200
+      ],
+      "size": [
+        140,
+        60
+      ],
+      "tag": "cliente tipado do contrato",
+      "sources": [
+        {
+          "path": "web/src/lib/api/client.ts",
+          "line": 1,
+          "end_line": 12
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API",
+      "sublabel": "Go, net/http :8080",
+      "pos": [
+        440,
+        200
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "api/cmd/api/main.go",
+          "line": 67,
+          "end_line": 88
+        }
+      ]
+    },
+    {
+      "id": "pg",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "dados + fila River",
+      "pos": [
+        700,
+        200
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "tag": "LISTEN/NOTIFY",
+      "sources": [
+        {
+          "path": "api/internal/adapters/out/postgres/unit_of_work.go",
+          "line": 33,
+          "end_line": 68
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Worker",
+      "sublabel": "filas documents, email",
+      "pos": [
+        700,
+        340
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "api/cmd/worker/main.go",
+          "line": 62,
+          "end_line": 72
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "type": "cloud",
+      "label": "Armazenamento",
+      "sublabel": "S3, SeaweedFS no DEV",
+      "pos": [
+        440,
+        340
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "api/internal/adapters/out/s3/s3.go",
+          "line": 37,
+          "end_line": 50
+        }
+      ]
+    },
+    {
+      "id": "pdftotext",
+      "type": "backend",
+      "label": "pdftotext",
+      "sublabel": "Poppler, processo",
+      "pos": [
+        700,
+        480
+      ],
+      "size": [
+        140,
+        60
+      ],
+      "sources": [
+        {
+          "path": "api/internal/adapters/out/pdftotext/pdftotext.go",
+          "line": 1,
+          "end_line": 20
+        }
+      ]
+    },
+    {
+      "id": "smtp",
+      "type": "cloud",
+      "label": "SMTP",
+      "sublabel": "Mailpit no DEV",
+      "pos": [
+        920,
+        420
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "api/cmd/worker/main.go",
+          "line": 58,
+          "end_line": 61
+        }
+      ]
+    },
+    {
+      "id": "ia",
+      "type": "cloud",
+      "label": "Provedor de IA",
+      "sublabel": "Anthropic, reserva OpenAI",
+      "pos": [
+        920,
+        300
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "tag": "decidido, a construir",
+      "sources": [
+        {
+          "path": "docs/adr/0024-provedor-e-modelo-de-ia.md",
+          "line": 33,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "otel",
+      "type": "cloud",
+      "label": "Coletor OTLP",
+      "sublabel": "traces, métricas, logs",
+      "pos": [
+        440,
+        60
+      ],
+      "size": [
+        140,
+        56
+      ],
+      "sources": [
+        {
+          "path": "api/cmd/api/main.go",
+          "line": 40,
+          "end_line": 46
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Monorepo IA Study",
+      "wraps": [
+        "web",
+        "api",
+        "worker",
+        "pg",
+        "s3",
+        "pdftotext"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "aluno-web",
+      "from": "aluno",
+      "to": "web",
+      "label": "HTTPS",
+      "variant": "emphasis"
+    },
+    {
+      "id": "web-api",
+      "from": "web",
+      "to": "api",
+      "label": "REST do openapi.yaml",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-pg",
+      "from": "api",
+      "to": "pg",
+      "label": "SQL + enfileira job"
+    },
+    {
+      "id": "api-sse",
+      "from": "pg",
+      "to": "api",
+      "label": "NOTIFY",
+      "variant": "dashed"
+    },
+    {
+      "id": "sse-web",
+      "from": "api",
+      "to": "web",
+      "label": "SSE /api/events",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "bottom"
+    },
+    {
+      "id": "worker-pg",
+      "from": "worker",
+      "to": "pg",
+      "label": "pega job, grava"
+    },
+    {
+      "id": "api-s3",
+      "from": "api",
+      "to": "s3",
+      "label": "grava o PDF",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "worker-s3",
+      "from": "worker",
+      "to": "s3",
+      "label": "lê e apaga objeto"
+    },
+    {
+      "id": "worker-pdftotext",
+      "from": "worker",
+      "to": "pdftotext",
+      "label": "extrai o texto"
+    },
+    {
+      "id": "worker-smtp",
+      "from": "worker",
+      "to": "smtp",
+      "label": "envia e-mail",
+      "variant": "dashed"
+    },
+    {
+      "id": "worker-ia",
+      "from": "worker",
+      "to": "ia",
+      "label": "gera questões",
+      "variant": "dashed"
+    },
+    {
+      "id": "api-otel",
+      "from": "api",
+      "to": "otel",
+      "label": "OTLP",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Hexagonal (ADR-0021)",
+      "items": [
+        "app define as portas; adapters/in e adapters/out as implementam",
+        "domain não conhece banco, HTTP nem provedor",
+        "trocar de provedor de IA é trocar de adaptador"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Fila dentro do banco (ADR-0008)",
+      "items": [
+        "River grava os jobs no próprio PostgreSQL",
+        "job e dado entram na mesma transação",
+        "limpeza periódica de hora em hora na fila documents"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Provedor de IA (ADR-0024)",
+      "items": [
+        "claude-haiku-5-5 primário, gpt-6.2-sol reserva",
+        "medido: 46,5 s e R$ 0,066 no pior caso de 20 questões",
+        "o adaptador é do item 0017; ainda não existe no código"
+      ]
+    }
+  ]
+}

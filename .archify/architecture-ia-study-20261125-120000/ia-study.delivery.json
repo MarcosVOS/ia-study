@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "bd30dd6a-3228-4570-b332-8e73a32ce99b",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/marck/Developer/projects/IA_STUDY_/.claude/worktrees/fix-ai-key-env-names/.archify/architecture-ia-study-20261125-120000/candidate.json",
+  "output": "/Users/marck/Developer/projects/IA_STUDY_/.claude/worktrees/fix-ai-key-env-names/.archify/architecture-ia-study-20261125-120000/ia-study.html",
+  "specification": {
+    "sha256": "d5608154b9e6cbcc16b28275d1fe4bcfd5b44d15e12241c073b15a0ccf39116e",
+    "bytes": 6882
+  },
+  "artifact": {
+    "sha256": "fb0b855c97d611c98ce50fb30d385999be5fbbd206c7e387fc30467ce3b98d46",
+    "bytes": 851651
+  }
+}
