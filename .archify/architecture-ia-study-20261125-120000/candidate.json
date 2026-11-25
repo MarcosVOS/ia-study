@@ -98,11 +98,11 @@
       "sublabel": "filas documents, email",
       "pos": [
         700,
-        340
+        320
       ],
       "size": [
         150,
-        60
+        100
       ],
       "sources": [
         {
@@ -161,7 +161,7 @@
       "sublabel": "Mailpit no DEV",
       "pos": [
         920,
-        420
+        470
       ],
       "size": [
         150,
@@ -172,28 +172,6 @@
           "path": "api/cmd/worker/main.go",
           "line": 58,
           "end_line": 61
-        }
-      ]
-    },
-    {
-      "id": "ia",
-      "type": "cloud",
-      "label": "Provedor de IA",
-      "sublabel": "Anthropic, reserva OpenAI",
-      "pos": [
-        920,
-        300
-      ],
-      "size": [
-        150,
-        60
-      ],
-      "tag": "decidido, a construir",
-      "sources": [
-        {
-          "path": "docs/adr/0024-provedor-e-modelo-de-ia.md",
-          "line": 33,
-          "end_line": 40
         }
       ]
     },
@@ -215,6 +193,50 @@
           "path": "api/cmd/api/main.go",
           "line": 40,
           "end_line": 46
+        }
+      ]
+    },
+    {
+      "id": "ia_primario",
+      "type": "cloud",
+      "label": "Anthropic",
+      "sublabel": "claude-haiku-5-5",
+      "pos": [
+        920,
+        200
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "tag": "primário, a construir",
+      "sources": [
+        {
+          "path": "docs/adr/0024-provedor-e-modelo-de-ia.md",
+          "line": 33,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "ia_reserva",
+      "type": "cloud",
+      "label": "OpenAI",
+      "sublabel": "gpt-6.2-sol",
+      "pos": [
+        920,
+        320
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "tag": "reserva, a construir",
+      "sources": [
+        {
+          "path": "docs/adr/0024-provedor-e-modelo-de-ia.md",
+          "line": 33,
+          "end_line": 40
         }
       ]
     }
@@ -304,13 +326,6 @@
       "variant": "dashed"
     },
     {
-      "id": "worker-ia",
-      "from": "worker",
-      "to": "ia",
-      "label": "gera questões",
-      "variant": "dashed"
-    },
-    {
       "id": "api-otel",
       "from": "api",
       "to": "otel",
@@ -318,6 +333,20 @@
       "variant": "dashed",
       "fromSide": "top",
       "toSide": "bottom"
+    },
+    {
+      "id": "worker-ia-primario",
+      "from": "worker",
+      "to": "ia_primario",
+      "label": "gera questões",
+      "variant": "dashed"
+    },
+    {
+      "id": "worker-ia-reserva",
+      "from": "worker",
+      "to": "ia_reserva",
+      "label": "se o primário falha",
+      "variant": "dashed"
     }
   ],
   "cards": [
@@ -343,7 +372,8 @@
       "dot": "amber",
       "title": "Provedor de IA (ADR-0024)",
       "items": [
-        "claude-haiku-5-5 primário, gpt-6.2-sol reserva",
+        "claude-haiku-5-5 primário, gpt-6.2-sol reserva: provedores diferentes",
+        "reserva na mesma conta não protege contra o provedor cair (RNF-12)",
         "medido: 46,5 s e R$ 0,066 no pior caso de 20 questões",
         "o adaptador é do item 0017; ainda não existe no código"
       ]
