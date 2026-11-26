@@ -142,6 +142,9 @@ type SubjectRow struct {
 	Subject            subject.Subject
 	NameKey            string
 	ReadyDocumentCount int
+	// HasQuizInProgress is true for both states that make "Nova sessão" open M-04: a
+	// session to finish and a session being prepared (RF-25).
+	HasQuizInProgress bool
 }
 
 // SubjectDetailRow is a subject with the counts of its own screen. The counts are read
@@ -149,6 +152,15 @@ type SubjectRow struct {
 type SubjectDetailRow struct {
 	Subject       subject.Subject
 	DocumentCount int
+	// QuizCount is the subject's sessions in every status, for the sentence of M-02.
+	QuizCount int
+}
+
+// QuizInProgressRow is the session in progress of a subject with the count of its own
+// questions, which T-06, M-04 and M-05 show.
+type QuizInProgressRow struct {
+	Quiz          quiz.Quiz
+	QuestionCount int
 }
 
 // Documents is the repository of the Document aggregate: documents and pages.
@@ -210,7 +222,7 @@ type Quizzes interface {
 	LockSubject(ctx context.Context, userID, subjectID uuid.UUID) (found bool, err error)
 	// QuizInProgress answers the subject's session in progress; found is false when the
 	// subject has none.
-	QuizInProgress(ctx context.Context, subjectID uuid.UUID) (q quiz.Quiz, found bool, err error)
+	QuizInProgress(ctx context.Context, subjectID uuid.UUID) (q QuizInProgressRow, found bool, err error)
 	// FindPreparation answers the subject's preparation in any state, without its chosen
 	// PDFs; found is false when the subject has none.
 	FindPreparation(ctx context.Context, subjectID uuid.UUID) (p quiz.Preparation, found bool, err error)

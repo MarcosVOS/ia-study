@@ -22,6 +22,14 @@ C11, C19 and C30 were corrected before the code that closes them: their proofs n
 postgres adapter's package, and what they claim is a constraint the migration creates, settled
 where `docs/data-model.md`'s other tables are settled - the migrations package.
 
+C34 and C35 were corrected before the code that closes them: they asked `remaining_count` to
+leave out a reported question and to sit beside an `answered_count` above zero, and neither
+`answers` nor `reports` exists until items 0018 and 0020 create them - the plan's `Out of
+scope` defers answering to 0018. So C34 now states the counts this item can reach, and C35
+keeps the mutation the pair was reaching for, at the same place: the counts are the session's
+own and not the subject's. **Leaving a reported question out of `remaining_count` is item
+0020's obligation**, and the count is written here so that item has one place to change.
+
 ## Checks
 
 Grouped by the plan's slices; numbering runs across the whole feature.
@@ -146,11 +154,11 @@ Proof: `go -C api test ./internal/app/events -run 'TestNotify/unknown_event' -co
 **C33** - A subject with a preparation answers `Subject.quiz_preparation` with its id, `status`, `requested_count` and `document_ids` (AC 26)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestGetSubject/with_a_preparation' -count=1`
 
-**C34** - A subject with a session in `in_progress` answers `Subject.quiz_in_progress` with its id, `kind`, `question_count`, `answered_count` and `remaining_count`, counted from the rows and never stored (AC 27)
+**C34** - A subject with a session in `in_progress` answers `Subject.quiz_in_progress` with its id, `kind`, `question_count`, `answered_count` and `remaining_count`, counted from the rows and never stored; while no answer and no report can exist, `answered_count` is 0 and `remaining_count` equals `question_count` (AC 27)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestGetSubject/with_a_session' -count=1`
 
-**C35** - `remaining_count` leaves out a reported question, so a session of 10 with 4 answered and 1 reported answers 5 (AC 27, invariant 18, derived concept)
-Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestSubjectQuizCounts/leaves_out_reported' -count=1`
+**C35** - The counts of `quiz_in_progress` are the session's own: with two sessions of different sizes in the same subject, each answers the number of its own `quiz_questions`, so a count that reached the subject's questions instead of the session's fails (AC 27)
+Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestSubjectQuizCounts/counts_the_session_not_the_subject' -count=1`
 
 **C36** - A subject with neither answers both fields null (AC 28)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestGetSubject/with_neither' -count=1`

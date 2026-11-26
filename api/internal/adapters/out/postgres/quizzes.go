@@ -30,21 +30,24 @@ func (r quizzes) LockSubject(ctx context.Context, userID, subjectID uuid.UUID) (
 	return err == nil, err
 }
 
-func (r quizzes) QuizInProgress(ctx context.Context, subjectID uuid.UUID) (quiz.Quiz, bool, error) {
+func (r quizzes) QuizInProgress(ctx context.Context, subjectID uuid.UUID) (app.QuizInProgressRow, bool, error) {
 	row, err := r.q.FindSubjectQuizInProgress(ctx, pgUUID(subjectID))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return quiz.Quiz{}, false, nil
+		return app.QuizInProgressRow{}, false, nil
 	}
 	if err != nil {
-		return quiz.Quiz{}, false, err
+		return app.QuizInProgressRow{}, false, err
 	}
-	return quiz.Quiz{
-		ID:             row.ID.Bytes,
-		SubjectID:      subjectID,
-		Kind:           quiz.Kind(row.Kind),
-		Status:         quiz.InProgress,
-		RequestedCount: int(row.RequestedCount),
-		CreatedAt:      row.CreatedAt.Time,
+	return app.QuizInProgressRow{
+		Quiz: quiz.Quiz{
+			ID:             row.ID.Bytes,
+			SubjectID:      subjectID,
+			Kind:           quiz.Kind(row.Kind),
+			Status:         quiz.InProgress,
+			RequestedCount: int(row.RequestedCount),
+			CreatedAt:      row.CreatedAt.Time,
+		},
+		QuestionCount: int(row.QuestionCount),
 	}, true, nil
 }
 

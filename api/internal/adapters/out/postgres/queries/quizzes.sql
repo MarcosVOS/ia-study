@@ -7,9 +7,14 @@
 -- name: LockUserSubject :one
 SELECT id FROM subjects WHERE user_id = $1 AND id = $2 FOR UPDATE;
 
+-- The counts T-06, M-04 and M-05 show are the session's own, read from its rows and
+-- never stored (docs/api-map.md#recursos). How many are answered and how many are left
+-- also depend on answers and reports, which items 0018 and 0020 create; until then the
+-- service answers 0 answered, in one place.
 -- name: FindSubjectQuizInProgress :one
-SELECT id, kind, requested_count, created_at FROM quizzes
-WHERE subject_id = $1 AND status = 'in_progress';
+SELECT z.id, z.kind, z.requested_count, z.created_at,
+  (SELECT count(*) FROM quiz_questions qq WHERE qq.quiz_id = z.id)::int AS question_count
+FROM quizzes z WHERE z.subject_id = $1 AND z.status = 'in_progress';
 
 -- name: FindSubjectQuizPreparation :one
 SELECT id, subject_id, status, requested_count, created_at FROM quiz_preparations

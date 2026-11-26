@@ -77,8 +77,9 @@ func (h accountHarness) seedSubjects(t *testing.T, userID string, n int) {
 // subjectList is one answer of GET /api/subjects.
 type subjectList struct {
 	Items []struct {
-		Id   string `json:"id"`
-		Name string `json:"name"`
+		Id                string `json:"id"`
+		Name              string `json:"name"`
+		HasQuizInProgress bool   `json:"has_quiz_in_progress"`
 	} `json:"items"`
 	NextCursor *string `json:"next_cursor"`
 }
@@ -375,6 +376,45 @@ func TestListSubjects(t *testing.T) {
 		}
 	})
 
+	// The flag T-05 reads so "Nova sessão" opens M-04 instead of T-07 (RF-25). True for
+	// both states that occupy the subject, and false for the two notices, which occupy
+	// nothing.
+	t.Run("has_quiz_in_progress", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		withSession := h.createSubject(t, token, "A com sessão")
+		withPreparation := h.createSubject(t, token, "B com preparação")
+		withFailed := h.createSubject(t, token, "C com falha")
+		withExhausted := h.createSubject(t, token, "D esgotada")
+		withNeither := h.createSubject(t, token, "E sem nada")
+		h.insertQuizInProgress(t, withSession)
+		h.insertQuizPreparation(t, withPreparation, "running", 10)
+		h.insertQuizPreparation(t, withFailed, "failed", 10)
+		h.insertQuizPreparation(t, withExhausted, "exhausted", 10)
+
+		flags := map[string]bool{}
+		for _, item := range h.list(t, token, "").Items {
+			flags[item.Id] = item.HasQuizInProgress
+		}
+		for _, c := range []struct {
+			name string
+			id   string
+			want bool
+		}{
+			{"a session in progress", withSession, true},
+			{"a preparation running", withPreparation, true},
+			{"a failed notice", withFailed, false},
+			{"an exhausted notice", withExhausted, false},
+			{"neither", withNeither, false},
+		} {
+			if got, ok := flags[c.id]; !ok {
+				t.Errorf("%s: the subject is not in the list", c.name)
+			} else if got != c.want {
+				t.Errorf("%s: has_quiz_in_progress = %v, want %v", c.name, got, c.want)
+			}
+		}
+	})
+
 	t.Run("invalid_cursor", func(t *testing.T) {
 		h := newAccountHarness(t, false)
 		id, token := h.signUp(t, "ana@x.com", subjectPassword)
@@ -568,6 +608,102 @@ func TestGetSubject(t *testing.T) {
 		r := h.send(t, "GET", "/api/subjects/not-a-uuid", "", token, nil)
 		checkProblem(t, "not a uuid", r, 400, MalformedRequest)
 	})
+
+	// The three session fields of item 0017, which T-06 reads to know what it draws
+	// (docs/api-map.md#estados-das-telas).
+	t.Run("with_neither", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		id := h.createSubject(t, token, "Gestão e Qualidade de Software")
+		got := h.getSubject(t, token, id)
+		if got.QuizInProgress != nil || got.QuizPreparation != nil {
+			t.Errorf("quiz_in_progress %v and quiz_preparation %v, want both null",
+				got.QuizInProgress, got.QuizPreparation)
+		}
+		if got.QuizCount != 0 {
+			t.Errorf("quiz_count = %d, want 0", got.QuizCount)
+		}
+		// Null, not absent: the two keys are there (checkSubjectBody requires them).
+		if !strings.Contains(string(h.send(t, "GET", "/api/subjects/"+id, "", token, nil).body),
+			`"quiz_in_progress":null`) {
+			t.Error("quiz_in_progress is absent from the body instead of null")
+		}
+	})
+
+	t.Run("with_a_preparation", func(t *testing.T) {
+		// Each state a preparation can be in while the subject is read (RF-22, RF-23).
+		for _, status := range []string{"running", "failed", "exhausted"} {
+			t.Run(status, func(t *testing.T) {
+				h := newAccountHarness(t, false)
+				_, token := h.signUp(t, "ana@x.com", subjectPassword)
+				id, doc := h.readySubject(t, token, "Gestão e Qualidade de Software")
+				prep := h.insertQuizPreparation(t, id, status, 20)
+				h.exec(t, `INSERT INTO quiz_preparation_documents (quiz_preparation_id, document_id)
+					VALUES ($1::uuid, $2::uuid)`, prep, doc)
+
+				got := h.getSubject(t, token, id)
+				if got.QuizPreparation == nil {
+					t.Fatal("quiz_preparation is null, want the preparation of the subject")
+				}
+				p := *got.QuizPreparation
+				if p.Id.String() != prep || string(p.Status) != status || int(p.RequestedCount) != 20 {
+					t.Errorf("preparation %+v, want %s as %s with 20 questions", p, prep, status)
+				}
+				if len(p.DocumentIds) != 1 || p.DocumentIds[0].String() != doc {
+					t.Errorf("document_ids %v, want the chosen PDF %s", p.DocumentIds, doc)
+				}
+				if got.QuizInProgress != nil {
+					t.Errorf("quiz_in_progress %v, want null: the preparation has no session yet", got.QuizInProgress)
+				}
+			})
+		}
+	})
+
+	t.Run("with_a_session", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, token := h.signUp(t, "ana@x.com", subjectPassword)
+		id, doc := h.readySubject(t, token, "Gestão e Qualidade de Software")
+		quizID := h.insertQuizInProgress(t, id)
+		// Three questions of that PDF presented by the session.
+		h.exec(t, `INSERT INTO questions (id, document_id, statement, explanation, cited_page_number)
+			SELECT uuidv7(), $1::uuid, 'enunciado ' || g, 'explicação', 1 FROM generate_series(1, 3) AS g`, doc)
+		h.exec(t, `INSERT INTO quiz_questions (id, quiz_id, question_id, position)
+			SELECT uuidv7(), $1::uuid, q.id, row_number() OVER (ORDER BY q.id)
+			FROM questions q WHERE q.document_id = $2::uuid`, quizID, doc)
+
+		got := h.getSubject(t, token, id)
+		if got.QuizInProgress == nil {
+			t.Fatal("quiz_in_progress is null, want the session in progress")
+		}
+		p := *got.QuizInProgress
+		if p.Id.String() != quizID || p.Kind != "new" {
+			t.Errorf("session %+v, want %s of kind new", p, quizID)
+		}
+		// Nothing can be answered or reported until items 0018 and 0020 create those
+		// tables, so every question of the session is still to answer.
+		if p.QuestionCount != 3 || p.AnsweredCount != 0 || p.RemainingCount != 3 {
+			t.Errorf("counts %d/%d/%d, want 3 questions, 0 answered and 3 left",
+				p.QuestionCount, p.AnsweredCount, p.RemainingCount)
+		}
+		if got.QuizCount != 1 {
+			t.Errorf("quiz_count = %d, want 1", got.QuizCount)
+		}
+	})
+}
+
+// getSubject reads one subject through the route and answers it as the contract declares
+// it, failing unless the answer is 200.
+func (h accountHarness) getSubject(t *testing.T, token, id string) Subject {
+	t.Helper()
+	r := h.send(t, "GET", "/api/subjects/"+id, "", token, nil)
+	if r.code != 200 {
+		t.Fatalf("read the subject: status %d body %s", r.code, r.body)
+	}
+	var got Subject
+	if err := json.Unmarshal(r.body, &got); err != nil {
+		t.Fatalf("read the subject: body %s: %v", r.body, err)
+	}
+	return got
 }
 
 // TestUpdateSubject covers PATCH /api/subjects/{subject_id} at the boundary (US-08).

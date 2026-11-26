@@ -68,8 +68,9 @@ func (q *Queries) DeleteQuizPreparation(ctx context.Context, id pgtype.UUID) (in
 }
 
 const findSubjectQuizInProgress = `-- name: FindSubjectQuizInProgress :one
-SELECT id, kind, requested_count, created_at FROM quizzes
-WHERE subject_id = $1 AND status = 'in_progress'
+SELECT z.id, z.kind, z.requested_count, z.created_at,
+  (SELECT count(*) FROM quiz_questions qq WHERE qq.quiz_id = z.id)::int AS question_count
+FROM quizzes z WHERE z.subject_id = $1 AND z.status = 'in_progress'
 `
 
 type FindSubjectQuizInProgressRow struct {
@@ -77,8 +78,13 @@ type FindSubjectQuizInProgressRow struct {
 	Kind           string
 	RequestedCount int16
 	CreatedAt      pgtype.Timestamptz
+	QuestionCount  int32
 }
 
+// The counts T-06, M-04 and M-05 show are the session's own, read from its rows and
+// never stored (docs/api-map.md#recursos). How many are answered and how many are left
+// also depend on answers and reports, which items 0018 and 0020 create; until then the
+// service answers 0 answered, in one place.
 func (q *Queries) FindSubjectQuizInProgress(ctx context.Context, subjectID pgtype.UUID) (FindSubjectQuizInProgressRow, error) {
 	row := q.db.QueryRow(ctx, findSubjectQuizInProgress, subjectID)
 	var i FindSubjectQuizInProgressRow
@@ -87,6 +93,7 @@ func (q *Queries) FindSubjectQuizInProgress(ctx context.Context, subjectID pgtyp
 		&i.Kind,
 		&i.RequestedCount,
 		&i.CreatedAt,
+		&i.QuestionCount,
 	)
 	return i, err
 }
