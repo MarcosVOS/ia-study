@@ -22,6 +22,18 @@ C11, C19 and C30 were corrected before the code that closes them: their proofs n
 postgres adapter's package, and what they claim is a constraint the migration creates, settled
 where `docs/data-model.md`'s other tables are settled - the migrations package.
 
+C70 to C73 were corrected before the code that closes them: their proofs named the
+service's package, and the metrics and the span of a job are the worker's, recorded where
+the job runs - `adapters/in/jobs`, beside the duration metric of item 0011.
+
+C32 was corrected before the code that closes it: it asked the DEV environment to
+prepare a session end to end, which would call a real provider over the network - and
+ADR-0017 fixes that the AI is never called in a test. What a job does with a preparation
+is proven with the fake generator (C13 to C21, C25 to C31); what the DEV proof keeps is
+the half only the real environment can settle: that the second worker process of ADR-0008
+exists, serves that queue with the slots of ADR-0024, and refuses to start without the
+provider configuration.
+
 C22 and C24 were corrected before the code that closes them: their proofs named the
 service's package, and what they claim is the composite's behaviour - the deadline of door
 6 and the switch to the reserve - which door 3 puts in `adapters/out/ai`. The deadline is
@@ -149,8 +161,9 @@ Proof: `go -C api test ./migrations -run 'TestQuizzesMigrationConstraints/ai_usa
 Proof: `go -C api test ./internal/app/quiz -run 'TestRun/notifies_each_ending' -count=1`
 Proof: `go -C api test ./internal/app/events -run 'TestNotifyQuizPreparationUpdated' -count=1`
 
-**C32** - The DEV worker of questions serves the `quiz_preparation` queue with 10 slots and prepares a session end to end, and it refuses to start with no provider key configured (door 3, ADR-0008, ADR-0024)
+**C32** - The DEV environment raises the worker of questions as a process of its own, serving only the `quiz_preparation` queue with the 10 slots of ADR-0024, and a worker that serves that queue with no provider configuration refuses to start instead of taking a job it cannot finish (door 3, ADR-0008, ADR-0024)
 Proof: `tests/dev/dev_env_test.sh worker_serves_quiz_preparation_queue`
+Proof: `tests/dev/dev_env_test.sh worker_questions_refuses_without_a_key`
 Proof: `go -C api test ./internal/config -run 'TestLoadWorker/quiz_preparation_needs_a_provider_key' -count=1`
 
 **C74** - With the second event name added, the hub still delivers `document.updated` to the student's open connections, delivers `quiz_preparation.updated`, and still refuses a name it does not know without taking the next event down (door 5, item 0012 door 1)
@@ -287,18 +300,18 @@ Proof: `npm --prefix web test -- -t "T-06 holds back Praticar until a PDF is the
 ### S7 - a preparação é medida · 4 files · 32 KB · ~8k
 
 **C70** - A preparation that ends records its duration labelled by requested count, with one observation per run (AC 57, RNF-03)
-Proof: `go -C api test ./internal/app/quiz -run 'TestMetrics/duration' -count=1`
+Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestMetrics/duration' -count=1`
 
 **C71** - The result counter records `created` for a session, `failed` for a failure and `exhausted` for exhausted material, each by value and not only by label name (AC 57, RNF-12, L-029)
-Proof: `go -C api test ./internal/app/quiz -run 'TestMetrics/result' -count=1`
+Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestMetrics/result' -count=1`
 
 **C72** - A provider call records its input tokens, its output tokens and its cost, and runs inside a span whose parent is the job's span (AC 58, RNF-14, ADR-0015)
-Proof: `go -C api test ./internal/app/quiz -run 'TestMetrics/tokens_and_cost' -count=1`
-Proof: `go -C api test ./internal/app/quiz -run 'TestMetrics/span_is_a_child_of_the_job' -count=1`
+Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestMetrics/tokens_and_cost' -count=1`
+Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestMetrics/span_is_a_child_of_the_job' -count=1`
 
 **C73** - No log line and no span attribute of a preparation carries the text of a page, the prompt or the provider's answer (AC 59, ADR-0015)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestSecretsNotInTelemetry' -count=1`
-Proof: `go -C api test ./internal/app/quiz -run 'TestRun/keeps_the_material_out_of_telemetry' -count=1`
+Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestPreparationKeepsTheMaterialOutOfTelemetry' -count=1`
 
 ## Coverage
 

@@ -6,6 +6,7 @@ package jobs
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"time"
@@ -24,6 +25,8 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/maintenance"
+	"github.com/MarcosVOS/ia-study/api/internal/app/quiz"
+	"github.com/MarcosVOS/ia-study/api/internal/config"
 )
 
 // Retention keeps completed, cancelled and discarded jobs (ADR-0008, rule 6).
@@ -39,7 +42,11 @@ type Options struct {
 	// scheduled at all, rather than scheduled onto a worker with nothing behind it:
 	// a process that cannot run the cleanup must not be the one that queues it.
 	Maintenance *maintenance.Service
-	Logger      *slog.Logger
+	// Quizzes generates the questions of a preparation (item 0017). A worker that serves
+	// the quiz_preparation queue without it would take the job and leave the preparation
+	// running for ever, so Config refuses that assembly.
+	Quizzes *quiz.Service
+	Logger  *slog.Logger
 }
 
 // Config is the River configuration of the worker. It fails when a worker of a queue it
@@ -59,6 +66,17 @@ func Config(o Options) (*river.Config, error) {
 	river.AddWorker(workers, docs)
 	river.AddWorker(workers, &deleteObject{documents: o.Documents})
 	river.AddWorker(workers, &cleanup{maintenance: o.Maintenance, logger: o.Logger})
+	if _, serves := o.Queues[config.QuizPreparationQueue]; serves {
+		if o.Quizzes == nil {
+			return nil, fmt.Errorf("the worker serves the %s queue and carries no quiz service",
+				config.QuizPreparationQueue)
+		}
+		prepare, err := newPrepareQuiz(o.Quizzes)
+		if err != nil {
+			return nil, err
+		}
+		river.AddWorker(workers, prepare)
+	}
 	var periodic []*river.PeriodicJob
 	if o.Maintenance != nil {
 		periodic = append(periodic, cleanupPeriodicJob())

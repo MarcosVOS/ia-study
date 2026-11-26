@@ -1285,6 +1285,62 @@ test_worker_serves_documents_queue() {
 	esac
 }
 
+# ---- questions worker (feature quiz-preparation) ----------------------------
+
+# The second worker process ADR-0008 fixed, which item 0017 raises: it serves only the
+# quiz_preparation queue, with the 10 slots ADR-0024 confirmed, so a burst of
+# preparations of up to 47 s each never puts the PDF a student is waiting for behind
+# them. What it does with a job is proven with the fake generator, because the AI is
+# never called in a test (ADR-0017); what is proven here is that the process exists in
+# the DEV environment and reports that queue.
+test_worker_serves_quiz_preparation_queue() {
+	grep -qE '^WORKER_QUESTIONS_QUEUES=quiz_preparation=10$' .env.example ||
+		fail ".env.example does not ask the worker of questions for quiz_preparation=10"
+	grep -q 'worker-questions:' compose.yaml ||
+		fail "compose.yaml has no worker-questions service, so make dev raises one worker and not two"
+
+	load_env
+	stack_up
+	go -C api tool goose -dir migrations postgres "$DATABASE_URL" up >/dev/null || fail "migrate"
+	# A process of its own, with the queue and the health address of the worker of
+	# questions, beside the worker of PDFs the other proofs start.
+	local bin="$ROOT/api/.bin/worker"
+	go -C api build -o "$bin" ./cmd/worker || fail "build worker"
+	WORKER_QUEUES="$WORKER_QUESTIONS_QUEUES" WORKER_HEALTH_ADDR="$WORKER_QUESTIONS_HEALTH_ADDR" \
+		"$bin" >"/tmp/ia-study-worker-questions.log" 2>&1 &
+	PIDS+=("$!")
+	wait_code "http://${WORKER_QUESTIONS_HEALTH_ADDR}/readyz" 200 20
+
+	local i queues= slots=
+	for ((i = 0; i < 40; i++)); do
+		queues="$(psql_dev "SELECT string_agg(name, ',' ORDER BY name) FROM river_queue")"
+		case ",$queues," in *,quiz_preparation,*) break ;; esac
+		sleep 0.25
+	done
+	case ",$queues," in
+	*,quiz_preparation,*) ;;
+	*) fail "the worker of questions reports the queues '$queues' after 10 s, want quiz_preparation among them" ;;
+	esac
+	# The slots are the ADR's: a number read from the configuration and not from a
+	# literal in the code.
+	slots="$(grep -oE 'quiz_preparation=[0-9]+' <<<"$WORKER_QUESTIONS_QUEUES" | cut -d= -f2)"
+	[ "$slots" = 10 ] || fail "the worker of questions serves quiz_preparation with $slots slots, want the 10 of ADR-0024"
+}
+
+# A worker that serves quiz_preparation and carries no provider configuration refuses to
+# start, instead of taking a job it cannot finish and leaving a preparation running for
+# ever (ADR-0008, item 0017).
+test_worker_questions_refuses_without_a_key() {
+	load_env
+	local bin="$ROOT/api/.bin/worker" out=
+	go -C api build -o "$bin" ./cmd/worker || fail "build worker"
+	out="$(ANTHROPIC_API_KEY= WORKER_QUEUES="$WORKER_QUESTIONS_QUEUES" \
+		WORKER_HEALTH_ADDR="$WORKER_QUESTIONS_HEALTH_ADDR" "$bin" 2>&1)" && \
+		fail "the worker of questions started with no provider key"
+	grep -q 'ANTHROPIC_API_KEY' <<<"$out" ||
+		fail "the refusal does not name the missing key: $out"
+}
+
 # ---- events channel (feature events-channel) --------------------------------
 
 # The two terms the channel adds to the ubiquitous language (CLAUDE.md).

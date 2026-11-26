@@ -135,6 +135,66 @@ func TestLoadWorker(t *testing.T) {
 			t.Errorf("%s unset: error %v, want one naming it", v, err)
 		}
 	}
+
+	// A worker that does not serve quiz_preparation generates nothing, so it reads no
+	// provider configuration and starts without it (ADR-0008, item 0017).
+	if c.AI != (AI{}) {
+		t.Errorf("the worker of PDFs carries the AI configuration %+v, want none", c.AI)
+	}
+
+	t.Run("quiz_preparation_needs_a_provider_key", func(t *testing.T) {
+		// The worker of questions is the only process that calls a provider, so it is
+		// the only one refused without the keys, the models and the prices of ADR-0024:
+		// a process that cannot generate must not take the job and leave a preparation
+		// running for ever.
+		ai := map[string]string{
+			"WORKER_QUEUES":                      "quiz_preparation=10",
+			"ANTHROPIC_API_KEY":                  "sk-ant-dev",
+			"OPENAI_API_KEY":                     "sk-openai-dev",
+			"AI_PRIMARY_MODEL":                   "claude-haiku-5-5",
+			"AI_FALLBACK_MODEL":                  "gpt-6.2-sol",
+			"AI_PRIMARY_INPUT_USD_PER_MILLION":   "0.10",
+			"AI_PRIMARY_OUTPUT_USD_PER_MILLION":  "0.50",
+			"AI_FALLBACK_INPUT_USD_PER_MILLION":  "2.00",
+			"AI_FALLBACK_OUTPUT_USD_PER_MILLION": "10.00",
+		}
+		c, err := LoadWorker(env(workerVars, ai))
+		if err != nil {
+			t.Fatalf("the worker of questions with every variable set: %v, want nil", err)
+		}
+		want := AI{
+			PrimaryAPIKey: "sk-ant-dev", PrimaryModel: "claude-haiku-5-5",
+			PrimaryPrices:  Prices{InputPerMillion: 0.10, OutputPerMillion: 0.50},
+			FallbackAPIKey: "sk-openai-dev", FallbackModel: "gpt-6.2-sol",
+			FallbackPrices: Prices{InputPerMillion: 2.00, OutputPerMillion: 10.00},
+		}
+		if c.AI != want {
+			t.Errorf("AI configuration %+v, want %+v", c.AI, want)
+		}
+
+		// Every one of them, missing on its own, is named in the refusal.
+		for v := range ai {
+			if v == "WORKER_QUEUES" {
+				continue
+			}
+			override := maps.Clone(ai)
+			override[v] = ""
+			if _, err := LoadWorker(env(workerVars, override)); err == nil ||
+				!strings.Contains(err.Error(), v) {
+				t.Errorf("%s unset on the worker of questions: error %v, want one naming it", v, err)
+			}
+		}
+		// A price that is there and is not a positive number is as unusable as one that
+		// is absent: a cost computed from it would report the pilot as free (RNF-15).
+		for _, bad := range []string{"", "0", "-1", "grátis"} {
+			override := maps.Clone(ai)
+			override["AI_PRIMARY_INPUT_USD_PER_MILLION"] = bad
+			if _, err := LoadWorker(env(workerVars, override)); err == nil ||
+				!strings.Contains(err.Error(), "AI_PRIMARY_INPUT_USD_PER_MILLION") {
+				t.Errorf("a price of %q: error %v, want one naming the variable", bad, err)
+			}
+		}
+	})
 }
 
 func TestWorkerQueues(t *testing.T) {
