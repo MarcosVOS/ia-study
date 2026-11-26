@@ -327,6 +327,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/subjects/{subject_id}/quiz_preparations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare a session over the chosen PDFs
+         * @description Starts the preparation of a session of kind new (US-13): the answer is the
+         *     preparation as running, and the questions are generated in the background, so
+         *     leaving the screen does not interrupt it (RF-22). The event
+         *     `quiz_preparation.updated` says when it ended, and the subject then carries
+         *     either the session or the notice.
+         *
+         *     A subject holds one session in progress or one preparation running, of any kind,
+         *     so a second one answers 409 quiz_in_progress or 409 quiz_preparation_running and
+         *     the screen opens M-04 (RF-25). A notice already there, failed or exhausted, is
+         *     replaced by the new preparation. "Tentar de novo" after a failure is this same
+         *     request with the same body.
+         *
+         *     Refused with 422: a document_ids that is empty or names a PDF which is not ready
+         *     or belongs to another subject, and a requested_count outside 5, 10 and 20
+         *     (RF-20, invariant 2). A subject of another student answers 404 not_found
+         *     (RF-39, RNF-18).
+         */
+        post: operations["createQuizPreparation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quiz_preparations/{quiz_preparation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quiz_preparation_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Close the notice of a preparation that ended without a session
+         * @description What "Fechar" of T-08 and of T-06 calls: it removes the preparation left in
+         *     failed or in exhausted, which is what keeps the notice on the subject until the
+         *     student closes it (RF-22, RF-23). A preparation still running answers 409
+         *     quiz_preparation_running, because the student cannot cancel a generation that is
+         *     already paid for. One of another student, and one already closed, answer 404
+         *     not_found (RF-39, RNF-18).
+         */
+        delete: operations["deleteQuizPreparation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -338,7 +402,9 @@ export interface paths {
          * The channel of the states that change in the background
          * @description Server-Sent Events, one connection per open tab (ADR-0018). The connection stays
          *     open and carries `document.updated` with `{ id, subject_id, status }` whenever a
-         *     PDF of this student leaves `processing`. An event is a notice and never the source
+         *     PDF of this student leaves `processing`, and `quiz_preparation.updated` with
+         *     `{ subject_id }` whenever a preparation of this student ends - with a session, in
+         *     failed or in exhausted. An event is a notice and never the source
          *     of truth: the screen reads the state from the GET route it already uses, on every
          *     connection and reconnection. A comment line every 25 s keeps proxies from closing
          *     an idle connection, and `retry: 3000` tells the browser when to come back.
@@ -367,20 +433,21 @@ export interface components {
             /** @description 1 to 100 characters after trimming both ends. */
             name: string;
         };
-        /**
-         * @description One subject in the list of T-05. The session fields arrive with item 0017,
-         *     which creates their data.
-         */
+        /** @description One subject in the list of T-05. */
         SubjectSummary: {
             /** Format: uuid */
             id: string;
             name: string;
             /** @description The subject's PDFs that are ready, the ones a session can use. */
             ready_document_count: number;
+            /**
+             * @description True with a session in progress and true with a preparation running, which
+             *     are the two states that make "Nova sessão" open M-04 (RF-25).
+             */
+            has_quiz_in_progress: boolean;
         };
         /**
-         * @description One subject. Gains quiz_count, retry_question_count, quiz_in_progress and
-         *     quiz_preparation in the items that create their data
+         * @description One subject. Gains retry_question_count in item 0023, which creates its data
          *     (docs/api-map.md#recursos).
          */
         Subject: {
@@ -389,6 +456,65 @@ export interface components {
             name: string;
             /** @description The subject's PDFs in every status, for M-02 of item 0014. */
             document_count: number;
+            /** @description The subject's sessions in every status, for the sentence of M-02. */
+            quiz_count: number;
+            /** @description The session in progress, or null when there is none. */
+            quiz_in_progress: components["schemas"]["QuizProgress"] | null;
+            /**
+             * @description The preparation of the subject, or null when there is none. Running is the
+             *     session being prepared; failed and exhausted are the notice that stays until
+             *     the student closes it (RF-22, RF-23).
+             */
+            quiz_preparation: components["schemas"]["QuizPreparation"] | null;
+        };
+        /**
+         * @description The session in progress of a subject, with the counts T-06, M-04 and M-05 show
+         *     (docs/api-map.md#recursos). The counts are read from the rows, never stored.
+         */
+        QuizProgress: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "new" | "retry";
+            /** @description The questions of the session, reported ones included. */
+            question_count: number;
+            /** @description The questions already answered. */
+            answered_count: number;
+            /**
+             * @description The questions still to answer, leaving out the reported ones, which never
+             *     come back to the student (invariant 18).
+             */
+            remaining_count: number;
+        };
+        QuizPreparationRequest: {
+            /** @description The chosen PDFs, every one of them ready and of this subject (invariant 2). */
+            document_ids: string[];
+            /**
+             * @description How many questions the student asked for (RF-20).
+             * @enum {integer}
+             */
+            requested_count: 5 | 10 | 20;
+        };
+        /**
+         * @description The preparation of a session of kind new, from the request until the session
+         *     exists or the generation ends without one (docs/domain-model.md).
+         */
+        QuizPreparation: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "running" | "failed" | "exhausted";
+            /**
+             * @description How many questions were asked for. The session may hold fewer, never more
+             *     (RF-23, invariant 10).
+             * @enum {integer}
+             */
+            requested_count: 5 | 10 | 20;
+            /**
+             * @description The chosen PDFs, which "Tentar de novo" sends again. A PDF deleted while the
+             *     preparation ran is no longer here (US-12).
+             */
+            document_ids: string[];
         };
         SubjectList: {
             items: components["schemas"]["SubjectSummary"][];
@@ -1011,6 +1137,61 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    createQuizPreparation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizPreparationRequest"];
+            };
+        };
+        responses: {
+            /** @description The preparation started, and the worker is generating the questions. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizPreparation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    deleteQuizPreparation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quiz_preparation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Closed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getEvents: {
