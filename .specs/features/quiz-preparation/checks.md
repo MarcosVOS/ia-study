@@ -13,6 +13,15 @@ six states against a frame name it by the frame's name, and its node id is writt
 name when the frame exists (L-019: the frames are opened in one session, and the Starter plan's
 MCP call limit was already reached once while planning).
 
+C30 was corrected before the code that closes it, with the user's decision: it asked the
+database to refuse a `new` session with the four AI columns null, which forbids the session
+criterion 10 creates out of reused questions alone, with no provider called. The four now move
+together and only a `new` session carries them, and `docs/data-model.md` and door 4 say so.
+
+C11, C19 and C30 were corrected before the code that closes them: their proofs named the
+postgres adapter's package, and what they claim is a constraint the migration creates, settled
+where `docs/data-model.md`'s other tables are settled - the migrations package.
+
 ## Checks
 
 Grouped by the plan's slices; numbering runs across the whole feature.
@@ -51,8 +60,9 @@ Proof: `go -C api test ./internal/adapters/in/http -run 'TestCreateQuizPreparati
 Proof: `go -C api test ./internal/app/quiz -run 'TestPrepareRaces' -count=1`
 
 **C11** - `quiz_preparations` refuses a second row for the same `subject_id` with the unique index, and `quizzes` refuses a second `in_progress` for the same `subject_id` with the partial one, both asserted against the database (door 1, AC 24, invariant 8)
-Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestQuizIndexes' -count=1`
-Proof: `go -C api test ./migrations -run 'TestQuizPreparationsMigration' -count=1`
+Proof: `go -C api test ./migrations -run 'TestQuizzesMigrationIndexes/invariant_8' -count=1`
+Proof: `go -C api test ./migrations -run 'TestQuizzesMigrationConstraints/preparation' -count=1`
+Proof: `go -C api test ./migrations -run 'TestQuizzesMigrationConstraints/session' -count=1`
 
 **C12** - The two new operations answer `404 not_found` for an id of another student in the contract's own isolation test, which builds their requests from the contract (AC 8, AC 33, RNF-18)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestContractIsolation' -count=1`
@@ -81,7 +91,7 @@ Proof: `go -C api test ./internal/app/quiz -run 'TestRun/a_failed_write_leaves_t
 
 **C19** - The `quiz_questions` of a new session hold positions 1 to n with no gap and no repetition, and the database refuses a repeated position inside the same session (AC 14, invariant 11, door 2)
 Proof: `go -C api test ./internal/app/quiz -run 'TestRun/positions_are_dense' -count=1`
-Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestQuizQuestionPositions' -count=1`
+Proof: `go -C api test ./migrations -run 'TestQuizzesMigrationIndexes/positions_are_deferred' -count=1`
 
 **C20** - With 4 questions available and 10 asked, the session is created with 4 `quiz_questions` and `requested_count` stays 10 (AC 15, RF-23)
 Proof: `go -C api test ./internal/app/quiz -run 'TestRun/fewer_than_asked' -count=1`
@@ -116,8 +126,8 @@ Proof: `go -C api test ./internal/app/quiz -run 'TestRun/holds_no_transaction_wh
 Proof: `go -C api test ./internal/app/quiz -run 'TestRun/records_the_ai_usage' -count=1`
 Proof: `go -C api test ./internal/app/quiz -run 'TestRun/records_the_fallback_model' -count=1`
 
-**C30** - The database refuses a `new` session with the four AI columns null and a `retry` session with any of them filled (door 4)
-Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestQuizAIColumnsCheck' -count=1`
+**C30** - The database refuses a session carrying some but not all of the four AI columns, and refuses a `retry` session carrying any of them; it accepts a `new` session with the four filled and a `new` session with the four null, which is the one born of reused questions alone (door 4, AC 10)
+Proof: `go -C api test ./migrations -run 'TestQuizzesMigrationConstraints/ai_usage' -count=1`
 
 **C31** - A session created, a preparation left `exhausted` and one left `failed` each emit `quiz_preparation.updated` on the `events` channel, and a transaction that rolls back emits nothing (AC 25, ADR-0018)
 Proof: `go -C api test ./internal/app/quiz -run 'TestRun/notifies_each_ending' -count=1`

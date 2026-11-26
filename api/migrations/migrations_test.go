@@ -105,18 +105,20 @@ func TestDownOneThenUp(t *testing.T) {
 	if got := version(t, url); got != latest-1 {
 		t.Fatalf("version after down = %d, want %d", got, latest-1)
 	}
-	// The last migration is the documents one; the earlier ones' objects stay. Each
-	// item's own migration test asserts what its down drops (item 0011).
-	for _, table := range []string{"documents", "pages"} {
+	// The last migration is the quizzes one; the earlier ones' objects stay. Each
+	// item's own migration test asserts what its down drops (item 0017).
+	for _, table := range []string{"questions", "options", "quiz_preparations",
+		"quiz_preparation_documents", "quizzes", "quiz_questions"} {
 		if tableExists(t, url, table) {
 			t.Fatalf("after down: %s still exists, want the last migration undone", table)
 		}
 	}
 	if unaccent, riverJob, _ := objects(t, url); !unaccent || !riverJob || !tableExists(t, url, "users") ||
-		!tableExists(t, url, "password_resets") || !tableExists(t, url, "subjects") {
-		t.Fatalf("after down: unaccent=%v river_job=%v users=%v password_resets=%v subjects=%v, want the earlier migrations kept",
+		!tableExists(t, url, "password_resets") || !tableExists(t, url, "subjects") ||
+		!tableExists(t, url, "documents") || !tableExists(t, url, "pages") {
+		t.Fatalf("after down: unaccent=%v river_job=%v users=%v password_resets=%v subjects=%v documents=%v pages=%v, want the earlier migrations kept",
 			unaccent, riverJob, tableExists(t, url, "users"), tableExists(t, url, "password_resets"),
-			tableExists(t, url, "subjects"))
+			tableExists(t, url, "subjects"), tableExists(t, url, "documents"), tableExists(t, url, "pages"))
 	}
 	if _, err := p.Up(ctx); err != nil {
 		t.Fatalf("up after down: %v", err)
@@ -125,10 +127,11 @@ func TestDownOneThenUp(t *testing.T) {
 		t.Fatalf("version after up again = %d, want %d", got, latest)
 	}
 	if unaccent, riverJob, _ := objects(t, url); !unaccent || !riverJob ||
-		!tableExists(t, url, "subjects") || !tableExists(t, url, "documents") || !tableExists(t, url, "pages") {
-		t.Fatalf("after up again: unaccent=%v river_job=%v subjects=%v documents=%v pages=%v, want all",
+		!tableExists(t, url, "subjects") || !tableExists(t, url, "documents") || !tableExists(t, url, "pages") ||
+		!tableExists(t, url, "quizzes") || !tableExists(t, url, "quiz_questions") {
+		t.Fatalf("after up again: unaccent=%v river_job=%v subjects=%v documents=%v pages=%v quizzes=%v quiz_questions=%v, want all",
 			unaccent, riverJob, tableExists(t, url, "subjects"), tableExists(t, url, "documents"),
-			tableExists(t, url, "pages"))
+			tableExists(t, url, "pages"), tableExists(t, url, "quizzes"), tableExists(t, url, "quiz_questions"))
 	}
 }
 
