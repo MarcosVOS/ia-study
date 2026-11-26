@@ -94,6 +94,23 @@ type Usage struct {
 // the session carry a value instead of staying null.
 func (u Usage) Spent() bool { return u.Model != "" }
 
+// Add sums what another call spent into this usage. One preparation makes one call per
+// chosen PDF (item 0017 door 7), and what the session records is the whole of it. The
+// model of the sum is the one that answered; two providers answering the same
+// preparation would be two models, and the last one named wins, which is the same rule
+// the single-call case follows.
+func (u Usage) Add(other Usage) Usage {
+	if !other.Spent() {
+		return u
+	}
+	return Usage{
+		Model:        other.Model,
+		InputTokens:  u.InputTokens + other.InputTokens,
+		OutputTokens: u.OutputTokens + other.OutputTokens,
+		CostUSD:      u.CostUSD + other.CostUSD,
+	}
+}
+
 // Question is one multiple-choice question generated from a PDF. It never changes after
 // it is written (invariant 7).
 type Question struct {

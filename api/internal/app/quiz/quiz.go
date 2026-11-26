@@ -24,11 +24,19 @@ func (Prepare) Queue() string { return "quiz_preparation" }
 // Service runs the session use cases.
 type Service struct {
 	uow app.UnitOfWork
+	// generator is the provider behind the port of ADR-0024, needed only by the worker:
+	// the two routes of this service never call it, so the api is built without one.
+	generator app.QuestionGenerator
 }
 
-// New builds the service.
+// New builds the service for the routes, which generate nothing.
 func New(uow app.UnitOfWork) *Service {
 	return &Service{uow: uow}
+}
+
+// NewWorker builds the service of the worker of questions, which also generates.
+func NewWorker(uow app.UnitOfWork, generator app.QuestionGenerator) *Service {
+	return &Service{uow: uow, generator: generator}
 }
 
 // Prepare starts the preparation of a session of kind new and queues its generation, in

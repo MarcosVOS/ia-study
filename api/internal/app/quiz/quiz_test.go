@@ -67,6 +67,39 @@ func (e *env) count(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
+// query answers one integer column, for the assertions over a set of rows.
+func (e *env) query(t *testing.T, sql string, args ...any) []int {
+	t.Helper()
+	rows, err := e.pool.Query(context.Background(), sql, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []int
+	for rows.Next() {
+		var n int
+		if err := rows.Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+// bigDocument writes a ready PDF whose pages carry perPage characters each, for the
+// assertions about the budget of the material sent to a provider.
+func (e *env) bigDocument(t *testing.T, name string, pages, perPage int) uuid.UUID {
+	t.Helper()
+	id := uuid.NewV7()
+	e.exec(t, `INSERT INTO documents (id, subject_id, name, status, page_count) VALUES ($1, $2, $3, 'ready', $4)`,
+		id, e.subjectID, name, pages)
+	for n := 1; n <= pages; n++ {
+		e.exec(t, `INSERT INTO pages (id, document_id, number, text)
+			VALUES (gen_random_uuid(), $1, $2, repeat('x', $3))`, id, n, perPage)
+	}
+	return id
+}
+
 // brokenQueue is the real transaction with an enqueue that refuses, which is how the
 // test reaches the one failure that happens after every row of the preparation is
 // written.

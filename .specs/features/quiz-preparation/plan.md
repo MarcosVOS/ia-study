@@ -47,7 +47,7 @@ flowchart TD
     PREP -->|"reuses the unseen questions the chosen PDFs already have"| SHORT{"fewer than requested?"}
     SHORT -->|no| TX
     SHORT -->|yes| GEN["QuestionGenerator port (door 3)"]
-    GEN --> PRIM["anthropic adapter (door 3) - primary, deadline of the requested count"]
+    GEN --> PRIM["anthropic adapter (door 3) - primary, one call per chosen PDF (door 7), deadline of the requested count"]
     PRIM -->|"questions"| VAL["response validation (new, no door - placement per conventions)"]
     PRIM -->|"deadline or error"| FALL["openai adapter (door 3) - fallback"]
     FALL -->|"questions"| VAL
@@ -116,6 +116,7 @@ Only routes this adds or whose signature changes.
 | 4. The AI usage columns of `quizzes` | `ai_model text`, `ai_input_tokens integer`, `ai_output_tokens integer`, `ai_cost_usd numeric(10,6)`, all nullable, plus `CHECK (num_nulls(…) IN (0, 4))` and `CHECK (kind = 'new' OR ai_model IS NULL)` - the four move together, and only a `new` session carries them. Corrected during the build, with the user's decision: the shape first approved required the four on every `new` session, which forbids the session criterion 10 creates out of reused questions alone, with no provider called | A separate `ai_usage` table keyed by preparation: the preparation row is deleted the moment the session is born, so the cost of a failed preparation still has nowhere to live, and the table buys a join and answers nothing new |
 | 5. The event name on the existing channel | `const QuizPreparationUpdated = "quiz_preparation.updated"`, carried by the `events` channel payload `{event, user_id, data}` the hub already decodes | A second PostgreSQL channel for session events: item 0012 door 1 fixed one channel for every kind precisely so a new kind needs no second `LISTEN`, and the front-end would need a second subscription |
 | 6. The give-up deadline of the primary provider | one deadline per attempt, by requested count: `5: 30s, 10: 60s, 20: 120s` - the RNF-03 ceiling of that count | Twice the worst case ADR-0024 measured (30/75/95 s): at 10 questions the 75 s deadline sits past the 60 s the requirement allows, so the primary would still be trying after RNF-03 had already been missed |
+| 7. One provider call per chosen PDF, run in parallel, with the 400.000-character budget split between them | `Generate(ctx, GenerationRequest)` carries exactly one `DocumentID` with that PDF's pages, and the worker fans out one call per chosen PDF and joins the answers. Found during the build: the schema ADR-0024 measured (`enunciado`, `alternativas`, `gabarito`, `explicacao`, `pagina_citada`) names no document, because the spike measured one PDF per call | One call carrying every chosen PDF, with a document field added to the schema: it asks the model to attribute each page to the right PDF among several, which is a failure mode the spike never measured, and it changes the schema whose numbers chose the provider - ADR-0024 fixes the prompt and the schema as measured, so a question whose `pagina_citada` cannot be tied to one PDF makes invariant 6 unverifiable |
 
 - Nothing else in this change is hard to reverse: the prompt, the reuse ordering, the module
   layout and the Svelte component split are all settled in the diff.
@@ -148,7 +149,7 @@ The worker turns the preparation into a session of unseen questions, or into a n
 
 10. WHEN the job runs and the chosen PDFs already hold at least `requested_count` unseen questions THEN the worker SHALL build the session from those questions and SHALL call no provider.
 11. WHEN the chosen PDFs hold fewer unseen questions than `requested_count` THEN the worker SHALL ask the provider only for the difference and SHALL send it the statements of the questions those PDFs already have.
-12. The generation call SHALL carry at most 400.000 characters of page text, taken round-robin by page across the chosen PDFs so every chosen PDF contributes.
+12. The generation calls of one preparation SHALL carry at most 400.000 characters of page text in total, taken round-robin by page across the chosen PDFs so every chosen PDF contributes, with one call per chosen PDF (door 7).
 13. WHEN the provider answers THEN the worker SHALL discard every question that does not carry exactly 4 options, exactly one answer key, a non-empty explanation and a cited page number that exists in the PDF it was generated from.
 14. WHEN the worker creates the session THEN it SHALL write the session, its questions and options, and its `quiz_questions` at positions 1 to n with no gap and no repetition, and SHALL delete the preparation and its chosen documents, all inside one transaction.
 15. IF the material yields at least one unseen question but fewer than `requested_count` THEN the worker SHALL create the session with the ones that remain and SHALL keep `requested_count` as the student asked it.

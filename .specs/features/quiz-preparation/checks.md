@@ -3,7 +3,7 @@
 Profile: ui
 Plan: `.specs/features/quiz-preparation/plan.md`
 
-75 checks in 7 slices · 6 one-way doors · 1 open, of which 0 block
+75 checks in 7 slices · 7 one-way doors · 1 open, of which 0 block
 
 The open question of the plan is the Figma file's missing frames: it draws no frame for M-04,
 for T-08's `failed` state, or for T-07's loading, empty and error states. The user asked for
@@ -21,6 +21,12 @@ together and only a `new` session carries them, and `docs/data-model.md` and doo
 C11, C19 and C30 were corrected before the code that closes them: their proofs named the
 postgres adapter's package, and what they claim is a constraint the migration creates, settled
 where `docs/data-model.md`'s other tables are settled - the migrations package.
+
+C22 and C24 were corrected before the code that closes them: their proofs named the
+service's package, and what they claim is the composite's behaviour - the deadline of door
+6 and the switch to the reserve - which door 3 puts in `adapters/out/ai`. The deadline is
+proven there twice: that it ends the primary's turn, and that it is per provider and not
+for the pair.
 
 C34 and C35 were corrected before the code that closes them: they asked `remaining_count` to
 leave out a reported question and to sit beside an `answered_count` above zero, and neither
@@ -86,9 +92,10 @@ Proof: `go -C api test ./internal/app/quiz -run 'TestRun/asks_only_for_the_diffe
 **C15** - The reuse takes the oldest unseen questions first, by `created_at` with the id as the tie-breaker (plan assumption)
 Proof: `go -C api test ./internal/app/quiz -run 'TestRun/reuses_the_oldest_first' -count=1`
 
-**C16** - The page text sent is cut at 400.000 characters, and with three chosen PDFs each contributes pages to the call (AC 12)
+**C16** - The page text sent is cut at 400.000 characters in total, each chosen PDF contributes pages of its own, and each is asked for in its own call, so the page a question cites belongs to a known PDF (AC 12, door 7)
 Proof: `go -C api test ./internal/app/quiz -run 'TestGenerationInput/cuts_at_the_budget' -count=1`
 Proof: `go -C api test ./internal/app/quiz -run 'TestGenerationInput/every_document_contributes' -count=1`
+Proof: `go -C api test ./internal/app/quiz -run 'TestGenerationInput/one_call_per_document' -count=1`
 
 **C17** - A generated question with 3 options, one with 5, one with no answer key, one with two answer keys, one with an empty explanation and one citing a page the PDF does not have are each discarded, and a well-formed one is kept (AC 13, invariants 5 and 6)
 Proof: `go -C api test ./internal/app/quiz -run 'TestValidate' -count=1`
@@ -108,13 +115,14 @@ Proof: `go -C api test ./internal/app/quiz -run 'TestRun/fewer_than_asked' -coun
 Proof: `go -C api test ./internal/app/quiz -run 'TestRun/exhausted' -count=1`
 
 **C22** - A primary that has not answered when the deadline of the requested count passes is abandoned and the fallback is asked, asserted at 30 s for 5 questions, 60 s for 10 and 120 s for 20, with the clock controlled by the test (AC 17, door 6)
-Proof: `go -C api test ./internal/app/quiz -run 'TestFailover/deadline' -count=1`
+Proof: `go -C api test ./internal/adapters/out/ai -run 'TestFailover/deadline' -count=1`
+Proof: `go -C api test ./internal/adapters/out/ai -run 'TestFailover/deadline_applies_to_each_provider' -count=1`
 
 **C23** - The three deadlines come from one table keyed by requested count, and a count with no entry is refused instead of silently falling back to a default (door 6)
 Proof: `go -C api test ./internal/app/quiz -run 'TestDeadlines' -count=1`
 
 **C24** - A primary that answers an error is followed by the fallback inside the same attempt, and the questions the fallback answers are the ones written (AC 18, L-021)
-Proof: `go -C api test ./internal/app/quiz -run 'TestFailover/primary_error' -count=1`
+Proof: `go -C api test ./internal/adapters/out/ai -run 'TestFailover/primary_error' -count=1`
 
 **C25** - With both providers failing, the job is retried and the third attempt leaves the preparation `failed` with no session; the first two attempts leave it `running` (AC 19, ADR-0008 rule 5, RF-24)
 Proof: `go -C api test ./internal/app/quiz -run 'TestRun/both_providers_fail' -count=1`
@@ -313,7 +321,7 @@ Proof: `go -C api test ./internal/app/quiz -run 'TestRun/keeps_the_material_out_
 | malformed generated question (6) | 3 options C17 · 5 options C17 · no answer key C17 · two answer keys C17 · empty explanation C17 · page outside the PDF C17, table-driven over all 6 | - |
 | failover paths (4) | primary answers C13 and C29 · primary times out C22 · primary errors C24 · both fail C25 | - |
 | the deadlines (3) | 5 questions 30 s C22 · 10 questions 60 s C22 · 20 questions 120 s C22, plus the table itself C23 | - |
-| one-way doors (6) | door 1 C11 · door 2 C19 · door 3 C32 · door 4 C30 · door 5 C31 · door 6 C22 and C23 | - |
+| one-way doors (7) | door 1 C11 · door 2 C19 · door 3 C32 · door 4 C30 · door 5 C31 · door 6 C22 and C23 · door 7 C16 | - |
 | new entities (5) | `quiz_preparations` C2 and C11 · `quiz_preparation_documents` C2 and C27 · `quizzes` C18 and C30 · `quiz_questions` C19 · `questions` with `options` C17 and C18 | - |
 | `Subject` fields this item adds (4) | `quiz_preparation` C33 · `quiz_in_progress` C34 · `quiz_count` C37 · `has_quiz_in_progress` on the summary C38 | - |
 | T-07 states (5) | success C43 and C44 · loading C45 · empty C46 · nothing checked C47 · read failed C48 | - |

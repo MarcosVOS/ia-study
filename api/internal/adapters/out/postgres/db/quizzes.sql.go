@@ -26,6 +26,83 @@ func (q *Queries) AddQuizPreparationDocuments(ctx context.Context, arg AddQuizPr
 	return err
 }
 
+const createOption = `-- name: CreateOption :exec
+INSERT INTO options (id, question_id, label, text, is_answer_key) VALUES ($1, $2, $3, $4, $5)
+`
+
+type CreateOptionParams struct {
+	ID          pgtype.UUID
+	QuestionID  pgtype.UUID
+	Label       string
+	Text        string
+	IsAnswerKey bool
+}
+
+func (q *Queries) CreateOption(ctx context.Context, arg CreateOptionParams) error {
+	_, err := q.db.Exec(ctx, createOption,
+		arg.ID,
+		arg.QuestionID,
+		arg.Label,
+		arg.Text,
+		arg.IsAnswerKey,
+	)
+	return err
+}
+
+const createQuestion = `-- name: CreateQuestion :exec
+INSERT INTO questions (id, document_id, statement, explanation, cited_page_number)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type CreateQuestionParams struct {
+	ID              pgtype.UUID
+	DocumentID      pgtype.UUID
+	Statement       string
+	Explanation     string
+	CitedPageNumber int32
+}
+
+func (q *Queries) CreateQuestion(ctx context.Context, arg CreateQuestionParams) error {
+	_, err := q.db.Exec(ctx, createQuestion,
+		arg.ID,
+		arg.DocumentID,
+		arg.Statement,
+		arg.Explanation,
+		arg.CitedPageNumber,
+	)
+	return err
+}
+
+const createQuiz = `-- name: CreateQuiz :exec
+INSERT INTO quizzes (id, subject_id, kind, requested_count, ai_model, ai_input_tokens, ai_output_tokens, ai_cost_usd)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type CreateQuizParams struct {
+	ID             pgtype.UUID
+	SubjectID      pgtype.UUID
+	Kind           string
+	RequestedCount int16
+	AiModel        pgtype.Text
+	AiInputTokens  pgtype.Int4
+	AiOutputTokens pgtype.Int4
+	AiCostUsd      pgtype.Numeric
+}
+
+func (q *Queries) CreateQuiz(ctx context.Context, arg CreateQuizParams) error {
+	_, err := q.db.Exec(ctx, createQuiz,
+		arg.ID,
+		arg.SubjectID,
+		arg.Kind,
+		arg.RequestedCount,
+		arg.AiModel,
+		arg.AiInputTokens,
+		arg.AiOutputTokens,
+		arg.AiCostUsd,
+	)
+	return err
+}
+
 const createQuizPreparation = `-- name: CreateQuizPreparation :exec
 INSERT INTO quiz_preparations (id, subject_id, requested_count) VALUES ($1, $2, $3)
 `
@@ -38,6 +115,24 @@ type CreateQuizPreparationParams struct {
 
 func (q *Queries) CreateQuizPreparation(ctx context.Context, arg CreateQuizPreparationParams) error {
 	_, err := q.db.Exec(ctx, createQuizPreparation, arg.ID, arg.SubjectID, arg.RequestedCount)
+	return err
+}
+
+const createQuizQuestions = `-- name: CreateQuizQuestions :exec
+INSERT INTO quiz_questions (id, quiz_id, question_id, position)
+SELECT uuidv7(), $1, q.question_id, q.position
+FROM unnest($2::uuid[]) WITH ORDINALITY AS q(question_id, position)
+`
+
+type CreateQuizQuestionsParams struct {
+	QuizID      pgtype.UUID
+	QuestionIds []pgtype.UUID
+}
+
+// The questions of the session in their order, written from one array so the positions
+// are 1 to n with no gap and no repetition (invariant 11).
+func (q *Queries) CreateQuizQuestions(ctx context.Context, arg CreateQuizQuestionsParams) error {
+	_, err := q.db.Exec(ctx, createQuizQuestions, arg.QuizID, arg.QuestionIds)
 	return err
 }
 
@@ -65,6 +160,46 @@ func (q *Queries) DeleteQuizPreparation(ctx context.Context, id pgtype.UUID) (in
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const documentMaterial = `-- name: DocumentMaterial :many
+SELECT d.id AS document_id, d.name, p.number, p.text
+FROM documents d JOIN pages p ON p.document_id = d.id
+WHERE d.id = ANY($1::uuid[])
+ORDER BY d.name, d.id, p.number
+`
+
+type DocumentMaterialRow struct {
+	DocumentID pgtype.UUID
+	Name       string
+	Number     int32
+	Text       string
+}
+
+// The material of one call: the PDF's name and every page in order (ADR-0023).
+func (q *Queries) DocumentMaterial(ctx context.Context, documentIds []pgtype.UUID) ([]DocumentMaterialRow, error) {
+	rows, err := q.db.Query(ctx, documentMaterial, documentIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DocumentMaterialRow
+	for rows.Next() {
+		var i DocumentMaterialRow
+		if err := rows.Scan(
+			&i.DocumentID,
+			&i.Name,
+			&i.Number,
+			&i.Text,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const findSubjectQuizInProgress = `-- name: FindSubjectQuizInProgress :one
@@ -105,6 +240,29 @@ WHERE subject_id = $1
 
 func (q *Queries) FindSubjectQuizPreparation(ctx context.Context, subjectID pgtype.UUID) (QuizPreparation, error) {
 	row := q.db.QueryRow(ctx, findSubjectQuizPreparation, subjectID)
+	var i QuizPreparation
+	err := row.Scan(
+		&i.ID,
+		&i.SubjectID,
+		&i.Status,
+		&i.RequestedCount,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const lockQuizPreparation = `-- name: LockQuizPreparation :one
+
+SELECT id, subject_id, status, requested_count, created_at FROM quiz_preparations
+WHERE id = $1 FOR UPDATE
+`
+
+// The reads and writes of the worker of questions. It runs for no student, so these are
+// scoped by the preparation and by the PDFs it chose, never by an owner: the ownership
+// was decided when the preparation was created, and the row may have been deleted while
+// the job waited (ADR-0008 rule 2).
+func (q *Queries) LockQuizPreparation(ctx context.Context, id pgtype.UUID) (QuizPreparation, error) {
+	row := q.db.QueryRow(ctx, lockQuizPreparation, id)
 	var i QuizPreparation
 	err := row.Scan(
 		&i.ID,
@@ -166,6 +324,48 @@ func (q *Queries) LockUserSubject(ctx context.Context, arg LockUserSubjectParams
 	return id, err
 }
 
+const notifyQuizPreparationUpdated = `-- name: NotifyQuizPreparationUpdated :exec
+SELECT pg_notify('events', json_build_object(
+  'event', 'quiz_preparation.updated',
+  'user_id', s.user_id,
+  'data', json_build_object('subject_id', s.id)
+)::text)
+FROM subjects s WHERE s.id = $1
+`
+
+// The event of ADR-0018 on the channel item 0012 opened: one channel for every kind, so
+// a kind added later needs no second LISTEN. The owner is read from the subject, because
+// a notification is delivered to the connections of one student.
+func (q *Queries) NotifyQuizPreparationUpdated(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, notifyQuizPreparationUpdated, id)
+	return err
+}
+
+const questionStatements = `-- name: QuestionStatements :many
+SELECT statement FROM questions WHERE document_id = ANY($1::uuid[])
+ORDER BY created_at, id
+`
+
+func (q *Queries) QuestionStatements(ctx context.Context, documentIds []pgtype.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, questionStatements, documentIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var statement string
+		if err := rows.Scan(&statement); err != nil {
+			return nil, err
+		}
+		items = append(items, statement)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const quizPreparationDocumentIDs = `-- name: QuizPreparationDocumentIDs :many
 SELECT document_id FROM quiz_preparation_documents
 WHERE quiz_preparation_id = $1 ORDER BY document_id
@@ -184,6 +384,68 @@ func (q *Queries) QuizPreparationDocumentIDs(ctx context.Context, quizPreparatio
 			return nil, err
 		}
 		items = append(items, document_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setQuizPreparationStatus = `-- name: SetQuizPreparationStatus :exec
+UPDATE quiz_preparations SET status = $2 WHERE id = $1
+`
+
+type SetQuizPreparationStatusParams struct {
+	ID     pgtype.UUID
+	Status string
+}
+
+func (q *Queries) SetQuizPreparationStatus(ctx context.Context, arg SetQuizPreparationStatusParams) error {
+	_, err := q.db.Exec(ctx, setQuizPreparationStatus, arg.ID, arg.Status)
+	return err
+}
+
+const unseenQuestions = `-- name: UnseenQuestions :many
+SELECT q.id, q.document_id, q.statement, q.explanation, q.cited_page_number, q.created_at
+FROM questions q
+WHERE q.document_id = ANY($1::uuid[])
+  AND NOT EXISTS (
+    SELECT 1 FROM quiz_questions qq JOIN quizzes z ON z.id = qq.quiz_id
+    WHERE qq.question_id = q.id AND z.status = 'in_progress'
+  )
+ORDER BY q.created_at, q.id
+LIMIT $2
+`
+
+type UnseenQuestionsParams struct {
+	DocumentIds   []pgtype.UUID
+	QuestionLimit int32
+}
+
+// A question is unseen when no session in progress holds it (derived concept "questão
+// inédita"). The two other halves of that concept - no answer and no report - join this
+// NOT EXISTS in items 0018 and 0020, which create those tables. Oldest first, with the
+// id as the tie-breaker, so the reuse is the same on every run.
+func (q *Queries) UnseenQuestions(ctx context.Context, arg UnseenQuestionsParams) ([]Question, error) {
+	rows, err := q.db.Query(ctx, unseenQuestions, arg.DocumentIds, arg.QuestionLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Question
+	for rows.Next() {
+		var i Question
+		if err := rows.Scan(
+			&i.ID,
+			&i.DocumentID,
+			&i.Statement,
+			&i.Explanation,
+			&i.CitedPageNumber,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
