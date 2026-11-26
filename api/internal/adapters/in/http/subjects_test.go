@@ -27,8 +27,8 @@ func checkNameError(t *testing.T, label string, r response, code FieldErrorCode)
 	}
 }
 
-// checkSubjectBody requires exactly the keys id (a UUIDv7), name and document_count,
-// the count item 0011 added to the answer.
+// checkSubjectBody requires exactly the keys the contract declares on a Subject: id (a
+// UUIDv7), name, the count item 0011 added, and the three session fields of item 0017.
 func checkSubjectBody(t *testing.T, label string, r response, name string) string {
 	t.Helper()
 	var body map[string]any
@@ -40,8 +40,9 @@ func checkSubjectBody(t *testing.T, label string, r response, name string) strin
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
-	if !slices.Equal(keys, []string{"document_count", "id", "name"}) {
-		t.Fatalf("%s: body %v, want exactly document_count, id and name", label, body)
+	want := []string{"document_count", "id", "name", "quiz_count", "quiz_in_progress", "quiz_preparation"}
+	if !slices.Equal(keys, want) {
+		t.Fatalf("%s: body %v, want exactly %v", label, body, want)
 	}
 	if body["name"] != name {
 		t.Errorf("%s: name %q, want %q", label, body["name"], name)
@@ -92,7 +93,7 @@ func (h accountHarness) list(t *testing.T, token, query string) subjectList {
 	if err := json.Unmarshal(r.body, &out); err != nil {
 		t.Fatalf("list %q: body %q: %v", query, r.body, err)
 	}
-	// Exactly items and next_cursor, and exactly id, name and ready_document_count
+	// Exactly items and next_cursor, and exactly the keys a SubjectSummary declares
 	// inside an item: a field a later item adds to the answer by accident is a contract
 	// change, not a detail.
 	var raw struct {
@@ -120,8 +121,8 @@ func (h accountHarness) list(t *testing.T, token, query string) subjectList {
 			itemKeys = append(itemKeys, k)
 		}
 		slices.Sort(itemKeys)
-		if !slices.Equal(itemKeys, []string{"id", "name", "ready_document_count"}) {
-			t.Fatalf("list %q: item %d keys %v, want exactly id, name and ready_document_count",
+		if !slices.Equal(itemKeys, []string{"has_quiz_in_progress", "id", "name", "ready_document_count"}) {
+			t.Fatalf("list %q: item %d keys %v, want exactly has_quiz_in_progress, id, name and ready_document_count",
 				query, i, itemKeys)
 		}
 	}
@@ -686,13 +687,16 @@ func TestContractIsolation(t *testing.T) {
 	// parameter it answers. Items 0011 onwards add their own.
 	hisSubject := h.createSubject(t, bob, "Redes de Computadores")
 	hisDocument := checkDocumentBody(t, "bob's PDF", h.upload(t, bob, hisSubject, "aula-01.pdf", pdf(1)))
+	hisPreparation := h.insertQuizPreparation(t, hisSubject, "failed", 10)
 	owned := map[string]string{
-		"subject_id":  hisSubject,
-		"document_id": hisDocument.ID,
+		"subject_id":          hisSubject,
+		"document_id":         hisDocument.ID,
+		"quiz_preparation_id": hisPreparation,
 	}
 	// The body each writing operation needs; a read needs none.
 	bodies := map[string]string{
-		"PATCH /subjects/{subject_id}": subjectBody("Minha disciplina"),
+		"PATCH /subjects/{subject_id}":                  subjectBody("Minha disciplina"),
+		"POST /subjects/{subject_id}/quiz_preparations": preparationBody(10, hisDocument.ID),
 	}
 	// An operation whose body is not JSON says how to send it, because the body of a
 	// JSON string cannot stand for a multipart upload.
@@ -733,7 +737,7 @@ func TestContractIsolation(t *testing.T) {
 		r := h.send(t, op.method, "/api"+path, body, ana, nil)
 		checkProblem(t, key+" with another student's id", r, 404, NotFound)
 	}
-	if found < 5 {
-		t.Fatalf("the contract walk found %d operations with an id, want at least the two of item 0009 and the three of 0011", found)
+	if found < 7 {
+		t.Fatalf("the contract walk found %d operations with an id, want at least the two of item 0009, the three of 0011 and the two of 0017", found)
 	}
 }

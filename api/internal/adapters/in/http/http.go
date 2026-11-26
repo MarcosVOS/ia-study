@@ -16,6 +16,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/events"
+	"github.com/MarcosVOS/ia-study/api/internal/app/quiz"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 )
 
@@ -27,6 +28,7 @@ type Options struct {
 	Accounts    *account.Service
 	Subjects    *subject.Service
 	Documents   *document.Service
+	Quizzes     *quiz.Service
 	// Events is the hub of the open channels of GET /api/events (ADR-0018).
 	Events *events.Hub
 	// InsecureCookie leaves Secure off the session cookie (API_INSECURE_COOKIE, DEV).
@@ -50,6 +52,9 @@ func (o Options) Validate() error {
 	if o.Documents == nil {
 		missing = append(missing, "documents")
 	}
+	if o.Quizzes == nil {
+		missing = append(missing, "quizzes")
+	}
 	if o.Events == nil {
 		missing = append(missing, "events")
 	}
@@ -72,7 +77,8 @@ func newServer(o Options) *server {
 	}
 	return &server{
 		logger: o.Logger, accounts: o.Accounts, subjects: o.Subjects, documents: o.Documents,
-		events: o.Events, insecureCookie: o.InsecureCookie, keepalive: keepalive,
+		quizzes: o.Quizzes,
+		events:  o.Events, insecureCookie: o.InsecureCookie, keepalive: keepalive,
 	}
 }
 

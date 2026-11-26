@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/MarcosVOS/ia-study/api/internal/domain/document"
+	"github.com/MarcosVOS/ia-study/api/internal/domain/quiz"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/user"
 )
@@ -26,6 +27,7 @@ type Tx interface {
 	Users() Users
 	Subjects() Subjects
 	Documents() Documents
+	Quizzes() Quizzes
 }
 
 // Jobs enqueues jobs in the transaction, so a job exists only if its data does
@@ -196,6 +198,44 @@ type Documents interface {
 	// is the only read of this repository that belongs to no student: the sweep runs
 	// for the system.
 	ExistingIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+}
+
+// Quizzes is the repository of the Quiz aggregate: quiz_preparations,
+// quiz_preparation_documents, quizzes, quiz_questions, questions and options.
+type Quizzes interface {
+	// LockSubject locks the row of the student's subject until the transaction ends,
+	// which is what serialises invariant 8: its "or" crosses quizzes and
+	// quiz_preparations, and no index reaches both. found is false when the student has
+	// no subject with that id, which is also the answer for another student's (RF-39).
+	LockSubject(ctx context.Context, userID, subjectID uuid.UUID) (found bool, err error)
+	// QuizInProgress answers the subject's session in progress; found is false when the
+	// subject has none.
+	QuizInProgress(ctx context.Context, subjectID uuid.UUID) (q quiz.Quiz, found bool, err error)
+	// FindPreparation answers the subject's preparation in any state, without its chosen
+	// PDFs; found is false when the subject has none.
+	FindPreparation(ctx context.Context, subjectID uuid.UUID) (p quiz.Preparation, found bool, err error)
+	// PreparationDocumentIDs answers the PDFs a preparation chose, which is what "Tentar
+	// de novo" sends again.
+	PreparationDocumentIDs(ctx context.Context, preparationID uuid.UUID) ([]uuid.UUID, error)
+	// DeleteFinishedPreparations removes the preparation of the subject that is no longer
+	// running, which is the notice a student closes and the one a new preparation
+	// replaces (RF-22, invariant 8).
+	DeleteFinishedPreparations(ctx context.Context, subjectID uuid.UUID) (int64, error)
+	// CreatePreparation writes the preparation as running together with the PDFs it
+	// chose. A second one for the same subject is quiz.ErrPreparationRunning, which the
+	// unique index decides (invariant 8).
+	CreatePreparation(ctx context.Context, p quiz.Preparation) error
+	// UsableDocumentIDs answers which of ids are ready PDFs of the subject. What it
+	// leaves out is every way a chosen PDF cannot be used: processing, refused, of
+	// another subject, or of nobody (invariant 2).
+	UsableDocumentIDs(ctx context.Context, subjectID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
+	// LockPreparationByID finds the student's preparation and locks its row until the
+	// transaction ends, so the status read is the one the close refuses or removes.
+	// found is false as in FindPreparation (RF-39).
+	LockPreparationByID(ctx context.Context, userID, id uuid.UUID) (p quiz.Preparation, found bool, err error)
+	// DeletePreparation removes the preparation; deleted reports whether a row was there
+	// to take, which is how two closes racing each other are told apart.
+	DeletePreparation(ctx context.Context, id uuid.UUID) (deleted bool, err error)
 }
 
 // DocumentPage asks for one page of a subject's PDFs (ADR-0014).
