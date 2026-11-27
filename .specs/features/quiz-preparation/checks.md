@@ -22,6 +22,12 @@ C11, C19 and C30 were corrected before the code that closes them: their proofs n
 postgres adapter's package, and what they claim is a constraint the migration creates, settled
 where `docs/data-model.md`'s other tables are settled - the migrations package.
 
+C66 and C67 were corrected before the code that closes them, and so was the plan's open
+question: the Figma file does have a "Modais" page with all eight modals drawn, M-04 among
+them (`16:908`), which `CLAUDE.md`'s frame list does not mention because it indexes only
+the "Telas" page. So C67 compares the in-progress variant with that frame, and only the
+"sendo preparada" variant, which the frame does not draw, stays on the wireframe.
+
 C70 to C73 were corrected before the code that closes them: their proofs named the
 service's package, and the metrics and the span of a job are the worker's, recorded where
 the job runs - `adapters/in/jobs`, beside the duration metric of item 0011.
@@ -285,10 +291,10 @@ Proof: `npm --prefix web test -- -t "T-06 reports a notice it could not close"`
 **C65** - With neither a session nor a preparation, "Nova sessão" goes to T-07 and is the screen's primary action (AC 52)
 Proof: `npm --prefix web test -- -t "T-06 leads to a new session"`
 
-**C66** - With a preparation in `running`, "Nova sessão" opens M-04 saying the session is being prepared, offering "Acompanhar", which goes to T-08, and "Cancelar", and the route is never called (AC 53, frame `M-04 · sessão sendo preparada`)
+**C66** - With a preparation in `running`, "Nova sessão" opens M-04 saying the session is being prepared, offering "Acompanhar", which goes to T-08, and "Cancelar", and the route is never called (AC 53; the variant frame `16:908` does not draw, described by `docs/wireframes.md` M-04)
 Proof: `npm --prefix web test -- -t "M-04 offers to follow the preparation"`
 
-**C67** - With a session in `in_progress`, "Nova sessão" opens M-04 naming how many of how many questions are left, and "Cancelar" holds the initial focus (AC 54, frame `M-04 · sessão em andamento`)
+**C67** - With a session in `in_progress`, "Nova sessão" opens M-04 naming how many of how many questions are left, with "Retomar sessão" as the primary action, "Encerrar e criar outra" beneath it and "Cancelar" as a link holding the initial focus, composed as frame `16:908` draws it (AC 54, L-001)
 Proof: `npm --prefix web test -- -t "M-04 names what is left of the session"`
 
 **C68** - M-02's sentence counts the subject's sessions from `quiz_count`, reading "5 PDFs e 8 sessões" where the counts are 5 and 8, and keeping its waiting line while the count is unknown (AC 55)
@@ -342,8 +348,8 @@ Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestPreparationKeepsThe
 | T-06 session block states (4) | `running` C60 · `failed` C62 · `exhausted` C63 · absent with neither C65 | - |
 | M-04 variants (2) | preparation running C66 · session in progress C67 | - |
 | `SessionCard` variants this item uses (3) | `Status=Preparing` C61 · `Status=Failed` C61 · `Status=Exhausted` C61, each read from the instance's Variant property | - |
-| screens compared with a binding frame (5 frames) | `10:501` C44 · `10:588` C53 · `10:638` C53 · `9:334` C60 and C61 · `31:1333` C69 | - |
-| screens compared with a frame this item draws (7 frames) | `T-07 · carregando` C45 · `T-07 · sem PDF pronto` C46 · `T-07 · nada marcado` C47 · `T-07 · falha ao carregar` C48 · `T-08 · falha na geração` C56 · `M-04 · sessão sendo preparada` C66 · `M-04 · sessão em andamento` C67 | - |
+| screens compared with a binding frame (6 frames) | `10:501` C44 · `10:588` C53 · `10:638` C53 · `9:334` C60 and C61 · `31:1333` C69 · `16:908` C67 | - |
+| states with no frame, compared with `docs/wireframes.md` (5 states) | T-07 loading C45 · T-07 no ready PDF C46 · T-07 nothing checked C47 · T-07 read failed C48 · T-08 `failed` C56 | - |
 | startup config: the `quiz_preparation` queue and the provider keys (3 assemblies) | the River config the worker executable and the tests both build C25 · the worker process serving it in DEV C32 · the configuration refusing to start with no key C32 | - |
 
 - Claims naming a status code, route or response shape: C1, C3, C4, C6, C7, C8, C9, C12, C33, C34, C36, C38, C39, C40, C41 - each has a proof that sends a request over HTTP, never one that reads the contract document (L-023)

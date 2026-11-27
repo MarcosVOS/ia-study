@@ -227,7 +227,7 @@ The subject screen gains the preparation notices and the gate of RF-25.
 51. WHEN the preparation of an open T-06 reaches `exhausted` THEN the session block SHALL show the same three exits of T-08 and a "Fechar" that removes the preparation and the notice with it.
 52. WHEN the student chooses "Nova sessão" on T-06 and the subject has neither a session in `in_progress` nor a preparation THEN the screen SHALL go to T-07.
 53. WHEN the student chooses "Nova sessão" on T-06 and the subject has a preparation in `running` THEN M-04 SHALL open saying the session is being prepared, offering "Acompanhar", which goes to T-08, and "Cancelar", as `docs/wireframes.md` M-04 describes that variant.
-54. WHEN the student chooses "Nova sessão" on T-06 and the subject has a session in `in_progress` THEN M-04 SHALL open naming how many of how many questions are left, as `docs/wireframes.md` M-04 draws it.
+54. WHEN the student chooses "Nova sessão" on T-06 and the subject has a session in `in_progress` THEN M-04 SHALL open naming how many of how many questions are left, composed as frame `16:908` draws it: the title, the sentence of what is left, "Retomar sessão" as the primary action, "Encerrar e criar outra" beneath it, and "Cancelar" as a link.
 55. WHEN the student opens M-02 THEN its sentence SHALL count the subject's sessions from `Subject.quiz_count`.
 56. WHILE the subject has no PDF at all T-06 SHALL keep the "Praticar" block out of the screen, as frame `31:1333` draws it.
 
@@ -270,7 +270,7 @@ What RNF-03, RNF-12 and RNF-14 are read from.
 
 | # | Kind | Question | Until answered |
 | --- | --- | --- | --- |
-| 1 | open | The Figma file draws no frame for M-04, for T-08's `failed` state, or for T-07's loading, empty and error states - it holds no frame for any modal, which item 0013 recorded as well. Should those frames be drawn before the screens are built? | Criteria 35, 36, 37, 38, 45, 53 and 54 name `docs/wireframes.md` instead of a frame, so the `ui` profile's composition comparison covers only the five frames that exist. The copy and the states are specified; the arrangement of those six states is not |
+| 1 | open | Five states have no frame: T-07's loading, empty, nothing-checked and read-failed, and T-08's `failed`. The `SessionCard` set has no `Status=Exhausted` variant either, and M-04 has no "sendo preparada" variant. Drawing them needs MCP calls the Figma Starter plan does not grant - its daily allowance was spent on reading the file, and the plan's own upgrade dialog states that Professional is what grants 200 calls a day. Should the plan be upgraded, or should the frames be drawn by hand? | Criteria 35, 36, 37, 38, 45 and 53 name `docs/wireframes.md` instead of a frame, so the `ui` profile's composition comparison covers the six frames that exist and not those five states. The copy and the states are specified; their arrangement is not. Correction found while looking at the file in the browser: **the file does have a "Modais" page with all eight modals drawn**, M-04 among them (`16:908`), so what this question first claimed - that no modal has a frame, which item 0013 recorded too - was wrong |
 
 ## Observable
 
@@ -312,4 +312,4 @@ What RNF-03, RNF-12 and RNF-14 are read from.
 - `docs/api-map.md#sessão-de-questões`, `#recursos` and `#estados-das-telas` - the two routes, the fields each resource gains, and the response behind every unhappy state.
 - ADR-0024 - the primary and the fallback, the 32.000-token output reserve, the 10 queue slots, and the give-up deadline it delegates to this item (door 6).
 - ADR-0008 (rules 1, 2 and 5, and the two worker processes), ADR-0015 (the metrics, and what never reaches a log), ADR-0017 (the fake generator; the AI is never called in a test), ADR-0018 with item 0012 door 1 (one channel for every event).
-- Figma `XDERoAhkZwIy6XKTCa31Tk`, frames `10:501` (T-07), `10:588` and `10:638` (T-08), `9:334` and `31:1333` (T-06) - **binding**: how each screen is composed. Read as the page structure of `4:2` in one call; the component variants behind the instances are read at the checks step (L-001).
+- Figma `XDERoAhkZwIy6XKTCa31Tk`, frames `10:501` (T-07), `10:588` and `10:638` (T-08), `9:334` and `31:1333` (T-06) on the "Telas" page, and `16:908` (M-04) on the "Modais" page, which `CLAUDE.md`'s frame list does not mention because it indexes only the "Telas" page - **binding**: how each screen is composed. Read as the page structure of `4:2` in one call; the component variants behind the instances are read at the checks step (L-001).
