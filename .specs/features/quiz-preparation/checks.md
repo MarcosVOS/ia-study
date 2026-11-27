@@ -22,6 +22,11 @@ C11, C19 and C30 were corrected before the code that closes them: their proofs n
 postgres adapter's package, and what they claim is a constraint the migration creates, settled
 where `docs/data-model.md`'s other tables are settled - the migrations package.
 
+C68's proof was corrected to the test that settles it: M-02's sentence counts the PDFs
+and the sessions in one line, so the count this item adds is asserted by the test item
+0014 already wrote for that sentence, extended with the session cases, rather than by a
+second test asserting the same line.
+
 C66 and C67 were corrected before the code that closes them, and so was the plan's open
 question: the Figma file does have a "Modais" page with all eight modals drawn, M-04 among
 them (`16:908`), which `CLAUDE.md`'s frame list does not mention because it indexes only
@@ -298,7 +303,7 @@ Proof: `npm --prefix web test -- -t "M-04 offers to follow the preparation"`
 Proof: `npm --prefix web test -- -t "M-04 names what is left of the session"`
 
 **C68** - M-02's sentence counts the subject's sessions from `quiz_count`, reading "5 PDFs e 8 sessões" where the counts are 5 and 8, and keeping its waiting line while the count is unknown (AC 55)
-Proof: `npm --prefix web test -- -t "M-02 counts the sessions it will delete"`
+Proof: `npm --prefix web test -- -t "M-02 counts what the delete takes"`
 
 **C69** - A subject with no PDF shows no "Praticar" block, and the block appears once a PDF is there (AC 56, frame `31:1333`)
 Proof: `npm --prefix web test -- -t "T-06 holds back Praticar until a PDF is there"`
