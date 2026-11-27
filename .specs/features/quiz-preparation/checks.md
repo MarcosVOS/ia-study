@@ -456,5 +456,18 @@ across the slices that share it:
   the API to the screens
 - Mechanism: one builder
 
+- **Boundary:** C1 to C75 closed, from `968772a` (the plan) to the commit that marks the
+  backlog item done. One builder throughout, as the arithmetic said; no handoff.
+- **Settled mid-build:** the user arbitrated the give-up deadline of the primary provider
+  (door 6, the RNF-03 ceiling of each requested count); that the AI columns move together
+  and only a `new` session carries them, after the build proved the documented `CHECK`
+  forbids the session criterion 10 creates; and that T-08 draws the three ways out with
+  "Refazer as que errei" disabled until item 0023.
+- **Abandoned:** drawing the five states and the `SessionCard` variant that have no frame.
+  The Figma Starter plan's MCP allowance does not cover the write calls, and drawing them
+  in the browser by hand would put a frame named after a state into the source of truth
+  showing the content of another one. Recorded as the plan's open question, with the node
+  ids and what each state must show.
+
 The three screen slices also wait on the seven frames this item draws, which the Figma Starter
 plan's call limit deferred to the next quota window. S1 to S3 and S7 do not depend on them.
