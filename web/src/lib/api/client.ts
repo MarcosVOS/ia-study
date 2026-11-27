@@ -13,6 +13,8 @@ export type SubjectSummary = components['schemas']['SubjectSummary'];
 export type SubjectList = components['schemas']['SubjectList'];
 export type Document = components['schemas']['Document'];
 export type DocumentList = components['schemas']['DocumentList'];
+export type QuizPreparation = components['schemas']['QuizPreparation'];
+export type QuizProgress = components['schemas']['QuizProgress'];
 
 type Fetch = (input: Request) => Promise<Response>;
 

@@ -5,6 +5,11 @@
 // connection, so an event lost while the channel was down leaves no screen wrong.
 import type { Document } from './api/client';
 
+/** What a `quiz_preparation.updated` event carries (docs/api-map.md#canal-de-eventos). */
+export interface QuizPreparationUpdated {
+	subject_id: string;
+}
+
 /** What a `document.updated` event carries (docs/api-map.md#canal-de-eventos). */
 export interface DocumentUpdated {
 	id: string;
@@ -28,6 +33,8 @@ let connected = $state(false);
 const onDocument = new Set<(event: DocumentUpdated) => void>();
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- same: only `connected` is read by a screen
 const onOpen = new Set<() => void>();
+// eslint-disable-next-line svelte/prefer-svelte-reactivity -- same, for the second event name
+const onQuizPreparation = new Set<(event: QuizPreparationUpdated) => void>();
 
 export const channel = {
 	/** Whether the channel is carrying events right now. */
@@ -60,9 +67,16 @@ export const channel = {
 			if (opening.readyState === EventSource.CLOSED) reopen(opening);
 		});
 		opening.addEventListener('document.updated', (event) => {
-			const data = read(event);
+			const data = read<DocumentUpdated>(event);
 			if (!data) return;
 			for (const listener of onDocument) listener(data);
+		});
+		// The second name the channel carries, added by item 0017. One channel for every
+		// kind, so this needs no second connection (item 0012 door 1).
+		opening.addEventListener('quiz_preparation.updated', (event) => {
+			const data = read<QuizPreparationUpdated>(event);
+			if (!data) return;
+			for (const listener of onQuizPreparation) listener(data);
 		});
 	},
 
@@ -75,6 +89,7 @@ export const channel = {
 		connected = false;
 		onDocument.clear();
 		onOpen.clear();
+		onQuizPreparation.clear();
 	},
 
 	/** Calls listener for every `document.updated`, until the returned function runs. */
@@ -82,6 +97,14 @@ export const channel = {
 		onDocument.add(listener);
 		return () => {
 			onDocument.delete(listener);
+		};
+	},
+
+	/** Calls listener for every `quiz_preparation.updated`, until the returned function runs. */
+	quizPreparation(listener: (event: QuizPreparationUpdated) => void): Unsubscribe {
+		onQuizPreparation.add(listener);
+		return () => {
+			onQuizPreparation.delete(listener);
 		};
 	},
 
@@ -103,10 +126,10 @@ function reopen(closed: EventSource): void {
 }
 
 /** The event's data, or nothing when it is not the JSON this channel carries. */
-function read(event: Event): DocumentUpdated | undefined {
+function read<T>(event: Event): T | undefined {
 	const data = (event as MessageEvent<string>).data;
 	try {
-		return JSON.parse(data) as DocumentUpdated;
+		return JSON.parse(data) as T;
 	} catch {
 		return undefined;
 	}
