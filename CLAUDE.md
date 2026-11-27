@@ -12,7 +12,7 @@
   - web-design-guidelines
 - Design: o Figma **IA Study — Design System & Telas** (`XDERoAhkZwIy6XKTCa31Tk`) é a fonte da verdade de toda tela. Os desenhos em texto de `docs/wireframes.md` dizem o que a tela faz e quais estados ela tem; o Figma diz como ela é. Onde os dois divergem, vale o Figma, e o wireframe é corrigido na mesma mudança.
 - Todo item que cria ou altera uma tela: marca as frames do Figma como **binding** nas `## Sources` do plano, roda o `tlc-spec-lean` no perfil **`ui`** (e não `standard`), e tem um critério EARS nomeando a frame de cada estado. Sem isso o Verifier pula o passo que compara a tela com o desenho, e a diferença de composição só aparece em produção.
-- Frames das telas já desenhadas, na página "Telas" (`4:2`): T-01 `8:176` e `8:226`, T-02 `8:121`, T-03 `8:283` e `31:1240`, T-04 `8:335` e `8:377`, T-05 `9:195` e `9:292`, T-06 `9:334` e `31:1333`, T-07 `10:501`, T-08 `10:588` e `10:638`, T-09 `10:709`, `10:791` e `10:896`, T-10 `10:980`, T-11 `16:1012`, T-12 `16:1121`, T-13 `9:552`. O sistema de design é a página `0:1`.
+- Frames das telas já desenhadas, na página "Telas" (`4:2`): T-01 `8:176` e `8:226`, T-02 `8:121`, T-03 `8:283` e `31:1240`, T-04 `8:335` e `8:377`, T-05 `9:195` e `9:292`, T-06 `9:334` e `31:1333`, T-07 `10:501`, `75:1041` (nada marcado), `78:1083` (carregando), `79:1134` (sem PDF pronto) e `80:1168` (falha ao carregar), T-08 `10:588`, `10:638` e `74:1008` (falha na geração), T-09 `10:709`, `10:791` e `10:896`, T-10 `10:980`, T-11 `16:1012`, T-12 `16:1121`, T-13 `9:552`. O sistema de design é a página `0:1`.
 
 ## tlc-spec-lean
 

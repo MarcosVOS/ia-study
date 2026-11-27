@@ -11,6 +11,7 @@
 	import { api } from '#lib/api/client.js';
 	import { toUserError } from '#lib/api/errors.js';
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
+	import bookOpen from '#lib/assets/icons/book-open.svg';
 	import chevronLeft from '#lib/assets/icons/chevron-left.svg';
 	import type { Document, DocumentList, Subject } from '#lib/api/client.js';
 
@@ -118,7 +119,7 @@
 			<span class="waiting-row" aria-hidden="true"></span>
 			<span class="waiting-row" aria-hidden="true"></span>
 			<span class="waiting-row" aria-hidden="true"></span>
-			<p class="visually-hidden" role="status">Carregando os PDFs…</p>
+			<p class="body-s secondary" role="status">Carregando os PDFs</p>
 		</div>
 	{:else if view === 'not-found'}
 		<h1>Não encontrado</h1>
@@ -133,17 +134,24 @@
 		<button class="button button-primary" type="button" onclick={load}>Tentar de novo</button>
 	{:else if ready.length === 0}
 		<h1>Nova sessão</h1>
-		<!-- No ready PDF: there is nothing to generate from yet (AC 36). -->
-		<p class="body-m">Envie um PDF antes de criar uma sessão.</p>
-		{#if processing}
-			<p class="body-m secondary">
-				Um PDF está sendo processado: espere o processamento terminar.
-			</p>
-		{/if}
-		<a
-			class="button button-primary"
-			href={resolve('/(app)/disciplinas/[subject_id]', { subject_id: id })}>Ir para a disciplina</a
-		>
+		<!-- No ready PDF: there is nothing to generate from yet (AC 36). The `EmptyState` of
+		     the design system, which is the mark, the sentence, the line beneath it and the
+		     action that resolves the emptiness. -->
+		<div class="empty">
+			<img src={bookOpen} alt="" width="24" height="24" aria-hidden="true" />
+			<p class="body-m">Envie um PDF antes de criar uma sessão.</p>
+			<p class="body-s secondary">As questões são tiradas dos PDFs da disciplina.</p>
+			{#if processing}
+				<p class="body-s secondary">
+					Um PDF está sendo processado: espere o processamento terminar.
+				</p>
+			{/if}
+			<a
+				class="button button-primary"
+				href={resolve('/(app)/disciplinas/[subject_id]', { subject_id: id })}
+				>Ir para a disciplina</a
+			>
+		</div>
 	{:else}
 		<h1>Nova sessão</h1>
 		<form
@@ -225,6 +233,27 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
+	}
+
+	/* The `EmptyState` of the design system: the mark above, everything centred. */
+	.empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-8);
+		background: var(--color-bg-surface);
+		border: 1px solid var(--color-border-default);
+		border-radius: var(--radius-lg);
+		text-align: center;
+	}
+
+	.empty p {
+		margin: 0;
+	}
+
+	.empty .button {
+		margin-top: var(--space-2);
 	}
 
 	.card {

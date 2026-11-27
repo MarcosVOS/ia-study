@@ -190,10 +190,10 @@ The student chooses the PDFs and the count, as frame `10:501` draws it.
 **Acceptance Criteria**
 
 34. WHEN the student opens T-07 of a subject with ready PDFs THEN the screen SHALL show every `ready` PDF checked with its page count, the counter "n de n PDFs", and the count 10 chosen among 5, 10 and 20, composed as frame `10:501` draws it.
-35. WHILE T-07 is reading the subject's PDFs the screen SHALL hold waiting rows in place of the list, as the loading state of `docs/wireframes.md` T-07 describes it.
-36. IF the subject has no `ready` PDF THEN T-07 SHALL show "Envie um PDF antes de criar uma sessão" with the shortcut to T-06, and SHALL say to wait for the processing when at least one PDF is `processing`.
-37. WHILE no PDF is checked T-07 SHALL keep "Criar sessão" disabled with "marque pelo menos um PDF" beside it.
-38. IF the subject's PDFs cannot be read THEN T-07 SHALL show "não foi possível carregar" and a "Tentar de novo" that reads them again.
+35. WHILE T-07 is reading the subject's PDFs the screen SHALL hold waiting rows in place of the list, composed as frame `78:1083` draws it.
+36. IF the subject has no `ready` PDF THEN T-07 SHALL show "Envie um PDF antes de criar uma sessão" with the shortcut to T-06, composed as frame `79:1134` draws it, and SHALL say to wait for the processing when at least one PDF is `processing`.
+37. WHILE no PDF is checked T-07 SHALL keep "Criar sessão" disabled with "marque pelo menos um PDF" beside it, composed as frame `75:1041` draws it.
+38. IF the subject's PDFs cannot be read THEN T-07 SHALL show "não foi possível carregar" and a "Tentar de novo" that reads them again, composed as frame `80:1168` draws it.
 39. WHILE no PDF is checked the control frame `10:501` draws beside "De quais PDFs?" SHALL read "Marcar todos", and it SHALL read "Desmarcar todos" while at least one is checked.
 40. WHEN the student confirms THEN "Criar sessão" SHALL carry the chosen count in its label and the screen SHALL go to T-08.
 41. WHILE the subject has a PDF in `processing` or in `rejected` T-07 SHALL leave it out of the list.
@@ -209,7 +209,7 @@ The screen the student waits on, and may leave.
 42. WHILE the preparation is `running` T-08 SHALL show "Preparando n questões" with the loader, the progress bar and the note that the student may leave the screen, composed as frame `10:588` draws it.
 43. WHEN the event says the preparation produced a session THEN T-08 SHALL go to T-06 of that subject.
 44. WHEN the preparation reaches `exhausted` THEN T-08 SHALL show "Você já respondeu tudo o que estes PDFs rendem" with the three exits composed as frame `10:638` draws them, and SHALL keep "Refazer as que errei" disabled carrying "nenhuma questão a refazer".
-45. IF the preparation reaches `failed` THEN T-08 SHALL show "não foi possível preparar a sessão" and a "Tentar de novo" that posts the same `document_ids` and `requested_count`, as the error state of `docs/wireframes.md` T-08 describes it.
+45. IF the preparation reaches `failed` THEN T-08 SHALL show "não foi possível preparar a sessão" and a "Tentar de novo" that posts the same `document_ids` and `requested_count`, composed as frame `74:1008` draws it.
 46. WHEN the student chooses "Escolher outros PDFs" THEN T-08 SHALL go to T-07 of that subject.
 47. WHEN the student chooses "Enviar mais material" THEN T-08 SHALL go to T-06 of that subject.
 48. WHEN T-08 opens its connection to the event channel THEN it SHALL read the subject once on that connection, so a preparation that finished while the channel was down is still shown.
@@ -266,11 +266,11 @@ What RNF-03, RNF-12 and RNF-14 are read from.
 | Whether `quizzes.kind` accepts `retry` from the first migration | yes: both values and the `CHECK` of the AI columns are created now | `docs/data-model.md` fixes the enum, and adding a value later is a second migration over a table the pilot has already filled | n |
 | Whether the questions worker is a Compose service of its own | yes, beside the PDFs worker | ADR-0008 fixed two worker processes and the reason (a burst of 60 s preparations must never delay the PDF a student is waiting for); its consequences already say the DEV environment raises both | n |
 
-**Open questions:**
+**Open questions:** none - the one below was answered while building, and is kept for the record.
 
 | # | Kind | Question | Until answered |
 | --- | --- | --- | --- |
-| 1 | open | Five states have no frame: T-07's loading, empty, nothing-checked and read-failed, and T-08's `failed`. The `SessionCard` set has no `Status=Exhausted` variant either, and M-04 has no "sendo preparada" variant. Drawing them needs MCP calls the Figma Starter plan does not grant - its daily allowance was spent on reading the file, and the plan's own upgrade dialog states that Professional is what grants 200 calls a day. Should the plan be upgraded, or should the frames be drawn by hand? | Criteria 35, 36, 37, 38, 45 and 53 name `docs/wireframes.md` instead of a frame, so the `ui` profile's composition comparison covers the six frames that exist and not those five states. The copy and the states are specified; their arrangement is not. Correction found while looking at the file in the browser: **the file does have a "Modais" page with all eight modals drawn**, M-04 among them (`16:908`), so what this question first claimed - that no modal has a frame, which item 0013 recorded too - was wrong |
+| 1 | answered | Five states had no frame: T-07's loading, empty, nothing-checked and read-failed, and T-08's `failed`, and the `SessionCard` set had no `Status=Exhausted` variant. Drawing them needs MCP calls the Figma Starter plan does not grant, so the user asked for the browser to be used instead, and they were drawn there by hand: `78:1083`, `79:1134`, `75:1041`, `80:1168`, `74:1008` and the variant `83:1276`. M-04 needed nothing: the file does have a "Modais" page with all eight modals drawn, M-04 among them (`16:908`), so what this question first claimed - that no modal has a frame, which item 0013 recorded too - was wrong; only M-04's "sendo preparada" variant is undrawn, and it follows `docs/wireframes.md`. | Criteria 35, 36, 37, 38 and 45 now name their frame, so the `ui` profile compares every state of T-07 and T-08 with the design. Drawing them exposed four divergences, corrected in the code: `Acompanhar` is secondary, the `Failed` variant carries a line under its title, ghost actions come before the primary one, and T-07's loading state shows the waiting rows alone |
 
 ## Observable
 

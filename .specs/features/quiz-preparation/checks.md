@@ -5,13 +5,17 @@ Plan: `.specs/features/quiz-preparation/plan.md`
 
 75 checks in 7 slices · 7 one-way doors · 1 open, of which 0 block
 
-The open question of the plan is the Figma file's missing frames: it draws no frame for M-04,
-for T-08's `failed` state, or for T-07's loading, empty and error states. The user asked for
-them to be drawn, and the drawing is part of this item - seven new frames plus the
-`Status=Exhausted` variant the `SessionCard` set does not have. The checks that compare those
-six states against a frame name it by the frame's name, and its node id is written in beside the
-name when the frame exists (L-019: the frames are opened in one session, and the Starter plan's
-MCP call limit was already reached once while planning).
+The open question of the plan is closed: the five states with no frame were drawn in the
+browser, and each check below names its frame by node id. They are `75:1041` (T-07 · nada
+marcado), `78:1083` (T-07 · carregando), `79:1134` (T-07 · sem PDF pronto), `80:1168` (T-07 ·
+falha ao carregar) and `74:1008` (T-08 · falha na geração), plus the `Status=Exhausted`
+variant (`83:1276`) the `SessionCard` set did not have. M-04 needed no frame: the file's
+"Modais" page already draws it (see below). Drawing them found four places where the screens
+did not compose as the design system draws them, and the code was corrected to the frames:
+`Acompanhar` is a secondary action, the `Failed` variant carries the line "Nenhuma questão
+foi gerada. Tente de novo." under its title, every variant puts its ghost actions before the
+primary one, and T-07's loading state shows the waiting rows alone, without the rest of the
+card.
 
 C30 was corrected before the code that closes it, with the user's decision: it asked the
 database to refuse a `new` session with the four AI columns null, which forbids the session
@@ -225,17 +229,17 @@ Proof: `npm --prefix web test -- -t "T-07 opens with every ready PDF chosen and 
 **C44** - T-07's arrangement, in document order with each control's kind and visible text, is the one frame `10:501` draws, including the icon of every action (AC 34, L-025)
 Proof: `npm --prefix web test -- -t "T-07 is arranged as the design draws it"`
 
-**C45** - While the PDFs are being read T-07 shows waiting rows and no PDF list (AC 35, frame `T-07 · carregando`)
+**C45** - While the PDFs are being read T-07 shows waiting rows and no PDF list (AC 35, frame `78:1083`)
 Proof: `npm --prefix web test -- -t "T-07 waits for the PDFs"`
 
-**C46** - A subject with no `ready` PDF shows "Envie um PDF antes de criar uma sessão" with the shortcut to T-06, and with a PDF in `processing` it also says to wait for the processing (AC 36, frame `T-07 · sem PDF pronto`)
+**C46** - A subject with no `ready` PDF shows "Envie um PDF antes de criar uma sessão" with the shortcut to T-06, and with a PDF in `processing` it also says to wait for the processing (AC 36, frame `79:1134`)
 Proof: `npm --prefix web test -- -t "T-07 asks for a PDF before a session"`
 Proof: `npm --prefix web test -- -t "T-07 says to wait for the processing"`
 
-**C47** - With no PDF checked, "Criar sessão" is disabled and "marque pelo menos um PDF" is beside it; checking one enables it again (AC 37, frame `T-07 · nada marcado`)
+**C47** - With no PDF checked, "Criar sessão" is disabled and "marque pelo menos um PDF" is beside it; checking one enables it again (AC 37, frame `75:1041`)
 Proof: `npm --prefix web test -- -t "T-07 refuses to create a session with no PDF"`
 
-**C48** - A read that fails shows "não foi possível carregar" and a "Tentar de novo" that reads the PDFs again (AC 38, frame `T-07 · falha ao carregar`)
+**C48** - A read that fails shows "não foi possível carregar" and a "Tentar de novo" that reads the PDFs again (AC 38, frame `80:1168`)
 Proof: `npm --prefix web test -- -t "T-07 reports a read that failed"`
 
 **C49** - The control reads "Desmarcar todos" while at least one PDF is checked and "Marcar todos" while none is, and each press switches every row (AC 39)
@@ -262,7 +266,7 @@ Proof: `npm --prefix web test -- -t "T-08 follows the session that was created"`
 **C55** - In `exhausted`, T-08 shows "Você já respondeu tudo o que estes PDFs rendem" and the three exits, with "Refazer as que errei" disabled carrying "nenhuma questão a refazer" (AC 44)
 Proof: `npm --prefix web test -- -t "T-08 offers three ways out of exhausted material"`
 
-**C56** - In `failed`, T-08 shows "não foi possível preparar a sessão" and a "Tentar de novo" that posts the same ids and count (AC 45, frame `T-08 · falha na geração`)
+**C56** - In `failed`, T-08 shows "não foi possível preparar a sessão" and a "Tentar de novo" that posts the same ids and count (AC 45, frame `74:1008`)
 Proof: `npm --prefix web test -- -t "T-08 reports a generation that failed"`
 Proof: `npm --prefix web test -- -t "T-08 tries the same preparation again"`
 
@@ -354,7 +358,8 @@ Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestPreparationKeepsThe
 | M-04 variants (2) | preparation running C66 · session in progress C67 | - |
 | `SessionCard` variants this item uses (3) | `Status=Preparing` C61 · `Status=Failed` C61 · `Status=Exhausted` C61, each read from the instance's Variant property | - |
 | screens compared with a binding frame (6 frames) | `10:501` C44 · `10:588` C53 · `10:638` C53 · `9:334` C60 and C61 · `31:1333` C69 · `16:908` C67 | - |
-| states with no frame, compared with `docs/wireframes.md` (5 states) | T-07 loading C45 · T-07 no ready PDF C46 · T-07 nothing checked C47 · T-07 read failed C48 · T-08 `failed` C56 | - |
+| `SessionCard` variant this item drew (1) | `Status=Exhausted` `83:1276` C61 | - |
+| states whose frame this item drew (5 states) | T-07 loading C45 `78:1083` · T-07 no ready PDF C46 `79:1134` · T-07 nothing checked C47 `75:1041` · T-07 read failed C48 `80:1168` · T-08 `failed` C56 `74:1008` | - |
 | startup config: the `quiz_preparation` queue and the provider keys (3 assemblies) | the River config the worker executable and the tests both build C25 · the worker process serving it in DEV C32 · the configuration refusing to start with no key C32 | - |
 
 - Claims naming a status code, route or response shape: C1, C3, C4, C6, C7, C8, C9, C12, C33, C34, C36, C38, C39, C40, C41 - each has a proof that sends a request over HTTP, never one that reads the contract document (L-023)
@@ -463,11 +468,13 @@ across the slices that share it:
   and only a `new` session carries them, after the build proved the documented `CHECK`
   forbids the session criterion 10 creates; and that T-08 draws the three ways out with
   "Refazer as que errei" disabled until item 0023.
-- **Abandoned:** drawing the five states and the `SessionCard` variant that have no frame.
-  The Figma Starter plan's MCP allowance does not cover the write calls, and drawing them
-  in the browser by hand would put a frame named after a state into the source of truth
-  showing the content of another one. Recorded as the plan's open question, with the node
-  ids and what each state must show.
+- **Drawn after the code, at the user's word:** the Figma Starter plan's MCP allowance does
+  not cover write calls, so the user asked for the browser to be used instead, and the five
+  states and the `SessionCard` variant were drawn there by hand (`75:1041`, `78:1083`,
+  `79:1134`, `80:1168`, `74:1008`, `83:1276`). Each one was drawn from the frame of the state
+  it belongs to, and the four divergences the drawing exposed were corrected in the code, not
+  in the frames.
+- **Abandoned:** nothing.
 
-The three screen slices also wait on the seven frames this item draws, which the Figma Starter
-plan's call limit deferred to the next quota window. S1 to S3 and S7 do not depend on them.
+The three screen slices waited on those frames; they are drawn, and every check that compares a
+screen with the design now names a node id.

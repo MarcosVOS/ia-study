@@ -431,7 +431,7 @@ Sem PDFs
 | ------ | ------------- |
 | Carregando | Linhas de espera no bloco da sessão e na lista de PDFs. Um PDF sendo enviado aparece na lista com o progresso; depois do envio, fica com a marca "processando" até ficar pronto ou ser recusado. "Enviar PDFs" continua disponível. Sessão sendo preparada: o bloco da sessão mostra "preparando a sessão" com o atalho para T-08, e "Nova sessão" e "Refazer as que errei" abrem M-04. |
 | Vazio | Sem PDFs: só a área "Envie o primeiro PDF", com "Escolher PDFs" e o aviso de que PDFs escaneados não servem, e sem o cabeçalho "PDFs" acima dela (frame `31:1333`); o bloco "Praticar" e a busca não aparecem, porque ainda não há o que praticar (T-07 continua avisando que precisa de um PDF, se aberta pelo endereço). Sem sessão em andamento nem sendo preparada: o bloco da sessão não aparece. Sem questões a refazer: "Refazer as que errei" desabilitado, com "nenhuma questão a refazer". Busca sem resultado: "Nada encontrado para 'termo'" e "Limpar busca". |
-| Erro | Falha ao carregar: "não foi possível carregar" e "Tentar de novo". Preparação terminada sem sessão depois que o aluno saiu de T-08: o bloco da sessão mostra o resultado com as mesmas saídas de T-08 ("Tentar de novo" na falha; as três saídas no material esgotado) e um botão "Fechar" que some com o aviso. PDF recusado no envio (não é PDF, acima do limite de tamanho, nome repetido): a linha do envio some e uma mensagem diz o motivo. PDF recusado no processamento (escaneado, corrompido, protegido por senha, acima do limite de páginas, não pôde ser processado): a linha fica com "recusado" e o motivo, e "Fechar" a tira da lista. Envio interrompido: a linha some, "o envio falhou, tente de novo". |
+| Erro | Falha ao carregar: "não foi possível carregar" e "Tentar de novo". Preparação terminada sem sessão depois que o aluno saiu de T-08: o bloco da sessão mostra o resultado com as mesmas saídas de T-08, na variante `Status=Failed` ("Tentar de novo") ou `Status=Exhausted` ("Refazer as que errei" e "Escolher outros PDFs"; "Enviar mais material" não aparece, porque esta é a tela da disciplina), e um botão "Fechar" que some com o aviso. PDF recusado no envio (não é PDF, acima do limite de tamanho, nome repetido): a linha do envio some e uma mensagem diz o motivo. PDF recusado no processamento (escaneado, corrompido, protegido por senha, acima do limite de páginas, não pôde ser processado): a linha fica com "recusado" e o motivo, e "Fechar" a tira da lista. Envio interrompido: a linha some, "o envio falhou, tente de novo". |
 | Sucesso | A sessão em andamento (com quantas questões faltam), as ações e os PDFs com nome e número de páginas. Um PDF pronto mostra o número de páginas e já está disponível para uma sessão. |
 
 Ações:
@@ -541,9 +541,9 @@ Aparece em "Nova sessão" e em "Refazer as que errei" quando a disciplina já te
 
 | Estado | O que aparece |
 | ------ | ------------- |
-| Carregando | Lista de PDFs com linhas de espera. |
-| Vazio | Disciplina sem PDF pronto: "Envie um PDF antes de criar uma sessão" e o atalho para T-06; se houver PDF processando, "espere o processamento terminar". |
-| Erro | Nenhum PDF marcado: "Criar sessão" desabilitado, com "marque pelo menos um PDF" ao lado. Falha ao carregar: "não foi possível carregar" e "Tentar de novo". |
+| Carregando | Lista de PDFs com linhas de espera, e "Carregando os PDFs" abaixo delas; o resto do card (a quantidade e o rodapé) só aparece com a lista (frame `78:1083`). |
+| Vazio | Disciplina sem PDF pronto: "Envie um PDF antes de criar uma sessão.", "As questões são tiradas dos PDFs da disciplina." e o atalho para T-06; se houver PDF processando, "espere o processamento terminar" (frame `79:1134`). |
+| Erro | Nenhum PDF marcado: "Criar sessão" desabilitado, com "marque pelo menos um PDF" ao lado (frame `75:1041`). Falha ao carregar: "não foi possível carregar" e "Tentar de novo" (frame `80:1168`). |
 | Sucesso | Todos os PDFs prontos marcados e quantidade 10; PDFs processando ou recusados não aparecem. "Criar sessão" leva a T-08. |
 
 ### T-08 Preparando a sessão
@@ -582,7 +582,7 @@ As três saídas vêm em ordem de utilidade: refazer os erros é o que mais ajud
 | ------ | ------------- |
 | Carregando | "Preparando a sessão" enquanto as questões são geradas. Sair da tela não interrompe a preparação; o resultado aparece depois em T-06. |
 | Vazio | Nenhuma questão inédita (material esgotado): a sessão não é criada, e aparecem três saídas: "Refazer as que errei" (M-07), "Escolher outros PDFs" (T-07) e "Enviar mais material" (T-06). |
-| Erro | Falha na geração: a sessão não é criada, "não foi possível preparar a sessão" e "Tentar de novo". |
+| Erro | Falha na geração: a sessão não é criada, "não foi possível preparar a sessão", "Tentar de novo" e "Fechar", que apaga a preparação e tira o aviso (frame `74:1008`). |
 | Sucesso | Vai para T-09, na primeira questão, sozinha, sem o aluno clicar. Com menos questões inéditas que as pedidas, T-09 abre com o aviso "a sessão tem 4 questões: o material não rendeu mais questões inéditas", que o aluno fecha. |
 
 ### T-09 Questão

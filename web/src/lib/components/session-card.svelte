@@ -4,9 +4,10 @@
 	// progress itself, with "Retomar" and "Encerrar sessão", arrives with item 0019, which
 	// owns those two actions.
 	//
-	// The `SessionCard` set of the design system draws Preparing and Failed; it has no
-	// Exhausted variant, so that state follows docs/wireframes.md T-06, which says it
-	// carries the same three ways out as T-08 (the plan's open question).
+	// The `SessionCard` set of the design system draws one variant per state: Preparing,
+	// Failed and the `Status=Exhausted` this item added to the set. Each variant is a title,
+	// a line beneath it and the actions in one row, the ghost ones first and the primary one
+	// last, which is the arrangement below.
 	import { resolve } from '$app/paths';
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
 	import loader from '#lib/assets/icons/loader.svg';
@@ -53,19 +54,25 @@
 			<h2 class="heading-h3">Preparando a sessão</h2>
 		</div>
 		<p class="body-m secondary" role="status">
-			{preparation.requested_count} questões estão sendo geradas.
+			{preparation.requested_count} questões estão sendo geradas a partir dos seus PDFs.
 		</p>
 		<a
-			class="button button-primary"
+			class="button button-secondary"
 			href={resolve('/(app)/disciplinas/[subject_id]/preparando', { subject_id: subjectId })}
 			>Acompanhar</a
 		>
 	{:else if status === 'failed'}
-		<div class="head">
-			<img src={alertCircle} alt="" width="20" height="20" aria-hidden="true" />
-			<h2 class="heading-h3">Não foi possível preparar a sessão</h2>
-		</div>
+		<h2 class="heading-h3 danger">Não foi possível preparar a sessão</h2>
+		<p class="body-m secondary">Nenhuma questão foi gerada. Tente de novo.</p>
 		<div class="actions">
+			<button
+				class="button button-ghost"
+				type="button"
+				disabled={pending}
+				onclick={() => run(close, 'Não foi possível fechar')}
+			>
+				Fechar
+			</button>
 			<button
 				class="button button-primary"
 				type="button"
@@ -74,6 +81,13 @@
 			>
 				Tentar de novo
 			</button>
+		</div>
+	{:else}
+		<h2 class="heading-h3">Você já respondeu tudo o que estes PDFs rendem</h2>
+		<!-- The line the variant puts under the title, which is also what says why "Refazer
+		     as que errei" is disabled until item 0023 creates the count behind it. -->
+		<p class="body-s secondary">nenhuma questão a refazer</p>
+		<div class="actions">
 			<button
 				class="button button-ghost"
 				type="button"
@@ -82,28 +96,12 @@
 			>
 				Fechar
 			</button>
-		</div>
-	{:else}
-		<div class="head">
-			<img src={alertCircle} alt="" width="20" height="20" aria-hidden="true" />
-			<h2 class="heading-h3">Você já respondeu tudo o que estes PDFs rendem</h2>
-		</div>
-		<div class="actions">
-			<button class="button button-primary" type="button" disabled>Refazer as que errei</button>
-			<p class="body-s secondary hint">nenhuma questão a refazer</p>
 			<a
 				class="button button-secondary"
 				href={resolve('/(app)/disciplinas/[subject_id]/nova-sessao', { subject_id: subjectId })}
 				>Escolher outros PDFs</a
 			>
-			<button
-				class="button button-ghost"
-				type="button"
-				disabled={pending}
-				onclick={() => run(close, 'Não foi possível fechar')}
-			>
-				Fechar
-			</button>
+			<button class="button button-primary" type="button" disabled>Refazer as que errei</button>
 		</div>
 	{/if}
 
@@ -132,8 +130,14 @@
 		gap: var(--space-2);
 	}
 
-	.head h2 {
+	h2,
+	p {
 		margin: 0;
+	}
+
+	/* The Failed variant writes its title in the danger colour; the other two do not. */
+	.danger {
+		color: var(--color-text-danger);
 	}
 
 	.actions {
@@ -141,10 +145,6 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-3);
-	}
-
-	.hint {
-		margin: 0;
 	}
 
 	.spinning {

@@ -5,9 +5,10 @@ import { arrangement } from '#lib/testing/arrangement.js';
 import SessionCard from './session-card.svelte';
 
 // The session block of T-06 (frame 9:334, instance 9:388) in the three states a
-// preparation reaches. The `SessionCard` set of the design system draws Preparing and
-// Failed; Exhausted has no variant, and follows docs/wireframes.md T-06 (the plan's open
-// question).
+// preparation reaches. Each state is a variant of the `SessionCard` set: Preparing, Failed
+// and the `Status=Exhausted` (node 83:1276) this item added to the set. Every variant is a
+// title, a line beneath it and the actions in one row, the ghost ones first and the primary
+// one last.
 
 const subjectId = '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c01';
 
@@ -37,8 +38,8 @@ describe('SessionCard', () => {
 				says: 'Preparando a sessão',
 				arranged: [
 					'h2 Preparando a sessão',
-					'p 10 questões estão sendo geradas.',
-					'button-primary Acompanhar'
+					'p 10 questões estão sendo geradas a partir dos seus PDFs.',
+					'button-secondary Acompanhar'
 				]
 			},
 			{
@@ -46,8 +47,9 @@ describe('SessionCard', () => {
 				says: 'Não foi possível preparar a sessão',
 				arranged: [
 					'h2 Não foi possível preparar a sessão',
-					'button-primary Tentar de novo',
-					'button-ghost Fechar'
+					'p Nenhuma questão foi gerada. Tente de novo.',
+					'button-ghost Fechar',
+					'button-primary Tentar de novo'
 				]
 			},
 			{
@@ -55,10 +57,10 @@ describe('SessionCard', () => {
 				says: 'Você já respondeu tudo o que estes PDFs rendem',
 				arranged: [
 					'h2 Você já respondeu tudo o que estes PDFs rendem',
-					'button-primary Refazer as que errei',
 					'p nenhuma questão a refazer',
+					'button-ghost Fechar',
 					'button-secondary Escolher outros PDFs',
-					'button-ghost Fechar'
+					'button-primary Refazer as que errei'
 				]
 			}
 		]) {
