@@ -221,8 +221,8 @@ func (s quizStack) histogram(t *testing.T, name, attr string) (map[string]uint64
 					t.Errorf("a data point of %s carries no %s attribute", name, attr)
 					continue
 				}
-				counts[v.Emit()] += point.Count
-				sums[v.Emit()] += point.Sum
+				counts[v.String()] += point.Count
+				sums[v.String()] += point.Sum
 			}
 		}
 	}
@@ -252,7 +252,7 @@ func (s quizStack) counter(t *testing.T, name, attr string) map[string]int64 {
 					t.Errorf("a data point of %s carries no %s attribute", name, attr)
 					continue
 				}
-				out[v.Emit()] += point.Value
+				out[v.String()] += point.Value
 			}
 		}
 	}
@@ -474,7 +474,7 @@ func TestPreparationKeepsTheMaterialOutOfTelemetry(t *testing.T) {
 	}
 	for _, span := range s.spans.GetSpans() {
 		for _, attr := range span.Attributes {
-			if strings.Contains(attr.Value.Emit(), secret) {
+			if strings.Contains(attr.Value.String(), secret) {
 				t.Errorf("the span %s carries the text of a page in %s", span.Name, attr.Key)
 			}
 		}
