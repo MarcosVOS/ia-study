@@ -44,13 +44,22 @@ set -a; . ./.env; set +a
 go -C api run ./cmd/api
 ```
 
-### 4. Subir o worker
+### 4. Subir os workers
 
-Em outro terminal, na raiz do repositório:
+São dois processos, cada um em seu terminal, na raiz do repositório. O worker de PDFs
+extrai o texto dos arquivos enviados; o de questões serve a fila `quiz_preparation`
+sozinho (ADR-0008), para que uma geração longa nunca ponha na fila atrás de si o PDF que
+alguém está esperando.
 
 ```sh
 set -a; . ./.env; set +a
 go -C api run ./cmd/worker
+```
+
+```sh
+set -a; . ./.env; set +a
+WORKER_QUEUES="$WORKER_QUESTIONS_QUEUES" WORKER_HEALTH_ADDR="$WORKER_QUESTIONS_HEALTH_ADDR" \
+	go -C api run ./cmd/worker
 ```
 
 ### 5. Subir o front-end
@@ -66,7 +75,7 @@ npm run dev
 ### Conferir
 
 - Front-end: http://localhost:5173
-- Saúde da API: http://localhost:8081/readyz e do worker: http://localhost:8082/readyz. Respondem `200` quando alcançam o PostgreSQL e o armazenamento de PDFs, e `503` dizendo qual dependência falhou.
+- Saúde da API: http://localhost:8081/readyz, do worker de PDFs: http://localhost:8082/readyz e do worker de questões: http://localhost:8083/readyz. Respondem `200` quando alcançam o PostgreSQL e o armazenamento de PDFs, e `503` dizendo qual dependência falhou.
 - E-mails capturados (Mailpit): http://localhost:8025
 - Contrato da API no Scalar (só no DEV, com `API_DOCS_ENABLED=true`): http://localhost:8080/api/docs
 
@@ -111,12 +120,13 @@ O comando `/install-github-app`, dentro do Claude Code, faz os dois passos.
 O `Makefile` da raiz roda os mesmos comandos, carregando o `.env` sozinho. `make` lista os alvos:
 
 ```
-make dev          # sobe tudo: dependências, migrations, API, worker e front-end; Ctrl-C para os três
+make dev          # sobe tudo: dependências, migrations, API, os dois workers e front-end; Ctrl-C para os quatro
 make up           # cria o .env, se faltar, e sobe as dependências
 make migrate      # aplica as migrations pendentes
 make migrate-down # desfaz a última migration
 make api          # sobe a API
-make worker       # sobe o worker
+make worker       # sobe o worker de PDFs
+make worker-questions # sobe o worker de questões
 make web          # sobe o front-end
 make down         # para as dependências, mantendo os dados
 make stop         # para todos os containers (qualquer profile, mantendo os dados) e o que estiver nas portas da API, do worker e do front-end

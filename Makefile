@@ -7,10 +7,10 @@ export
 # The front-end's dev server port, fixed in web/vite.config.ts.
 WEB_PORT := 5173
 
-.PHONY: help env up down stop migrate migrate-down dev api worker web generate check-generated build test test-dev
+.PHONY: help env up down stop migrate migrate-down dev api worker worker-questions web generate check-generated build test test-dev
 
 help: ## List the targets
-	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-13s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-17s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 env: ## Create .env from .env.example if it does not exist
 	@test -f .env || cp .env.example .env
@@ -39,15 +39,23 @@ migrate: env ## Apply the pending migrations
 migrate-down: env ## Undo the last migration
 	go -C api tool goose -dir migrations postgres "$(DATABASE_URL)" down
 
-dev: up ## Start the dependencies, apply the migrations, then the api, the worker and the front-end together (Ctrl-C stops all three)
+dev: up ## Start the dependencies, apply the migrations, then the api, the two workers and the front-end together (Ctrl-C stops all four)
 	@$(MAKE) --no-print-directory migrate
-	@$(MAKE) --no-print-directory -j3 api worker web
+	@$(MAKE) --no-print-directory -j4 api worker worker-questions web
 
 api: env ## Run the api
 	go -C api run ./cmd/api
 
-worker: env ## Run the worker
+worker: env ## Run the worker of PDFs
 	go -C api run ./cmd/worker
+
+# The worker of questions is a process of its own (ADR-0008, item 0017 door 3): the same
+# binary, told to serve only quiz_preparation, so a generation of up to 47 s never puts
+# the PDF a student is waiting for behind it. The `app` profile of compose.yaml raises it
+# as its own service; this is the same process for the dev loop, which runs from source.
+worker-questions: env ## Run the worker of questions
+	WORKER_QUEUES="$(WORKER_QUESTIONS_QUEUES)" WORKER_HEALTH_ADDR="$(WORKER_QUESTIONS_HEALTH_ADDR)" \
+		go -C api run ./cmd/worker
 
 web: ## Run the front-end dev server
 	cd web && npm install && npm run dev -- --host

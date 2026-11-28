@@ -1297,7 +1297,15 @@ test_worker_serves_quiz_preparation_queue() {
 	grep -qE '^WORKER_QUESTIONS_QUEUES=quiz_preparation=10$' .env.example ||
 		fail ".env.example does not ask the worker of questions for quiz_preparation=10"
 	grep -q 'worker-questions:' compose.yaml ||
-		fail "compose.yaml has no worker-questions service, so make dev raises one worker and not two"
+		fail "compose.yaml has no worker-questions service, so the app profile raises one worker and not two"
+	# The dev loop runs from source, where compose's app profile raises nothing: the
+	# target has to be there, and `dev` has to run it beside the other three. Without it
+	# a preparation is enqueued and nobody ever takes it.
+	grep -qE '^worker-questions:' Makefile ||
+		fail "the Makefile has no worker-questions target, so make dev leaves quiz_preparation unserved"
+	awk '/^dev:/ {found = 1} found && /\$\(MAKE\).*-j/ {print; exit}' Makefile |
+		grep -q 'worker-questions' ||
+		fail "make dev does not raise the worker of questions beside the api, the worker of PDFs and the front-end"
 
 	load_env
 	stack_up
