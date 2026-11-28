@@ -246,6 +246,12 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: C31 - api/internal/app/quiz/generation_test.go:567 (events)
 - last seen: 2026-11-28T02:08:16Z
 
+### L-040 - Fail the build when a screen names a style class the design system does not define: an unmatched class ships as the browser default
+- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-preparation
+- evidence: web/src/lib/styles/app.css:131 (web)
+- last seen: 2026-11-28T17:39:15Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

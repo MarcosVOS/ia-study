@@ -3,7 +3,7 @@
 Profile: ui
 Plan: `.specs/features/quiz-preparation/plan.md`
 
-76 checks in 7 slices · 7 one-way doors · 0 open
+77 checks in 7 slices · 7 one-way doors · 0 open
 
 The open question of the plan is closed: the five states with no frame were drawn in the
 browser, and each check below names its frame by node id. They are `75:1041` (T-07 · nada
@@ -33,6 +33,14 @@ Round 1 of the verification failed, and these were corrected after it, with its 
   values and the job's attempt bound - and both are proven now.
 - The `401` of all four routes was mapped to C12, which claims the `404` of another student's
   id. C76 is the check that names what proves it: the contract's own security test.
+
+Round 3 passed all 76 checks and found one thing none of the three rounds' enumerations
+covered, because they swept labels, counts, order, icons and arrangement but never type:
+`.heading-h3` was named on six elements of this item and defined nowhere, so three
+`SessionCard` titles, T-06's "Praticar" and T-07's two headings rendered the browser's
+default instead of `Heading/H3 · 17/24`. The rule is in `app.css` now, read from the Figma
+style itself, and C77 is the check that fails when a screen names a text style the system
+does not define.
 
 Round 2 failed on four findings, all corrected here:
 
@@ -148,6 +156,10 @@ Proof: `go -C api test ./internal/adapters/in/http -run 'TestContractIsolation' 
 
 **C76** - The two new operations and the two that grew answer `401 unauthenticated` without a session, in the contract's own security test, which builds a request for every operation the contract declares (AC 8, RNF-18)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestContractSecurity' -count=1`
+
+**C77** - Every text style a screen names is a class `app.css` defines, and the three published headings carry the values of the Figma styles, `Heading/H3` among them: `600 17px/24px` in the sans, which the six elements of this item name (L-030)
+Proof: `npm --prefix web test -- -t "every text style a screen names is defined by the design system"`
+Proof: `npm --prefix web test -- -t "the headings carry the size the design system gives them"`
 
 ### S2 - as questões são geradas e a sessão nasce inteira · 13 files · 104 KB · ~26k
 

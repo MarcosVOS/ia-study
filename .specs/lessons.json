@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 40,
+  "next_id": 41,
   "lessons": [
     {
       "id": "L-001",
@@ -715,6 +715,24 @@
       ],
       "created": "2026-11-28T02:08:16Z",
       "last_seen": "2026-11-28T02:08:16Z"
+    },
+    {
+      "id": "L-040",
+      "key": "spec_deviation::fail the build when a screen names a style class the design system does not define an unmatched class ships as the browser default",
+      "text": "Fail the build when a screen names a style class the design system does not define: an unmatched class ships as the browser default",
+      "signal": "spec_deviation",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "quiz-preparation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "web/src/lib/styles/app.css:131 (web)"
+      ],
+      "created": "2026-11-28T17:39:15Z",
+      "last_seen": "2026-11-28T17:39:15Z"
     }
   ]
 }
