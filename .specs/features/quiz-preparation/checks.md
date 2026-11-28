@@ -3,7 +3,7 @@
 Profile: ui
 Plan: `.specs/features/quiz-preparation/plan.md`
 
-75 checks in 7 slices · 7 one-way doors · 1 open, of which 0 block
+76 checks in 7 slices · 7 one-way doors · 0 open
 
 The open question of the plan is closed: the five states with no frame were drawn in the
 browser, and each check below names its frame by node id. They are `75:1041` (T-07 · nada
@@ -31,6 +31,8 @@ Round 1 of the verification failed, and these were corrected after it, with its 
 - C65 asserted the opposite of frame `9:334`: "Nova sessão" is secondary and carries the plus.
 - The coverage table gained the two sets it never had a row for - the result counter's three
   values and the job's attempt bound - and both are proven now.
+- The `401` of all four routes was mapped to C12, which claims the `404` of another student's
+  id. C76 is the check that names what proves it: the contract's own security test.
 
 Four findings were corrections to the screens, not to the checks: T-08 draws a progress bar
 while running, no state of T-08 draws a "Fechar", the arrangement helper could not see an icon
@@ -126,6 +128,9 @@ Proof: `go -C api test ./migrations -run 'TestQuizzesMigrationConstraints/sessio
 
 **C12** - The two new operations answer `404 not_found` for an id of another student in the contract's own isolation test, which builds their requests from the contract (AC 8, AC 33, RNF-18)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestContractIsolation' -count=1`
+
+**C76** - The two new operations and the two that grew answer `401 unauthenticated` without a session, in the contract's own security test, which builds a request for every operation the contract declares (AC 8, RNF-18)
+Proof: `go -C api test ./internal/adapters/in/http -run 'TestContractSecurity' -count=1`
 
 ### S2 - as questões são geradas e a sessão nasce inteira · 13 files · 104 KB · ~26k
 
@@ -351,10 +356,10 @@ Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestPreparationKeepsThe
 
 | Set (size) | Member -> proof | Unproven |
 | --- | --- | --- |
-| `POST /api/subjects/{subject_id}/quiz_preparations` statuses (5) | 202 C1 · 401 C12 · 404 C9 · 409 C3 and C4 · 422 C6, C7 and C8 | - |
-| `DELETE /api/quiz_preparations/{quiz_preparation_id}` statuses (4) | 204 C39 · 401 C12 · 404 C41 · 409 C40 | - |
-| `GET /api/subjects/{subject_id}` statuses (3) | 200 C33 and C34 · 401 C12 · 404 C9 | - |
-| `GET /api/subjects` statuses (3) | 200 C38 · 400 C75 · 401 C12 | - |
+| `POST /api/subjects/{subject_id}/quiz_preparations` statuses (5) | 202 C1 · 401 C76 · 404 C9 · 409 C3 and C4 · 422 C6, C7 and C8 | - |
+| `DELETE /api/quiz_preparations/{quiz_preparation_id}` statuses (4) | 204 C39 · 401 C76 · 404 C41 · 409 C40 | - |
+| `GET /api/subjects/{subject_id}` statuses (3) | 200 C33 and C34 · 401 C76 · 404 C9 | - |
+| `GET /api/subjects` statuses (3) | 200 C38 · 400 C75 · 401 C76 | - |
 | `GET /api/events` frame names (2) | `document.updated` C74 · `quiz_preparation.updated` C31 and C74 | - |
 | the hub's dispatch over a notification's name (3) | `document.updated` C74 · `quiz_preparation.updated` C31 and C74 · a name it does not know C74 | - |
 | the two `409` codes of the gate (2) | `quiz_in_progress` C3 · `quiz_preparation_running` C4 | - |
