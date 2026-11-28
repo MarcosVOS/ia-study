@@ -96,7 +96,7 @@ describe('T-03 Recuperar senha', () => {
 			'p Enviamos um link para criar uma senha nova.',
 			'field E-mail',
 			'button-primary Enviar link',
-			'a Voltar ao login'
+			'a Voltar ao login [icon]'
 		]);
 		expect(backHasChevron()).toBe(true);
 		await ask('aluno@exemplo.com');
@@ -107,7 +107,7 @@ describe('T-03 Recuperar senha', () => {
 			`p ${sentText}`,
 			'p Não chegou? Veja a caixa de spam ou',
 			'button-secondary Enviar de novo',
-			'a Voltar ao login'
+			'a Voltar ao login [icon]'
 		]);
 		const again = screen.getByRole('button', { name: 'Enviar de novo' });
 		expect(again.parentElement).toBe(screen.getByText('Não chegou? Veja a caixa de spam ou').parentElement);

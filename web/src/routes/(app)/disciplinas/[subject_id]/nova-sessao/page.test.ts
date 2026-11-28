@@ -7,9 +7,9 @@ import { goto } from '$app/navigation';
 import Page from './+page.svelte';
 
 // T-07 Nova sessão (US-13): the choice of the PDFs and of how many questions, and the
-// confirmation that starts the preparation. The composition is frame 10:501; the loading,
-// empty, nothing-checked and read-failed states have no frame and follow
-// docs/wireframes.md T-07 (the plan's open question).
+// confirmation that starts the preparation. Each state has its own frame: 10:501 with the
+// list, 78:1083 while it is read, 79:1134 with no ready PDF, 75:1041 with none checked and
+// 80:1168 when the read failed.
 
 const subjectId = '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c01';
 
@@ -92,7 +92,7 @@ it('T-07 is arranged as the design draws it', async () => {
 	// toggle as a link, the amount, and the footer with "Cancelar" as a link and only
 	// "Criar sessão" filled (L-025: the back link carries its icon).
 	expect(arrangement(container.ownerDocument.body)).toEqual([
-		'a Gestão e Qualidade de Software',
+		'a Gestão e Qualidade de Software [chevron-left]',
 		'h1 Nova sessão',
 		'h2 De quais PDFs?',
 		'button-ghost Desmarcar todos',

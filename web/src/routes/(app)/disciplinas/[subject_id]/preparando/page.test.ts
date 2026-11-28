@@ -8,9 +8,9 @@ import { goto } from '$app/navigation';
 import Page from './+page.svelte';
 
 // T-08 Preparando a sessão (US-13): what the student watches while the questions are
-// generated, and what it says when the generation ended without one. The composition of
-// the two drawn states is frames 10:588 (running) and 10:638 (exhausted); the failed state
-// has no frame and follows docs/wireframes.md T-08 (the plan's open question).
+// generated, and what it says when the generation ended without one. Its three states are
+// frames 10:588 (running), 10:638 (exhausted) and 74:1008 (failed); none of them draws a
+// "Fechar", which belongs to the notice T-06 shows once the student has left this screen.
 
 const subjectId = '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c01';
 const preparationId = '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c77';
@@ -56,12 +56,16 @@ afterEach(() => {
 
 it('T-08 says what is being prepared', async () => {
 	stubFetch(json(200, subject({ quiz_preparation: preparation('running') })));
-	render(Page);
 
-	// Frame 10:588: how many questions, from how many PDFs, and that the student may
-	// leave the screen (AC 42).
+	// Frame 10:588: how many questions, from how many PDFs, the bar, and that the student
+	// may leave the screen (AC 42).
+	const { container } = render(Page);
 	await screen.findByRole('heading', { name: 'Preparando 10 questões' });
 	expect(screen.getByRole('status').textContent?.replace(/\s+/g, ' ')).toContain('a partir de 3 PDFs');
+	// The bar the frame draws, indeterminate because the generation reports no fraction.
+	const bar = container.ownerDocument.querySelector('progress') as HTMLProgressElement;
+	expect(bar).toBeTruthy();
+	expect(bar.hasAttribute('value')).toBe(false);
 	expect(screen.getByText(/Você pode sair desta tela/)).toBeTruthy();
 	expect(screen.getByRole('link', { name: 'Voltar à disciplina' })).toBeTruthy();
 });
@@ -72,34 +76,44 @@ it('T-08 is arranged as the design draws it', async () => {
 	await screen.findByRole('heading', { name: 'Preparando 10 questões' });
 	// Frame 10:588, in document order.
 	expect(arrangement(running.container.ownerDocument.body)).toEqual([
-		'a Gestão e Qualidade de Software',
+		'a Gestão e Qualidade de Software [chevron-left]',
 		'h1 Preparando 10 questões',
 		'p a partir de 3 PDFs. Leva alguns segundos.',
+		'progress',
 		'p Você pode sair desta tela; a sessão aparece em andamento na disciplina quando ficar pronta.',
-		'button-secondary Voltar à disciplina'
+		'button-secondary Voltar à disciplina [chevron-left]'
 	]);
 	running.unmount();
 
 	stubFetch(json(200, subject({ quiz_preparation: preparation('exhausted') })));
 	const exhausted = render(Page);
 	await screen.findByRole('heading', { name: 'Você já respondeu tudo o que estes PDFs rendem' });
-	// Frame 10:638: the three ways out in the order of their usefulness, then "Fechar".
+	// Frame 10:638: the three ways out in the order of their usefulness, each with the
+	// icon the frame gives it, and no "Fechar" — the frame draws none.
 	expect(arrangement(exhausted.container.ownerDocument.body)).toEqual([
-		'a Gestão e Qualidade de Software',
+		'a Gestão e Qualidade de Software [chevron-left]',
 		'h1 Você já respondeu tudo o que estes PDFs rendem',
-		'button-primary Refazer as que errei',
+		'button-primary Refazer as que errei [rotate-ccw]',
 		'p nenhuma questão a refazer',
 		'button-secondary Escolher outros PDFs',
-		'button-secondary Enviar mais material',
-		'button-ghost Fechar'
+		'button-secondary Enviar mais material [upload]'
 	]);
 });
 
 it('T-08 follows the session that was created', async () => {
-	// The preparation is gone and the subject holds a session: the student is taken to
-	// it (AC 43; item 0018 replaces this with T-09 on the first question).
-	stubFetch(json(200, subject({ quiz_in_progress: session })));
+	// The event says the preparation ended; the read it provokes finds the preparation
+	// gone and a session in its place, and the student is taken to it (AC 43; item 0018
+	// replaces this with T-09 on the first question).
+	const source = connectChannel();
+	stubFetch(
+		json(200, subject({ quiz_preparation: preparation('running') })),
+		json(200, subject({ quiz_in_progress: session }))
+	);
 	render(Page);
+	await screen.findByRole('heading', { name: 'Preparando 10 questões' });
+	expect(vi.mocked(goto)).not.toHaveBeenCalled();
+
+	source.send('quiz_preparation.updated', { subject_id: subjectId });
 	await waitFor(() =>
 		expect(vi.mocked(goto)).toHaveBeenCalledWith(`/disciplinas/${subjectId}`)
 	);
@@ -127,8 +141,11 @@ it('T-08 reports a generation that failed', async () => {
 	stubFetch(json(200, subject({ quiz_preparation: preparation('failed') })));
 	render(Page);
 	await screen.findByRole('heading', { name: 'Não foi possível preparar a sessão' });
-	expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
-	expect(screen.getByRole('button', { name: 'Fechar' })).toBeTruthy();
+	// Frame 74:1008: the mark, the sentence and "Tentar de novo" with its icon. Dismissing
+	// the preparation is T-06's "Fechar", not this screen's.
+	const retry = screen.getByRole('button', { name: 'Tentar de novo' });
+	expect(retry.querySelector('img')?.dataset.icon).toBe('rotate-ccw');
+	expect(screen.queryByRole('button', { name: 'Fechar' })).toBeNull();
 });
 
 it('T-08 tries the same preparation again', async () => {
@@ -173,14 +190,16 @@ it('T-08 goes back to the subject for more material', async () => {
 	);
 });
 
-it('T-08 closes the notice it could not close', async () => {
+it('T-08 reports a retry it could not start', async () => {
 	stubFetch(
 		json(200, subject({ quiz_preparation: preparation('failed') })),
 		problem(409, 'quiz_preparation_running')
 	);
 	render(Page);
 	await screen.findByRole('heading', { name: 'Não foi possível preparar a sessão' });
-	await fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+	// A refused retry says so on the screen the student is already on, and takes them
+	// nowhere.
+	await fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
 	const alert = await screen.findByRole('alert');
 	expect(alert.textContent).toBeTruthy();
 	expect(vi.mocked(goto)).not.toHaveBeenCalled();

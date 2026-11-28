@@ -600,7 +600,7 @@ describe('T-06 Disciplina', () => {
 		const pending = deferred();
 		stubFetch(pending.promise, json(200, noDocuments));
 		const loading = render(Page);
-		expect(arrangement(document.body)).toEqual(['a Disciplinas', 'p Carregando…']);
+		expect(arrangement(document.body)).toEqual(['a Disciplinas [icon]', 'p Carregando…']);
 
 		pending.resolve(json(200, subject));
 		await screen.findByRole('heading', { level: 1, name: subject.name });
@@ -609,7 +609,7 @@ describe('T-06 Disciplina', () => {
 		// the dropzone, which carries the only button of the block.
 		await waitFor(() =>
 			expect(arrangement(document.body)).toEqual([
-				'a Disciplinas',
+				'a Disciplinas [icon]',
 				`h1 ${subject.name}`,
 				'button-secondary ⋯',
 				'p As questões são tiradas dele. Arraste os arquivos para cá ou',
@@ -638,18 +638,19 @@ describe('T-06 Disciplina', () => {
 		const withPdfs = render(Page);
 		await screen.findByRole('list', { name: 'PDFs' });
 		expect(arrangement(document.body)).toEqual([
-			'a Disciplinas',
+			'a Disciplinas [icon]',
 			`h1 ${subject.name}`,
 			'button-secondary ⋯',
-			// The "Praticar" block of item 0017, which frame 9:334 draws above the PDFs.
-			// "Refazer as que errei" and the history are items 0023 and 0022.
+			// The "Praticar" block of item 0017, which frame 9:334 draws above the PDFs,
+			// with "Nova sessão" secondary and carrying the plus. "Refazer as que errei"
+			// and the history are items 0023 and 0022.
 			'h2 Praticar',
-			'button-primary Nova sessão',
+			'button-secondary Nova sessão [plus]',
 			'h2 PDFs',
-			'button-secondary Enviar PDFs',
+			'button-secondary Enviar PDFs [icon]',
 			'field Buscar PDF',
-			'button Solte os PDFs aqui. Só PDFs com texto selecionável.',
-			'button-ghost Fechar',
+			'button Solte os PDFs aqui. Só PDFs com texto selecionável. [icon]',
+			'button-ghost Fechar [icon]',
 			'button-ghost ⋯'
 		]);
 		withPdfs.unmount();
@@ -660,7 +661,7 @@ describe('T-06 Disciplina', () => {
 		const missing = render(Page);
 		await screen.findByRole('heading', { level: 1, name: 'Não encontrado' });
 		expect(arrangement(document.body)).toEqual([
-			'a Disciplinas',
+			'a Disciplinas [icon]',
 			'h1 Não encontrado',
 			'p Esta disciplina não existe.'
 		]);
@@ -671,7 +672,10 @@ describe('T-06 Disciplina', () => {
 		stubFetch(problem(500, 'internal_error'));
 		render(Page);
 		await screen.findByRole('alert');
-		expect(arrangement(document.body)).toEqual(['a Disciplinas', 'button-primary Tentar de novo']);
+		expect(arrangement(document.body)).toEqual([
+			'a Disciplinas [icon]',
+			'button-primary Tentar de novo'
+		]);
 	});
 
 	// The channel of ADR-0018. The event says what changed; the row shows what the read
@@ -1447,10 +1451,12 @@ describe('T-06 Disciplina', () => {
 		render(Page);
 		await screen.findByRole('list', { name: 'PDFs' });
 
-		// With neither a session nor a preparation, "Nova sessão" is the primary action
-		// and leads straight to T-07 (AC 52).
+		// With neither a session nor a preparation, "Nova sessão" leads straight to T-07
+		// (AC 52). Frame 9:334 draws it as a secondary action carrying the plus, next to
+		// "Refazer as que errei": the screen's primary action is sending PDFs.
 		const action = screen.getByRole('link', { name: 'Nova sessão' });
-		expect(action.className).toContain('button-primary');
+		expect(action.className).toContain('button-secondary');
+		expect(action.querySelector('img')?.dataset.icon).toBe('plus');
 		expect(action.getAttribute('href')).toBe(`/disciplinas/${subject.id}/nova-sessao`);
 	});
 

@@ -582,7 +582,7 @@ As três saídas vêm em ordem de utilidade: refazer os erros é o que mais ajud
 | ------ | ------------- |
 | Carregando | "Preparando a sessão" enquanto as questões são geradas. Sair da tela não interrompe a preparação; o resultado aparece depois em T-06. |
 | Vazio | Nenhuma questão inédita (material esgotado): a sessão não é criada, e aparecem três saídas: "Refazer as que errei" (M-07), "Escolher outros PDFs" (T-07) e "Enviar mais material" (T-06). |
-| Erro | Falha na geração: a sessão não é criada, "não foi possível preparar a sessão", "Tentar de novo" e "Fechar", que apaga a preparação e tira o aviso (frame `74:1008`). |
+| Erro | Falha na geração: a sessão não é criada, "não foi possível preparar a sessão" e "Tentar de novo" (frame `74:1008`). Fechar o aviso é de T-06, que é onde ele fica depois que o aluno sai desta tela. |
 | Sucesso | Vai para T-09, na primeira questão, sozinha, sem o aluno clicar. Com menos questões inéditas que as pedidas, T-09 abre com o aviso "a sessão tem 4 questões: o material não rendeu mais questões inéditas", que o aluno fecha. |
 
 ### T-09 Questão

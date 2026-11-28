@@ -37,7 +37,7 @@ describe('SessionCard', () => {
 				status: 'running',
 				says: 'Preparando a sessão',
 				arranged: [
-					'h2 Preparando a sessão',
+					'h2 Preparando a sessão…',
 					'p 10 questões estão sendo geradas a partir dos seus PDFs.',
 					'button-secondary Acompanhar'
 				]

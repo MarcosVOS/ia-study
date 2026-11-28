@@ -51,16 +51,18 @@
 	{#if status === 'running'}
 		<div class="head">
 			<img class="spinning" src={loader} alt="" width="20" height="20" aria-hidden="true" />
-			<h2 class="heading-h3">Preparando a sessão</h2>
+			<h2 class="heading-h3">Preparando a sessão…</h2>
 		</div>
 		<p class="body-m secondary" role="status">
 			{preparation.requested_count} questões estão sendo geradas a partir dos seus PDFs.
 		</p>
-		<a
-			class="button button-secondary"
-			href={resolve('/(app)/disciplinas/[subject_id]/preparando', { subject_id: subjectId })}
-			>Acompanhar</a
-		>
+		<div class="actions">
+			<a
+				class="button button-secondary"
+				href={resolve('/(app)/disciplinas/[subject_id]/preparando', { subject_id: subjectId })}
+				>Acompanhar</a
+			>
+		</div>
 	{:else if status === 'failed'}
 		<h2 class="heading-h3 danger">Não foi possível preparar a sessão</h2>
 		<p class="body-m secondary">Nenhuma questão foi gerada. Tente de novo.</p>
@@ -114,21 +116,36 @@
 </section>
 
 <style>
+	/* Every variant of the set is one row: the mark and the text on the left, the actions
+	   pushed to the right, with the card growing taller only when it must wrap. */
 	.session-card {
 		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-4);
 		padding: var(--space-6);
 		background: var(--color-bg-surface);
 		border: 1px solid var(--color-border-default);
 		border-radius: var(--radius-lg);
 	}
 
+	/* The text column of the row: the title, and the line the variant puts under it. */
+	.session-card > h2 {
+		flex: 1 1 auto;
+	}
+
+	.session-card > p {
+		flex: 1 1 100%;
+		order: 1;
+	}
+
 	.head {
 		display: flex;
+		flex: 1 1 auto;
 		align-items: center;
 		gap: var(--space-2);
 	}
+
 
 	h2,
 	p {
@@ -140,11 +157,14 @@
 		color: var(--color-text-danger);
 	}
 
+	/* The actions sit at the right end of the row, ghost first and primary last. */
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-3);
+		order: 2;
+		margin-left: auto;
 	}
 
 	.spinning {

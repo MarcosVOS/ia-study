@@ -1,7 +1,9 @@
 // The arrangement of a screen, in document order, to compare with its Figma frame: each
-// heading, paragraph, field, button and link as its kind and its visible text.
+// heading, paragraph, field, button and link as its kind, its visible text and, where the
+// design puts one there, the icon it carries — a frame fixes which action has an icon and
+// which has none, so an arrangement that cannot see them compares less than it claims.
 
-const KINDS = 'h1, h2, p, .field, button, a';
+const KINDS = 'h1, h2, p, .field, button, a, progress';
 
 export function arrangement(root: HTMLElement): string[] {
 	const out: string[] = [];
@@ -9,9 +11,19 @@ export function arrangement(root: HTMLElement): string[] {
 		// Parts of a field (its label, its "Mostrar" button, its helper) belong to the field.
 		if (el.closest('.field') && !el.classList.contains('field')) continue;
 		if (el.closest('.alert') || el.classList.contains('alert')) continue;
-		out.push(`${kind(el)} ${text(el)}`);
+		out.push(`${kind(el)} ${text(el)}${icon(el)}`.trim());
 	}
 	return out;
+}
+
+/**
+ * The icon the element carries, or nothing when it carries none. The name comes from
+ * `data-icon`, because the bundler inlines a small SVG as a data URI and its `src` no
+ * longer carries the file's name; an icon with no `data-icon` is recorded as `icon`.
+ */
+function icon(el: HTMLElement): string {
+	const names = [...el.querySelectorAll('img')].map((img) => img.dataset.icon || 'icon');
+	return names.length ? ` [${names.join(' ')}]` : '';
 }
 
 function kind(el: HTMLElement): string {

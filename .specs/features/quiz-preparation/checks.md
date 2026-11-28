@@ -17,6 +17,25 @@ foi gerada. Tente de novo." under its title, every variant puts its ghost action
 primary one, and T-07's loading state shows the waiting rows alone, without the rest of the
 card.
 
+Round 1 of the verification failed, and these were corrected after it, with its findings:
+
+- The hub refused every name but `document.updated`, so `quiz_preparation.updated` never
+  reached a browser: door 5 was unproven and AC 25's delivery half did not hold. The hub now
+  carries both names.
+- Four proofs named tests that do not exist, and `go test -run` on a pattern matching nothing
+  exits 0, so C25, C31 and C74 were green over nothing: `TestNotify/document_updated`,
+  `TestNotify/unknown_event`, `TestNotifyQuizPreparationUpdated` and
+  `TestQuizPreparationJob/last_attempt` are written now.
+- C22 claimed the three deadline values its proof never asserts; the values are C23's claim
+  and are named there, and the coverage row points at C23.
+- C65 asserted the opposite of frame `9:334`: "Nova sessão" is secondary and carries the plus.
+- The coverage table gained the two sets it never had a row for - the result counter's three
+  values and the job's attempt bound - and both are proven now.
+
+Four findings were corrections to the screens, not to the checks: T-08 draws a progress bar
+while running, no state of T-08 draws a "Fechar", the arrangement helper could not see an icon
+while two checks claim to compare them, and the `SessionCard` variants are rows, not columns.
+
 C30 was corrected before the code that closes it, with the user's decision: it asked the
 database to refuse a `new` session with the four AI columns null, which forbids the session
 criterion 10 creates out of reused questions alone, with no provider called. The four now move
@@ -141,11 +160,11 @@ Proof: `go -C api test ./internal/app/quiz -run 'TestRun/fewer_than_asked' -coun
 **C21** - With no unseen question available and none generated, the preparation ends `exhausted` and no `quizzes` row exists (AC 16, RF-23)
 Proof: `go -C api test ./internal/app/quiz -run 'TestRun/exhausted' -count=1`
 
-**C22** - A primary that has not answered when the deadline of the requested count passes is abandoned and the fallback is asked, asserted at 30 s for 5 questions, 60 s for 10 and 120 s for 20, with the clock controlled by the test (AC 17, door 6)
+**C22** - A primary that has not answered when the deadline passes is abandoned and the fallback is asked, with the deadline given to the call by the test; the three values that deadline takes are C23's claim, asserted over the table itself (AC 17, door 6)
 Proof: `go -C api test ./internal/adapters/out/ai -run 'TestFailover/deadline' -count=1`
 Proof: `go -C api test ./internal/adapters/out/ai -run 'TestFailover/deadline_applies_to_each_provider' -count=1`
 
-**C23** - The three deadlines come from one table keyed by requested count, and a count with no entry is refused instead of silently falling back to a default (door 6)
+**C23** - The three deadlines come from one table keyed by requested count - 30 s for 5 questions, 60 s for 10 and 120 s for 20 - and a count with no entry is refused instead of silently falling back to a default (door 6)
 Proof: `go -C api test ./internal/app/quiz -run 'TestDeadlines' -count=1`
 
 **C24** - A primary that answers an error is followed by the fallback inside the same attempt, and the questions the fallback answers are the ones written (AC 18, L-021)
@@ -297,7 +316,7 @@ Proof: `npm --prefix web test -- -t "T-06 hears the material run out"`
 Proof: `npm --prefix web test -- -t "T-06 closes the preparation notice"`
 Proof: `npm --prefix web test -- -t "T-06 reports a notice it could not close"`
 
-**C65** - With neither a session nor a preparation, "Nova sessão" goes to T-07 and is the screen's primary action (AC 52)
+**C65** - With neither a session nor a preparation, "Nova sessão" goes to T-07, drawn as frame `9:334` draws it: a secondary action carrying the plus, beside "Refazer as que errei" (AC 52)
 Proof: `npm --prefix web test -- -t "T-06 leads to a new session"`
 
 **C66** - With a preparation in `running`, "Nova sessão" opens M-04 saying the session is being prepared, offering "Acompanhar", which goes to T-08, and "Cancelar", and the route is never called (AC 53; the variant frame `16:908` does not draw, described by `docs/wireframes.md` M-04)
@@ -337,18 +356,20 @@ Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestPreparationKeepsThe
 | `GET /api/subjects/{subject_id}` statuses (3) | 200 C33 and C34 · 401 C12 · 404 C9 | - |
 | `GET /api/subjects` statuses (3) | 200 C38 · 400 C75 · 401 C12 | - |
 | `GET /api/events` frame names (2) | `document.updated` C74 · `quiz_preparation.updated` C31 and C74 | - |
-| the hub's dispatch over a notification's name (3) | `document.updated` C74 · `quiz_preparation.updated` C74 · a name it does not know C74, table-driven over all 3 | - |
+| the hub's dispatch over a notification's name (3) | `document.updated` C74 · `quiz_preparation.updated` C31 and C74 · a name it does not know C74 | - |
 | the two `409` codes of the gate (2) | `quiz_in_progress` C3 · `quiz_preparation_running` C4 | - |
 | `422` fields of the new route (2) | `document_ids` C6 and C7 · `requested_count` C8 | - |
 | `document_ids` refusal reasons (4) | `processing` C6 · `rejected` C6 · another subject's C6 · nobody's C6, table-driven over all 4 | - |
 | `requested_count` bound (8 values) | 0 C8 · 1 C8 · 5 C8 · 7 C8 · 10 C8 · 15 C8 · 20 C8 · 21 C8, table-driven | - |
 | preparation states (3) | `running` C1 · `failed` C25 · `exhausted` C21 | - |
 | preparation state transitions (5) | into `running` C1 · `running` to session C18 · `running` to `failed` C25 · `running` to `exhausted` C21 · `failed` to `running` again C5 | - |
+| the result counter's values (3) | `created` C71 · `failed` C71 · `exhausted` C71, each asserted by value | - |
+| the job's attempts (1 bound) | `max_attempts` = 3, read from the queue's own row C25 | - |
 | the worker's endings (4) | session created C18 · `exhausted` C21 · `failed` C25 · preparation gone or moved C26 | - |
 | reuse and generation split (3) | enough held, no call C13 · some held, asks the difference C14 · none held, asks all C21 and C20 | - |
 | malformed generated question (6) | 3 options C17 · 5 options C17 · no answer key C17 · two answer keys C17 · empty explanation C17 · page outside the PDF C17, table-driven over all 6 | - |
 | failover paths (4) | primary answers C13 and C29 · primary times out C22 · primary errors C24 · both fail C25 | - |
-| the deadlines (3) | 5 questions 30 s C22 · 10 questions 60 s C22 · 20 questions 120 s C22, plus the table itself C23 | - |
+| the deadlines (3) | 5 questions 30 s C23 · 10 questions 60 s C23 · 20 questions 120 s C23, table-driven over all 3; C22 proves what the deadline does, not its values | - |
 | one-way doors (7) | door 1 C11 · door 2 C19 · door 3 C32 · door 4 C30 · door 5 C31 · door 6 C22 and C23 · door 7 C16 | - |
 | new entities (5) | `quiz_preparations` C2 and C11 · `quiz_preparation_documents` C2 and C27 · `quizzes` C18 and C30 · `quiz_questions` C19 · `questions` with `options` C17 and C18 | - |
 | `Subject` fields this item adds (4) | `quiz_preparation` C33 · `quiz_in_progress` C34 · `quiz_count` C37 · `has_quiz_in_progress` on the summary C38 | - |

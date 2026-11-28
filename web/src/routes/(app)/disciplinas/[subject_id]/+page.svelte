@@ -13,6 +13,7 @@
 	import { errorMessages } from '#lib/api/errors.js';
 	import { uploadDocument } from '#lib/api/upload.js';
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
+	import plus from '#lib/assets/icons/plus.svg';
 	import upload from '#lib/assets/icons/upload.svg';
 	import type { Document, DocumentList, ErrorCode, Subject } from '#lib/api/client.js';
 	import chevronLeft from '#lib/assets/icons/chevron-left.svg';
@@ -479,17 +480,21 @@
 			<section class="practice" aria-labelledby="practice-title">
 				<h2 class="heading-h3" id="practice-title">Praticar</h2>
 				<div class="practice-actions">
+					<!-- Frame 9:334 draws both ways into a session as secondary buttons carrying
+					     their icon: the screen's primary action is sending PDFs, which is what
+					     this one is for. -->
 					{#if occupied}
 						<!-- RF-25: the route is never called while the subject is occupied; the
 						     student chooses what to do with what is already there. -->
 						<button class="button button-secondary" type="button" onclick={() => (gateOpen = true)}>
-							Nova sessão
+							<img src={plus} data-icon="plus" alt="" width="16" height="16" aria-hidden="true" />Nova sessão
 						</button>
 					{:else}
 						<a
-							class="button button-primary"
+							class="button button-secondary"
 							href={resolve('/(app)/disciplinas/[subject_id]/nova-sessao', { subject_id: id })}
-							>Nova sessão</a
+						>
+							<img src={plus} data-icon="plus" alt="" width="16" height="16" aria-hidden="true" />Nova sessão</a
 						>
 					{/if}
 				</div>

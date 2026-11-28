@@ -1,9 +1,11 @@
 <script lang="ts">
 	// T-07 Nova sessão (US-13): the student chooses which ready PDFs the questions come
 	// from and how many, and confirming starts the preparation, which the worker runs in
-	// the background (RF-20, RF-22). The composition is frame 10:501 of the Figma file:
-	// the choice and the amount in one card, "Desmarcar todos" and "Cancelar" as links,
-	// and only "Criar sessão" filled.
+	// the background (RF-20, RF-22). The composition of the state with the list is frame
+	// 10:501 — the choice and the amount in one card, "Desmarcar todos" and "Cancelar" as
+	// links, and only "Criar sessão" filled — and the other four states are the frames
+	// 78:1083 (reading), 79:1134 (no ready PDF), 75:1041 (none checked) and 80:1168 (the
+	// read failed).
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -108,7 +110,7 @@
 
 <div class="new-quiz">
 	<a class="back" href={resolve('/(app)/disciplinas/[subject_id]', { subject_id: id })}>
-		<img src={chevronLeft} alt="" width="16" height="16" aria-hidden="true" />{subject?.name ??
+		<img src={chevronLeft} data-icon="chevron-left" alt="" width="16" height="16" aria-hidden="true" />{subject?.name ??
 			'Disciplina'}
 	</a>
 
@@ -116,9 +118,23 @@
 		<h1>Nova sessão</h1>
 		<!-- The waiting lines of AC 35: the card is there and its rows are not yet. -->
 		<div class="card" aria-busy="true">
-			<span class="waiting-row" aria-hidden="true"></span>
-			<span class="waiting-row" aria-hidden="true"></span>
-			<span class="waiting-row" aria-hidden="true"></span>
+			<!-- Each waiting row stands for one PDF row, which frame 78:1083 draws as the
+			     name, the line beneath it and the page count at the right end. -->
+			<span class="waiting-row" aria-hidden="true">
+				<span class="waiting-name"></span><span class="waiting-under"></span><span
+					class="waiting-pages"
+				></span>
+			</span>
+			<span class="waiting-row" aria-hidden="true">
+				<span class="waiting-name"></span><span class="waiting-under"></span><span
+					class="waiting-pages"
+				></span>
+			</span>
+			<span class="waiting-row" aria-hidden="true">
+				<span class="waiting-name"></span><span class="waiting-under"></span><span
+					class="waiting-pages"
+				></span>
+			</span>
 			<p class="body-s secondary" role="status">Carregando os PDFs</p>
 		</div>
 	{:else if view === 'not-found'}
@@ -138,7 +154,7 @@
 		     the design system, which is the mark, the sentence, the line beneath it and the
 		     action that resolves the emptiness. -->
 		<div class="empty">
-			<img src={bookOpen} alt="" width="24" height="24" aria-hidden="true" />
+			<img src={bookOpen} data-icon="book-open" alt="" width="24" height="24" aria-hidden="true" />
 			<p class="body-m">Envie um PDF antes de criar uma sessão.</p>
 			<p class="body-s secondary">As questões são tiradas dos PDFs da disciplina.</p>
 			{#if processing}
@@ -323,10 +339,37 @@
 	}
 
 	/* The waiting lines of the loading state, in place of the PDF rows. */
+	/* One waiting row has the shape of the PDF row it stands for: the name, the shorter
+	   line beneath it, and the page count at the right end (frame 78:1083). */
 	.waiting-row {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		align-items: center;
+		gap: var(--space-1) var(--space-4);
+		padding: var(--space-2) 0;
+	}
+
+	.waiting-name,
+	.waiting-under,
+	.waiting-pages {
 		display: block;
-		height: 24px;
+		height: 10px;
 		background: var(--color-bg-subtle);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-xs);
+	}
+
+	.waiting-name {
+		width: 45%;
+	}
+
+	.waiting-under {
+		grid-column: 1;
+		width: 25%;
+	}
+
+	.waiting-pages {
+		grid-row: 1;
+		grid-column: 2;
+		width: 56px;
 	}
 </style>

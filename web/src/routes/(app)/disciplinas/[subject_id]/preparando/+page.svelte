@@ -4,9 +4,9 @@
 	// this screen does not interrupt the preparation (RF-22): the event of ADR-0018 says
 	// when it ended, and the subject carries the result afterwards.
 	//
-	// The composition of the two states the Figma file draws is frames 10:588 (running) and
-	// 10:638 (exhausted); the failed state has no frame, and follows docs/wireframes.md
-	// T-08 (the plan's open question).
+	// The composition of its three states is frames 10:588 (running), 10:638 (exhausted)
+	// and 74:1008 (failed). None of them carries a "Fechar": the preparation is dismissed
+	// from T-06, which is where the notice lives once the student has left this screen.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -15,6 +15,8 @@
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
 	import chevronLeft from '#lib/assets/icons/chevron-left.svg';
 	import loader from '#lib/assets/icons/loader.svg';
+	import rotateCcw from '#lib/assets/icons/rotate-ccw.svg';
+	import upload from '#lib/assets/icons/upload.svg';
 	import { channel } from '#lib/events.svelte.js';
 	import type { Subject } from '#lib/api/client.js';
 
@@ -22,8 +24,8 @@
 
 	let view = $state<'loading' | 'failed' | 'not-found' | 'ready'>('loading');
 	let subject = $state<Subject>();
-	/** What closing the notice answered, when it could not close it. */
-	let closing = $state<string>();
+	/** What the retry answered, when it did not start the preparation again. */
+	let failure = $state<string>();
 	let retrying = $state(false);
 
 	const preparation = $derived(subject?.quiz_preparation ?? null);
@@ -48,7 +50,7 @@
 	async function retry(): Promise<void> {
 		if (!preparation || retrying) return;
 		retrying = true;
-		closing = undefined;
+		failure = undefined;
 		const answer = await api.POST('/subjects/{subject_id}/quiz_preparations', {
 			params: { path: { subject_id: id } },
 			body: {
@@ -58,23 +60,10 @@
 		});
 		retrying = false;
 		if (answer.error) {
-			closing = toUserError(answer.error).message;
+			failure = toUserError(answer.error).message;
 			return;
 		}
 		await read();
-	}
-
-	async function close(): Promise<void> {
-		if (!preparation) return;
-		closing = undefined;
-		const answer = await api.DELETE('/quiz_preparations/{quiz_preparation_id}', {
-			params: { path: { quiz_preparation_id: preparation.id } }
-		});
-		if (answer.error) {
-			closing = toUserError(answer.error).message;
-			return;
-		}
-		await goto(resolve('/(app)/disciplinas/[subject_id]', { subject_id: id }));
 	}
 
 	$effect(() => {
@@ -95,7 +84,7 @@
 
 <div class="preparing">
 	<a class="back" href={resolve('/(app)/disciplinas/[subject_id]', { subject_id: id })}>
-		<img src={chevronLeft} alt="" width="16" height="16" aria-hidden="true" />{subject?.name ??
+		<img src={chevronLeft} data-icon="chevron-left" alt="" width="16" height="16" aria-hidden="true" />{subject?.name ??
 			'Disciplina'}
 	</a>
 
@@ -124,11 +113,18 @@
 				a partir de {preparation.document_ids.length}
 				{preparation.document_ids.length === 1 ? 'PDF' : 'PDFs'}. Leva alguns segundos.
 			</p>
+			<!-- The bar the frame draws under that line. The generation reports no
+			     progress, so it is indeterminate: it says the work is under way, and
+			     promises no fraction it cannot know. -->
+			<progress class="progress" aria-hidden="true"></progress>
 			<p class="body-m secondary leave">
 				Você pode sair desta tela; a sessão aparece em andamento na disciplina quando ficar
 				pronta.
 			</p>
-			<a class="button button-secondary" href={resolve('/(app)/disciplinas/[subject_id]', { subject_id: id })}>Voltar à disciplina</a>
+			<a class="button button-secondary" href={resolve('/(app)/disciplinas/[subject_id]', { subject_id: id })}>
+				<img src={chevronLeft} data-icon="chevron-left" alt="" width="16" height="16" aria-hidden="true" />Voltar à
+				disciplina</a
+			>
 		</section>
 	{:else if preparation?.status === 'exhausted'}
 		<!-- Frame 10:638: the three ways out, in the order of their usefulness. "Refazer as
@@ -142,7 +138,8 @@
 			<h1 class="heading-h2">Você já respondeu tudo o que estes PDFs rendem</h1>
 			<div class="ways-out">
 				<button class="button button-primary" type="button" disabled>
-					Refazer as que errei
+					<img src={rotateCcw} data-icon="rotate-ccw" alt="" width="16" height="16" aria-hidden="true" />Refazer as que
+					errei
 				</button>
 				<p class="body-s secondary hint">nenhuma questão a refazer</p>
 				<a
@@ -150,9 +147,11 @@
 					href={resolve('/(app)/disciplinas/[subject_id]/nova-sessao', { subject_id: id })}
 					>Escolher outros PDFs</a
 				>
-				<a class="button button-secondary" href={resolve('/(app)/disciplinas/[subject_id]', { subject_id: id })}>Enviar mais material</a>
+				<a class="button button-secondary" href={resolve('/(app)/disciplinas/[subject_id]', { subject_id: id })}>
+					<img src={upload} data-icon="upload" alt="" width="16" height="16" aria-hidden="true" />Enviar mais
+					material</a
+				>
 			</div>
-			<button class="button button-ghost" type="button" onclick={close}>Fechar</button>
 		</section>
 	{:else if preparation?.status === 'failed'}
 		<section class="state">
@@ -162,9 +161,8 @@
 			<h1 class="heading-h2">Não foi possível preparar a sessão</h1>
 			<div class="ways-out">
 				<button class="button button-primary" type="button" disabled={retrying} onclick={retry}>
-					Tentar de novo
+					<img src={rotateCcw} data-icon="rotate-ccw" alt="" width="16" height="16" aria-hidden="true" />Tentar de novo
 				</button>
-				<button class="button button-ghost" type="button" onclick={close}>Fechar</button>
 			</div>
 		</section>
 	{:else}
@@ -175,9 +173,9 @@
 		</section>
 	{/if}
 
-	{#if closing}
+	{#if failure}
 		<p class="alert alert-danger" role="alert">
-			<img src={alertCircle} alt="" width="18" height="18" aria-hidden="true" /><span>{closing}</span>
+			<img src={alertCircle} alt="" width="18" height="18" aria-hidden="true" /><span>{failure}</span>
 		</p>
 	{/if}
 </div>
@@ -209,6 +207,24 @@
 
 	.leave {
 		max-width: 420px;
+	}
+
+	/* The waiting line that stands in for the title while the subject is read. The rule
+	   lives here because Svelte scopes styles to the component that writes the markup. */
+	.waiting-title {
+		display: block;
+		width: 45%;
+		height: var(--space-8);
+		border-radius: var(--radius-xs);
+		background: var(--color-bg-surface-hover);
+	}
+
+	/* The bar frame 10:588 draws: indeterminate, because the generation reports no
+	   fraction, and 320px wide like the ways out beneath it. */
+	.progress {
+		width: 320px;
+		height: 6px;
+		accent-color: var(--color-bg-accent);
 	}
 
 	.hint {
