@@ -17,9 +17,20 @@ import (
 // kind of event, so a kind added later needs no second LISTEN (item 0012 door 1).
 const Channel = "events"
 
-// DocumentUpdated says a PDF of the student left processing. Item 0017 adds the
-// preparation's event to the same channel.
-const DocumentUpdated = "document.updated"
+// DocumentUpdated says a PDF of the student left processing, and
+// QuizPreparationUpdated says one of their quiz preparations ended, whatever it ended
+// as (RF-22). Both travel on Channel, which is what one channel for every kind buys.
+const (
+	DocumentUpdated        = "document.updated"
+	QuizPreparationUpdated = "quiz_preparation.updated"
+)
+
+// carried is the set of event names the hub delivers. A name outside it is a payload
+// this API did not write, and Notify drops it.
+var carried = map[string]struct{}{
+	DocumentUpdated:        {},
+	QuizPreparationUpdated: {},
+}
 
 // Buffer is how many frames one connection may fall behind before the hub closes it.
 // One event per PDF leaving processing makes a burst of eight a client that is not
@@ -80,7 +91,7 @@ func (h *Hub) Notify(payload string) error {
 	if err := json.Unmarshal([]byte(payload), &n); err != nil {
 		return fmt.Errorf("read the notification payload: %w", err)
 	}
-	if n.Event != DocumentUpdated {
+	if _, ok := carried[n.Event]; !ok {
 		return fmt.Errorf("the notification carries the unknown event %q", n.Event)
 	}
 	if n.UserID == uuid.Nil() || len(n.Data) == 0 {

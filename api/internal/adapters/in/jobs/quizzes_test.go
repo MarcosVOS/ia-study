@@ -33,15 +33,20 @@ import (
 // duration of RNF-03, the result of RNF-12, and the tokens and cost of RNF-14 on the
 // job's own span. The provider is the fake of ADR-0017, so no test calls an AI.
 
-// quizFake answers Count well-formed questions, or the error it is given.
+// quizFake answers Count well-formed questions, the error it is given, or nothing at all
+// when empty is set, which is the material that yielded no unseen question (RF-23).
 type quizFake struct {
 	err   error
 	model string
+	empty bool
 }
 
 func (f quizFake) Generate(_ context.Context, req app.GenerationRequest) (app.GenerationResult, error) {
 	if f.err != nil {
 		return app.GenerationResult{}, f.err
+	}
+	if f.empty {
+		return app.GenerationResult{Usage: domain.Usage{Model: f.model}}, nil
 	}
 	questions := make([]domain.Question, 0, req.Count)
 	for i := 0; i < req.Count; i++ {
@@ -295,6 +300,14 @@ func TestMetrics(t *testing.T) {
 		if got["failed"] != 1 || got["created"] != 0 {
 			t.Errorf("results %v, want one failed and none created", got)
 		}
+
+		// And the third value of the set: material that yielded no unseen question ends
+		// the preparation exhausted, which is neither a creation nor a failure.
+		empty := newQuizStack(t, quizFake{model: "claude-haiku-5-5", empty: true})
+		empty.prepareAndWait(t, empty.owner(t), 5)
+		if got := empty.counter(t, jobs.PreparationResultMetric, "result"); got["exhausted"] != 1 {
+			t.Errorf("results %v, want one exhausted", got)
+		}
 	})
 
 	t.Run("tokens_and_cost", func(t *testing.T) {
@@ -365,6 +378,88 @@ func TestMetrics(t *testing.T) {
 				job.SpanContext.TraceID(), request.TraceID())
 		}
 	})
+}
+
+// TestQuizPreparationJob is rule 5 of ADR-0008 over the real queue: a provider that
+// always refuses sends the job back, and only the attempt the queue will not retry ends
+// the preparation.
+func TestQuizPreparationJob(t *testing.T) {
+	t.Run("last attempt", func(t *testing.T) {
+		s := newQuizStack(t, quizFake{err: errors.New("the provider refused")})
+		if _, err := s.service.Prepare(context.Background(), s.owner(t),
+			s.subjectID, []uuid.UUID{s.docID}, 5); err != nil {
+			t.Fatalf("prepare: %v", err)
+		}
+
+		// While the queue still has an attempt left the preparation stays running: the
+		// student watching T-08 sees a failure only once there is nothing left to try.
+		runningWhileRetrying := 0
+		var attempt, max int
+		var status string
+		deadline := time.Now().Add(120 * time.Second)
+		for time.Now().Before(deadline) {
+			attempt, max = s.attempts(t)
+			status = s.preparationStatus(t)
+			if status == string(domain.Failed) {
+				break
+			}
+			if attempt > 0 && attempt < max && status == string(domain.Running) {
+				runningWhileRetrying++
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+
+		if max != 3 {
+			t.Errorf("the job allows %d attempts, want 3 (ADR-0008 rule 5)", max)
+		}
+		if runningWhileRetrying == 0 {
+			t.Error("the preparation never stayed running while the queue still had an attempt left")
+		}
+		if status != string(domain.Failed) {
+			t.Fatalf("the preparation is %q after the last attempt, want %q", status, domain.Failed)
+		}
+		if attempt != max {
+			t.Errorf("it ended on attempt %d of %d, want the last one", attempt, max)
+		}
+		var sessions int
+		if err := s.pool.QueryRow(context.Background(),
+			`SELECT count(*) FROM quizzes WHERE subject_id = $1`, s.subjectID).Scan(&sessions); err != nil {
+			t.Fatal(err)
+		}
+		if sessions != 0 {
+			t.Errorf("%d session(s) were written by a generation that never answered", sessions)
+		}
+	})
+}
+
+// attempts answers how many runs the quiz.prepare job has had and how many it is allowed.
+func (s quizStack) attempts(t *testing.T) (int, int) {
+	t.Helper()
+	var attempt, max int
+	err := s.pool.QueryRow(context.Background(),
+		`SELECT attempt, max_attempts FROM river_job WHERE kind = 'quiz.prepare'`).Scan(&attempt, &max)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, 0
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return attempt, max
+}
+
+// preparationStatus answers the status of the subject's preparation, or "" once it is gone.
+func (s quizStack) preparationStatus(t *testing.T) string {
+	t.Helper()
+	var status string
+	err := s.pool.QueryRow(context.Background(),
+		`SELECT status FROM quiz_preparations WHERE subject_id = $1`, s.subjectID).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ""
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return status
 }
 
 func TestPreparationKeepsTheMaterialOutOfTelemetry(t *testing.T) {

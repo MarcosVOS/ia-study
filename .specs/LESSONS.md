@@ -192,6 +192,48 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: .specs/features/periodic-cleanup/plan.md Flow step 7
 - last seen: 2026-11-24T20:22:06Z
 
+### L-031 - Name a proof only after confirming the test exists: a go test -run pattern that matches nothing exits zero
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `tests` · harmful: 0
+- features: quiz-preparation
+- evidence: C74 - api/internal/app/events/events.go:83 (tests)
+- last seen: 2026-11-28T01:25:35Z
+
+### L-032 - When a feature adds an event name, extend the hub's dispatch and its existing test in the same change, or the name is emitted and dropped
+- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `events` · harmful: 0
+- features: quiz-preparation
+- evidence: C74 - api/internal/app/events/events_test.go:60 (events)
+- last seen: 2026-11-28T01:25:45Z
+
+### L-033 - A flat document-order list of kind and text does not prove a screen's composition: assert regions, nesting and icons too
+- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-preparation
+- evidence: C53 - web/src/lib/testing/arrangement.ts:6 (web)
+- last seen: 2026-11-28T01:25:45Z
+
+### L-034 - Assert every indicator the acceptance criterion names, not only its text: an element nobody looks for is an element nobody renders
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-preparation
+- evidence: C52 - web/src/routes/(app)/disciplinas/[subject_id]/preparando/+page.svelte:114 (web)
+- last seen: 2026-11-28T01:25:45Z
+
+### L-035 - A check naming concrete durations must be proven with those durations, not with a stand-in the test shrank
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `tests` · harmful: 0
+- features: quiz-preparation
+- evidence: C22 - api/internal/adapters/out/ai/failover_test.go:99 (tests)
+- last seen: 2026-11-28T01:25:45Z
+
+### L-036 - Assert every value of a labelled counter, one observation per value
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `telemetry` · harmful: 0
+- features: quiz-preparation
+- evidence: C71 - api/internal/adapters/in/jobs/quizzes_test.go:276 (telemetry)
+- last seen: 2026-11-28T01:25:45Z
+
+### L-037 - Run the verification gate before declaring a feature done, not after merging it
+- signal: `gate_fail` · recurrence: 1 feature(s) · scope: `process` · harmful: 0
+- features: quiz-preparation
+- evidence: .specs/features/quiz-preparation/verification.md (process)
+- last seen: 2026-11-28T01:25:45Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

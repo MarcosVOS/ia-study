@@ -56,12 +56,12 @@ func TestHubDeliversToEveryConnectionOfTheOwner(t *testing.T) {
 func TestHubIgnoresUnknownPayload(t *testing.T) {
 	ana := uuid.NewV7()
 	cases := map[string]string{
-		"not json":       "{",
-		"unknown event":  fmt.Sprintf(`{"event":"quiz_preparation.updated","user_id":%q,"data":{}}`, ana),
-		"no event":       fmt.Sprintf(`{"user_id":%q,"data":{}}`, ana),
-		"no owner":       fmt.Sprintf(`{"event":%q,"data":{}}`, events.DocumentUpdated),
-		"no data":        fmt.Sprintf(`{"event":%q,"user_id":%q}`, events.DocumentUpdated, ana),
-		"owner is empty": fmt.Sprintf(`{"event":%q,"user_id":%q,"data":{}}`, events.DocumentUpdated, uuid.Nil()),
+		"not json":             "{",
+		"a name nobody writes": fmt.Sprintf(`{"event":"subject.renamed","user_id":%q,"data":{}}`, ana),
+		"no event":             fmt.Sprintf(`{"user_id":%q,"data":{}}`, ana),
+		"no owner":             fmt.Sprintf(`{"event":%q,"data":{}}`, events.DocumentUpdated),
+		"no data":              fmt.Sprintf(`{"event":%q,"user_id":%q}`, events.DocumentUpdated, ana),
+		"owner is empty":       fmt.Sprintf(`{"event":%q,"user_id":%q,"data":{}}`, events.DocumentUpdated, uuid.Nil()),
 	}
 	for name, bad := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -86,6 +86,93 @@ func TestHubIgnoresUnknownPayload(t *testing.T) {
 				t.Fatal("the notification after the bad one was not delivered")
 			}
 		})
+	}
+}
+
+// TestNotify is door 5 at the hub's own layer: the channel carries both event names, so
+// the first one still arrives after the second was added, and a name outside the set
+// still arrives nowhere.
+func TestNotify(t *testing.T) {
+	ana := uuid.NewV7()
+
+	t.Run("document updated", func(t *testing.T) {
+		hub := events.NewHub()
+		frames, _ := hub.Subscribe(ana)
+		if err := hub.Notify(payload(t, ana, "ready")); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case e := <-frames:
+			if e.Name != events.DocumentUpdated {
+				t.Errorf("the connection received %q, want %q", e.Name, events.DocumentUpdated)
+			}
+		default:
+			t.Fatal("the connection received no frame")
+		}
+	})
+
+	t.Run("unknown event", func(t *testing.T) {
+		hub := events.NewHub()
+		frames, _ := hub.Subscribe(ana)
+		unknown := fmt.Sprintf(`{"event":"subject.renamed","user_id":%q,"data":{}}`, ana)
+		if err := hub.Notify(unknown); err == nil {
+			t.Fatal("Notify answered no error for an event name the API does not write")
+		}
+		select {
+		case e := <-frames:
+			t.Fatalf("the connection received %+v from an event name the API does not write", e)
+		default:
+		}
+		// And the next one still arrives: an unknown name takes nothing down with it.
+		if err := hub.Notify(payload(t, ana, "ready")); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-frames:
+		default:
+			t.Fatal("the notification after the unknown one was not delivered")
+		}
+	})
+}
+
+// TestNotifyQuizPreparationUpdated is the delivery half of AC 25: the event the
+// preparation emits reaches the student's open connections, with its data intact.
+func TestNotifyQuizPreparationUpdated(t *testing.T) {
+	hub := events.NewHub()
+	ana, bob := uuid.NewV7(), uuid.NewV7()
+	hers, _ := hub.Subscribe(ana)
+	his, _ := hub.Subscribe(bob)
+
+	subject := uuid.NewV7()
+	sent := fmt.Sprintf(
+		`{"event":%q,"user_id":%q,"data":{"subject_id":%q}}`,
+		events.QuizPreparationUpdated, ana, subject,
+	)
+	if err := hub.Notify(sent); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case e := <-hers:
+		if e.Name != events.QuizPreparationUpdated {
+			t.Errorf("the connection received %q, want %q", e.Name, events.QuizPreparationUpdated)
+		}
+		var data struct {
+			SubjectID string `json:"subject_id"`
+		}
+		if err := json.Unmarshal(e.Data, &data); err != nil {
+			t.Fatal(err)
+		}
+		if data.SubjectID != subject.String() {
+			t.Errorf("the frame carries the subject %q, want %q", data.SubjectID, subject)
+		}
+	default:
+		t.Fatal("the owner's connection received no frame")
+	}
+	select {
+	case e := <-his:
+		t.Fatalf("another student's connection received %+v", e)
+	default:
 	}
 }
 
