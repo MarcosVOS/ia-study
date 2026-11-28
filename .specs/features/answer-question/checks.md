@@ -16,18 +16,18 @@ T-09: `10:791` é **depois de um erro** e `10:896` é **depois de um acerto**.
 
 ### S1 - a sessão abre na questão certa · 9 files · 90 KB · ~23k
 
-**C1** - A migração cria `answers` com índice único em `quiz_question_id`, e o banco recusa uma segunda resposta para a mesma questão da sessão (door 1, invariante 14, RF-27)
+**C1** [x] - A migração cria `answers` com índice único em `quiz_question_id`, e o banco recusa uma segunda resposta para a mesma questão da sessão (door 1, invariante 14, RF-27)
 Proof: `go -C api test ./migrations -run 'TestAnswersMigrationIndexes/one_answer_per_quiz_question' -count=1`
 
-**C2** - O banco recusa uma resposta cuja alternativa é de outra questão, e uma cuja questão não é a da `quiz_questions` apontada, pelas chaves compostas (door 2, invariante 15)
+**C2** [x] - O banco recusa uma resposta cuja alternativa é de outra questão, e uma cuja questão não é a da `quiz_questions` apontada, pelas chaves compostas (door 2, invariante 15)
 Proof: `go -C api test ./migrations -run 'TestAnswersMigrationConstraints/option_of_another_question' -count=1`
 Proof: `go -C api test ./migrations -run 'TestAnswersMigrationConstraints/question_mismatch' -count=1`
 
-**C3** - `answers.is_correct` e `answers.answered_at` são `NOT NULL`, e apagar o PDF da questão apaga a resposta em cascata (door 3, `docs/data-model.md#answers`)
+**C3** [x] - `answers.is_correct` e `answers.answered_at` são `NOT NULL`, e apagar o PDF da questão apaga a resposta em cascata (door 3, `docs/data-model.md#answers`)
 Proof: `go -C api test ./migrations -run 'TestAnswersMigrationSchema' -count=1`
 Proof: `go -C api test ./migrations -run 'TestAnswersMigrationConstraints/cascade' -count=1`
 
-**C4** - Desfazer e refazer a última migração apaga e recria `answers`, deixando as tabelas do item 0017 de pé
+**C4** [x] - Desfazer e refazer a última migração apaga e recria `answers`, deixando as tabelas do item 0017 de pé
 Proof: `go -C api test ./migrations -run 'TestDownOneThenUp' -count=1`
 
 **C5** - `GET /api/quizzes/{quiz_id}` responde `200` com as questões da sessão em ordem de `position`, todas de uma vez, sem cursor nem paginação (AC 1, ADR-0014)
