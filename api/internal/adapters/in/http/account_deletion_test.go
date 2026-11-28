@@ -220,6 +220,24 @@ func (h accountHarness) fillAccount(t *testing.T, email, password string) {
 	h.exec(t, `UPDATE documents SET status = 'ready', page_count = 2 WHERE id = $1::uuid`, doc.ID)
 	h.exec(t, `INSERT INTO pages (id, document_id, number, text)
 		VALUES (uuidv7(), $1::uuid, 1, 'texto da página 1'), (uuidv7(), $1::uuid, 2, 'texto da página 2')`, doc.ID)
+	// The six tables of item 0017, which only the worker writes: a session of one
+	// question generated from that PDF, and a preparation over the same PDF. Both of the
+	// student, so the walk from users finds a row of each to require gone.
+	h.exec(t, `INSERT INTO questions (id, document_id, statement, explanation, cited_page_number)
+		VALUES (uuidv7(), $1::uuid, 'O que é qualidade?', 'Porque sim.', 1)`, doc.ID)
+	h.exec(t, `INSERT INTO options (id, question_id, label, text, is_answer_key)
+		SELECT uuidv7(), q.id, l.label, 'alternativa', l.label = 'A'
+		FROM questions q, (VALUES ('A'), ('B'), ('C'), ('D')) AS l(label)
+		WHERE q.document_id = $1::uuid`, doc.ID)
+	h.exec(t, `INSERT INTO quizzes (id, subject_id, kind, requested_count)
+		VALUES (uuidv7(), $1::uuid, 'new', 5)`, subjectID)
+	h.exec(t, `INSERT INTO quiz_questions (id, quiz_id, question_id, position)
+		SELECT uuidv7(), z.id, q.id, 1 FROM quizzes z, questions q
+		WHERE z.subject_id = $1::uuid AND q.document_id = $2::uuid`, subjectID, doc.ID)
+	h.exec(t, `INSERT INTO quiz_preparations (id, subject_id, status, requested_count)
+		VALUES (uuidv7(), $1::uuid, 'failed', 10)`, subjectID)
+	h.exec(t, `INSERT INTO quiz_preparation_documents (quiz_preparation_id, document_id)
+		SELECT p.id, $2::uuid FROM quiz_preparations p WHERE p.subject_id = $1::uuid`, subjectID, doc.ID)
 	// Last: a login succeeded clears the attempts of the email, so the refused one has
 	// to come after every login this fixture makes.
 	h.send(t, "POST", "/api/sessions", credentials(email, "x"), "", nil) // a login_attempts row

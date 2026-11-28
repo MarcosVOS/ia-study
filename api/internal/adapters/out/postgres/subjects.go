@@ -36,6 +36,7 @@ func (r subjects) FindByID(ctx context.Context, userID, id uuid.UUID) (app.Subje
 	return app.SubjectDetailRow{
 		Subject:       subject.Subject{ID: row.ID.Bytes, UserID: row.UserID.Bytes, Name: row.Name},
 		DocumentCount: int(row.DocumentCount),
+		QuizCount:     int(row.QuizCount),
 	}, true, nil
 }
 
@@ -52,6 +53,7 @@ func (r subjects) Rename(ctx context.Context, userID, id uuid.UUID, name string)
 	return app.SubjectDetailRow{
 		Subject:       subject.Subject{ID: row.ID.Bytes, UserID: row.UserID.Bytes, Name: row.Name},
 		DocumentCount: int(row.DocumentCount),
+		QuizCount:     int(row.QuizCount),
 	}, true, nil
 }
 
@@ -84,6 +86,7 @@ func (r subjects) List(ctx context.Context, p app.SubjectPage) ([]app.SubjectRow
 			Subject:            subject.Subject{ID: row.ID.Bytes, UserID: row.UserID.Bytes, Name: row.Name},
 			NameKey:            row.NameKey,
 			ReadyDocumentCount: int(row.ReadyDocumentCount),
+			HasQuizInProgress:  row.HasQuizInProgress.Bool,
 		}
 	}
 	return out, nil

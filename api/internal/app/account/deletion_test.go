@@ -139,6 +139,27 @@ func TestDeleteAccount(t *testing.T) {
 		e.exec(t, `INSERT INTO pages (id, document_id, number, text)
 			SELECT uuidv7(), d.id, 1, 'texto da página' FROM documents d
 			JOIN subjects s ON s.id = d.subject_id WHERE s.user_id = $1::uuid`, u.ID.String())
+		// The six tables of item 0017: a question of that PDF with its four options, a
+		// session presenting it, and a preparation over the same PDF.
+		e.exec(t, `INSERT INTO questions (id, document_id, statement, explanation, cited_page_number)
+			SELECT uuidv7(), d.id, 'O que é qualidade?', 'Porque sim.', 1 FROM documents d
+			JOIN subjects s ON s.id = d.subject_id WHERE s.user_id = $1::uuid`, u.ID.String())
+		e.exec(t, `INSERT INTO options (id, question_id, label, text, is_answer_key)
+			SELECT uuidv7(), q.id, l.label, 'alternativa', l.label = 'A'
+			FROM questions q JOIN documents d ON d.id = q.document_id
+			JOIN subjects s ON s.id = d.subject_id, (VALUES ('A'), ('B'), ('C'), ('D')) AS l(label)
+			WHERE s.user_id = $1::uuid`, u.ID.String())
+		e.exec(t, `INSERT INTO quizzes (id, subject_id, kind, requested_count)
+			SELECT uuidv7(), id, 'new', 5 FROM subjects WHERE user_id = $1::uuid`, u.ID.String())
+		e.exec(t, `INSERT INTO quiz_questions (id, quiz_id, question_id, position)
+			SELECT uuidv7(), z.id, q.id, 1 FROM quizzes z JOIN subjects s ON s.id = z.subject_id
+			JOIN documents d ON d.subject_id = s.id JOIN questions q ON q.document_id = d.id
+			WHERE s.user_id = $1::uuid`, u.ID.String())
+		e.exec(t, `INSERT INTO quiz_preparations (id, subject_id, status, requested_count)
+			SELECT uuidv7(), id, 'failed', 10 FROM subjects WHERE user_id = $1::uuid`, u.ID.String())
+		e.exec(t, `INSERT INTO quiz_preparation_documents (quiz_preparation_id, document_id)
+			SELECT p.id, d.id FROM quiz_preparations p JOIN subjects s ON s.id = p.subject_id
+			JOIN documents d ON d.subject_id = s.id WHERE s.user_id = $1::uuid`, u.ID.String())
 		e.failures(t, "race@x.com", 1)
 		filled := map[string]int{"login_attempts": e.count(t, `SELECT count(*) FROM login_attempts WHERE email = $1`, "race@x.com")}
 		for _, table := range testsupport.OwnedTables(t, e.pool) {

@@ -20,6 +20,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/events"
+	"github.com/MarcosVOS/ia-study/api/internal/app/quiz"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/config"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
@@ -61,11 +62,12 @@ func run() error {
 	}
 	subjects := subject.New(uow)
 	documents := document.New(uow, s3.NewStore(storage, cfg.Storage.Bucket), pdftotext.Extractor{})
+	quizzes := quiz.New(uow)
 
 	hub := events.NewHub()
 
 	public, internal, err := handlers(tel, httpin.Options{
-		DocsEnabled: cfg.DocsEnabled, Accounts: accounts, Subjects: subjects, Documents: documents,
+		DocsEnabled: cfg.DocsEnabled, Accounts: accounts, Subjects: subjects, Documents: documents, Quizzes: quizzes,
 		Events: hub, InsecureCookie: cfg.InsecureCookie,
 	}, health.Checks{
 		"postgres": pool.Ping,

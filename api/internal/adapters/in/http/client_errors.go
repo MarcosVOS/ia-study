@@ -10,6 +10,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	appdocument "github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/events"
+	appquiz "github.com/MarcosVOS/ia-study/api/internal/app/quiz"
 	appsubject "github.com/MarcosVOS/ia-study/api/internal/app/subject"
 )
 
@@ -21,6 +22,7 @@ type server struct {
 	accounts       *account.Service
 	subjects       *appsubject.Service
 	documents      *appdocument.Service
+	quizzes        *appquiz.Service
 	events         *events.Hub
 	insecureCookie bool
 	// keepalive is how often an idle event connection receives a comment line.

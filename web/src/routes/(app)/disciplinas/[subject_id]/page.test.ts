@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { arrangement } from '#lib/testing/arrangement.js';
 import { modals, stubDialog } from '#lib/testing/dialog.js';
@@ -16,7 +16,10 @@ import Page from './+page.svelte';
 const subject = {
 	id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c01',
 	name: 'Gestão e Qualidade de Software',
-	document_count: 0
+	document_count: 0,
+	quiz_count: 0,
+	quiz_in_progress: null,
+	quiz_preparation: null
 };
 
 /** The PDFs of the subject, as the collection answers them (US-11). */
@@ -597,7 +600,7 @@ describe('T-06 Disciplina', () => {
 		const pending = deferred();
 		stubFetch(pending.promise, json(200, noDocuments));
 		const loading = render(Page);
-		expect(arrangement(document.body)).toEqual(['a Disciplinas', 'p Carregando…']);
+		expect(arrangement(document.body)).toEqual(['a Disciplinas [icon]', 'p Carregando…']);
 
 		pending.resolve(json(200, subject));
 		await screen.findByRole('heading', { level: 1, name: subject.name });
@@ -606,7 +609,7 @@ describe('T-06 Disciplina', () => {
 		// the dropzone, which carries the only button of the block.
 		await waitFor(() =>
 			expect(arrangement(document.body)).toEqual([
-				'a Disciplinas',
+				'a Disciplinas [icon]',
 				`h1 ${subject.name}`,
 				'button-secondary ⋯',
 				'p As questões são tiradas dele. Arraste os arquivos para cá ou',
@@ -635,14 +638,19 @@ describe('T-06 Disciplina', () => {
 		const withPdfs = render(Page);
 		await screen.findByRole('list', { name: 'PDFs' });
 		expect(arrangement(document.body)).toEqual([
-			'a Disciplinas',
+			'a Disciplinas [icon]',
 			`h1 ${subject.name}`,
 			'button-secondary ⋯',
+			// The "Praticar" block of item 0017, which frame 9:334 draws above the PDFs,
+			// with "Nova sessão" secondary and carrying the plus. "Refazer as que errei"
+			// and the history are items 0023 and 0022.
+			'h2 Praticar',
+			'button-secondary Nova sessão [plus]',
 			'h2 PDFs',
-			'button-secondary Enviar PDFs',
+			'button-secondary Enviar PDFs [icon]',
 			'field Buscar PDF',
-			'button Solte os PDFs aqui. Só PDFs com texto selecionável.',
-			'button-ghost Fechar',
+			'button Solte os PDFs aqui. Só PDFs com texto selecionável. [icon]',
+			'button-ghost Fechar [icon]',
 			'button-ghost ⋯'
 		]);
 		withPdfs.unmount();
@@ -653,7 +661,7 @@ describe('T-06 Disciplina', () => {
 		const missing = render(Page);
 		await screen.findByRole('heading', { level: 1, name: 'Não encontrado' });
 		expect(arrangement(document.body)).toEqual([
-			'a Disciplinas',
+			'a Disciplinas [icon]',
 			'h1 Não encontrado',
 			'p Esta disciplina não existe.'
 		]);
@@ -664,7 +672,10 @@ describe('T-06 Disciplina', () => {
 		stubFetch(problem(500, 'internal_error'));
 		render(Page);
 		await screen.findByRole('alert');
-		expect(arrangement(document.body)).toEqual(['a Disciplinas', 'button-primary Tentar de novo']);
+		expect(arrangement(document.body)).toEqual([
+			'a Disciplinas [icon]',
+			'button-primary Tentar de novo'
+		]);
 	});
 
 	// The channel of ADR-0018. The event says what changed; the row shows what the read
@@ -1313,6 +1324,204 @@ describe('T-06 Disciplina', () => {
 
 		pending.resolve(new Response(null, { status: 204 }));
 		await waitFor(() => expect(modals[0].open).toBe(false));
+	});
+
+	// ---- the preparation of a session (item 0017) --------------------------------
+
+	/** A preparation of the subject, as the API answers it inside the Subject. */
+	function preparation(status: string, requested = 10) {
+		return {
+			id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c77',
+			status,
+			requested_count: requested,
+			document_ids: ['0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c91']
+		};
+	}
+
+	/** The session in progress of a subject, with the counts T-06 and M-04 show. */
+	const inProgress = {
+		id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c55',
+		kind: 'new',
+		question_count: 10,
+		answered_count: 4,
+		remaining_count: 6
+	};
+
+	/** One ready PDF, which is what the "Praticar" block waits for. */
+	const onePdf = { items: [document_('aula-01.pdf', { status: 'ready', page_count: 24 })], next_cursor: null };
+
+	it('T-06 shows the preparation under way', async () => {
+		stubFetch(
+			...screenAnswers(onePdf, { ...subject, document_count: 1, quiz_preparation: preparation('running') })
+		);
+		render(Page);
+		// The session block in the place frame 9:334 draws it, with the shortcut to T-08
+		// (AC 49).
+		const block = await screen.findByRole('region', { name: 'Sessão da disciplina' });
+		expect(block.dataset.status).toBe('running');
+		expect(block.textContent).toContain('Preparando a sessão');
+		expect(screen.getByRole('link', { name: 'Acompanhar' }).getAttribute('href')).toBe(
+			`/disciplinas/${subject.id}/preparando`
+		);
+	});
+
+	it('T-06 hears the preparation fail', async () => {
+		stubFetch(
+			...screenAnswers(onePdf, { ...subject, document_count: 1, quiz_preparation: preparation('running') }),
+			// The re-read of every connection: the PDFs, and the subject, because a
+			// preparation is there to have ended while the channel was down.
+			json(200, onePdf),
+			json(200, { ...subject, document_count: 1, quiz_preparation: preparation('running') }),
+			json(200, { ...subject, document_count: 1, quiz_preparation: preparation('failed') })
+		);
+		render(Page);
+		await screen.findByRole('region', { name: 'Sessão da disciplina' });
+		const source = connectChannel();
+
+		// The event is a notice: the screen reads the subject and shows what it answers,
+		// without the page being reloaded (AC 50).
+		source.send('quiz_preparation.updated', { subject_id: subject.id });
+		await waitFor(() =>
+			expect(screen.getByRole('region', { name: 'Sessão da disciplina' }).textContent).toContain(
+				'Não foi possível preparar a sessão'
+			)
+		);
+		expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+		expect(vi.mocked(loadPage)).not.toHaveBeenCalled();
+	});
+
+	it('T-06 hears the material run out', async () => {
+		stubFetch(
+			...screenAnswers(onePdf, { ...subject, document_count: 1, quiz_preparation: preparation('running') }),
+			json(200, onePdf),
+			json(200, { ...subject, document_count: 1, quiz_preparation: preparation('running') }),
+			json(200, { ...subject, document_count: 1, quiz_preparation: preparation('exhausted') })
+		);
+		render(Page);
+		await screen.findByRole('region', { name: 'Sessão da disciplina' });
+		const source = connectChannel();
+
+		source.send('quiz_preparation.updated', { subject_id: subject.id });
+		// The same three ways out of T-08 (AC 51).
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: 'Refazer as que errei' })).toBeTruthy()
+		);
+		expect(screen.getByRole('link', { name: 'Escolher outros PDFs' })).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Fechar' })).toBeTruthy();
+	});
+
+	it('T-06 closes the preparation notice', async () => {
+		const requests = stubFetch(
+			...screenAnswers(onePdf, { ...subject, document_count: 1, quiz_preparation: preparation('failed') }),
+			new Response(null, { status: 204 }),
+			json(200, { ...subject, document_count: 1 })
+		);
+		render(Page);
+		await screen.findByRole('region', { name: 'Sessão da disciplina' });
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+		await waitFor(() =>
+			expect(screen.queryByRole('region', { name: 'Sessão da disciplina' })).toBeNull()
+		);
+		// The notice goes by removing the preparation, which is the route of the contract.
+		const closing = requests.find((r) => r.method === 'DELETE');
+		expect(closing).toBeTruthy();
+		expect(new URL(closing!.url).pathname).toBe(
+			'/api/quiz_preparations/0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c77'
+		);
+	});
+
+	it('T-06 reports a notice it could not close', async () => {
+		stubFetch(
+			...screenAnswers(onePdf, { ...subject, document_count: 1, quiz_preparation: preparation('failed') }),
+			problem(409, 'quiz_preparation_running')
+		);
+		render(Page);
+		await screen.findByRole('region', { name: 'Sessão da disciplina' });
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+		const alert = await screen.findByRole('alert');
+		expect(alert.textContent).toContain('Não foi possível fechar');
+		// And the notice is still there, because nothing was removed.
+		expect(screen.getByRole('region', { name: 'Sessão da disciplina' })).toBeTruthy();
+	});
+
+	it('T-06 leads to a new session', async () => {
+		stubFetch(...screenAnswers(onePdf, { ...subject, document_count: 1 }));
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+
+		// With neither a session nor a preparation, "Nova sessão" leads straight to T-07
+		// (AC 52). Frame 9:334 draws it as a secondary action carrying the plus, next to
+		// "Refazer as que errei": the screen's primary action is sending PDFs.
+		const action = screen.getByRole('link', { name: 'Nova sessão' });
+		expect(action.className).toContain('button-secondary');
+		expect(action.querySelector('img')?.dataset.icon).toBe('plus');
+		expect(action.getAttribute('href')).toBe(`/disciplinas/${subject.id}/nova-sessao`);
+	});
+
+	it('M-04 offers to follow the preparation', async () => {
+		const requests = stubFetch(
+			...screenAnswers(onePdf, { ...subject, document_count: 1, quiz_preparation: preparation('running') })
+		);
+		render(Page);
+		await screen.findByRole('region', { name: 'Sessão da disciplina' });
+
+		// With a preparation running, "Nova sessão" opens the gate instead of T-07, and
+		// the route is never called (AC 53, RF-25).
+		await fireEvent.click(screen.getByRole('button', { name: 'Nova sessão' }));
+		await waitFor(() => expect(modals.length).toBeGreaterThan(0));
+		const dialog = document.querySelector('dialog')!;
+		expect(dialog.textContent).toContain('A sessão está sendo preparada');
+		// Inside the dialog, because the session block carries an "Acompanhar" of its own.
+		expect(arrangement(dialog as HTMLElement)).toEqual([
+			'h2 A sessão está sendo preparada',
+			'p As questões estão sendo geradas. Você pode acompanhar ou voltar depois.',
+			'button-primary Acompanhar',
+			'button-ghost Cancelar'
+		]);
+		expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancelar' }));
+		expect(requests.some((r) => r.method === 'POST')).toBe(false);
+	});
+
+	it('M-04 names what is left of the session', async () => {
+		const requests = stubFetch(
+			...screenAnswers(onePdf, { ...subject, document_count: 1, quiz_in_progress: inProgress })
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Nova sessão' }));
+		await waitFor(() => expect(modals.length).toBeGreaterThan(0));
+		const dialog = document.querySelector('dialog')!;
+		// Frame 16:908: the title, the sentence of what is left, and the three actions
+		// with "Cancelar" holding the initial focus (AC 54).
+		expect(dialog.textContent).toContain('Já existe uma sessão em andamento');
+		expect(dialog.textContent?.replace(/\s+/g, ' ')).toContain('Faltam 6 de 10 questões');
+		expect(arrangement(dialog as HTMLElement)).toEqual([
+			'h2 Já existe uma sessão em andamento',
+			'p Faltam 6 de 10 questões. Retome ou encerre antes de criar outra.',
+			'button-primary Retomar sessão',
+			'button-secondary Encerrar e criar outra',
+			'button-ghost Cancelar'
+		]);
+		expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancelar' }));
+		expect(requests.some((r) => r.method === 'POST')).toBe(false);
+	});
+
+	it('T-06 holds back Praticar until a PDF is there', async () => {
+		stubFetch(...screenAnswers());
+		const withoutPdfs = render(Page);
+		await screen.findByRole('heading', { level: 1, name: subject.name });
+		// Frame 31:1333: only the invitation, with no "Praticar" block above it (AC 56).
+		expect(screen.queryByRole('heading', { name: 'Praticar' })).toBeNull();
+		withoutPdfs.unmount();
+		vi.unstubAllGlobals();
+
+		stubFetch(...screenAnswers(onePdf, { ...subject, document_count: 1 }));
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		expect(screen.getByRole('heading', { name: 'Praticar' })).toBeTruthy();
 	});
 
 	it('T-06 draws the subject menu button as the design draws it', async () => {

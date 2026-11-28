@@ -1,9 +1,10 @@
 <script lang="ts">
 	// T-06 Disciplina (US-08, US-10, US-11): the screen of one subject. It delivers the
 	// name, the rename, the delete and the PDFs: the list by page, the search, and one
-	// upload per file with its progress. The session block, the "Praticar" actions and the
-	// history of docs/wireframes.md arrive with items 0017, 0019 and 0023, which create the
-	// data they would show.
+	// upload per file with its progress. Item 0017 adds the preparation of a session: the
+	// session block in its three notice states, and "Nova sessão" with the gate of RF-25.
+	// The session in progress itself, with "Retomar" and "Encerrar sessão", arrives with
+	// item 0019, and "Refazer as que errei" and the history with items 0023 and 0022.
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -12,6 +13,7 @@
 	import { errorMessages } from '#lib/api/errors.js';
 	import { uploadDocument } from '#lib/api/upload.js';
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
+	import plus from '#lib/assets/icons/plus.svg';
 	import upload from '#lib/assets/icons/upload.svg';
 	import type { Document, DocumentList, ErrorCode, Subject } from '#lib/api/client.js';
 	import chevronLeft from '#lib/assets/icons/chevron-left.svg';
@@ -21,6 +23,8 @@
 	import { channel, type DocumentUpdated } from '#lib/events.svelte.js';
 	import PaginatedList from '#lib/components/paginated-list.svelte';
 	import PdfRow from '#lib/components/pdf-row.svelte';
+	import QuizInProgressModal from '#lib/components/quiz-in-progress-modal.svelte';
+	import SessionCard from '#lib/components/session-card.svelte';
 	import SubjectNameModal from '#lib/components/subject-name-modal.svelte';
 	import { notice } from '#lib/notice.svelte.js';
 
@@ -81,6 +85,8 @@
 	let list = $state<ReturnType<typeof PaginatedList<Row>>>();
 	/** The PDF M-03 is open for; nothing is rendered while it is undefined (US-12). */
 	let deleting = $state<Document>();
+	/** Whether M-04 is open: "Nova sessão" with the subject already occupied (RF-25). */
+	let gateOpen = $state(false);
 
 	onMount(() => {
 		void load();
@@ -89,9 +95,22 @@
 		// (ADR-0018).
 		const stopEvents = channel.document(updated);
 		const stopOpened = channel.opened(() => void loadDocuments(searched));
+		// The preparation ended: the subject is read again, which is where its state
+		// lives (ADR-0018, item 0017).
+		const stopPreparation = channel.quizPreparation((event) => {
+			if (event.subject_id === id) void readSubject();
+		});
+		// And on every connection, but only while a preparation is there: that is the
+		// state that can end while the channel is down, and reading the subject when
+		// there is none would be a request that can answer nothing new (ADR-0018).
+		const stopReread = channel.opened(() => {
+			if (subject?.quiz_preparation) void readSubject();
+		});
 		return () => {
 			stopEvents();
 			stopOpened();
+			stopPreparation();
+			stopReread();
 		};
 	});
 
@@ -136,6 +155,34 @@
 			params: { path: { subject_id: id } }
 		});
 		if (response.ok && data) subject = data;
+	}
+
+	/** "Tentar de novo" on the notice: the same preparation, with the PDFs it kept (RF-22). */
+	async function retryPreparation(): Promise<{ ok: boolean }> {
+		const preparation = subject?.quiz_preparation;
+		if (!preparation) return { ok: false };
+		const { response } = await api.POST('/subjects/{subject_id}/quiz_preparations', {
+			params: { path: { subject_id: id } },
+			body: {
+				document_ids: preparation.document_ids,
+				requested_count: preparation.requested_count
+			}
+		});
+		if (!response.ok) return { ok: false };
+		await readSubject();
+		return { ok: true };
+	}
+
+	/** "Fechar" on the notice: the preparation goes, and the block with it (RF-22). */
+	async function closePreparation(): Promise<{ ok: boolean }> {
+		const preparation = subject?.quiz_preparation;
+		if (!preparation) return { ok: false };
+		const { response } = await api.DELETE('/quiz_preparations/{quiz_preparation_id}', {
+			params: { path: { quiz_preparation_id: preparation.id } }
+		});
+		if (!response.ok) return { ok: false };
+		await readSubject();
+		return { ok: true };
 	}
 
 	/** M-03 confirmed: the PDF goes and the screen says so (docs/wireframes.md). */
@@ -345,6 +392,19 @@
 	// holds a PDF: a student with none gets the invitation instead, which carries its own
 	// button (docs/wireframes.md).
 	const chrome = $derived(documents === 'ready' && (!emptyDocuments || searching));
+	/**
+	 * Whether the subject is occupied, which is the gate of RF-25: a session to finish or
+	 * a preparation running. A notice that failed or exhausted the material occupies
+	 * nothing - the next preparation replaces it (invariant 8).
+	 */
+	const occupied = $derived(
+		Boolean(subject?.quiz_in_progress) || subject?.quiz_preparation?.status === 'running'
+	);
+	/**
+	 * The "Praticar" block waits for a PDF: with none there is nothing to practise yet,
+	 * and the screen is only the invitation to send the first one (AC 56, frame 31:1333).
+	 */
+	const practicable = $derived((subject?.document_count ?? 0) > 0 || uploads.length > 0);
 
 	async function rename(name: string) {
 		const { data, error, response } = await api.PATCH('/subjects/{subject_id}', {
@@ -403,6 +463,43 @@
 				{/if}
 			</div>
 		</header>
+
+		{#if subject.quiz_preparation}
+			<!-- The three notice states of the preparation (RF-22, RF-23), in the place
+			     frame 9:334 draws the session block. The session in progress itself is
+			     item 0019's. -->
+			<SessionCard
+				subjectId={id}
+				preparation={subject.quiz_preparation}
+				retry={retryPreparation}
+				close={closePreparation}
+			/>
+		{/if}
+
+		{#if practicable}
+			<section class="practice" aria-labelledby="practice-title">
+				<h2 class="heading-h3" id="practice-title">Praticar</h2>
+				<div class="practice-actions">
+					<!-- Frame 9:334 draws both ways into a session as secondary buttons carrying
+					     their icon: the screen's primary action is sending PDFs, which is what
+					     this one is for. -->
+					{#if occupied}
+						<!-- RF-25: the route is never called while the subject is occupied; the
+						     student chooses what to do with what is already there. -->
+						<button class="button button-secondary" type="button" onclick={() => (gateOpen = true)}>
+							<img src={plus} data-icon="plus" alt="" width="16" height="16" aria-hidden="true" />Nova sessão
+						</button>
+					{:else}
+						<a
+							class="button button-secondary"
+							href={resolve('/(app)/disciplinas/[subject_id]/nova-sessao', { subject_id: id })}
+						>
+							<img src={plus} data-icon="plus" alt="" width="16" height="16" aria-hidden="true" />Nova sessão</a
+						>
+					{/if}
+				</div>
+			</section>
+		{/if}
 
 		<section
 			class="documents"
@@ -533,8 +630,19 @@
 	<DeleteSubjectModal
 		name={subject.name}
 		documentCount={counting ? undefined : subject.document_count}
+		quizCount={counting ? undefined : subject.quiz_count}
 		confirm={confirmDeleteSubject}
 		onclose={() => (deletingSubject = false)}
+	/>
+{/if}
+
+{#if gateOpen && subject}
+	<!-- The gate of RF-25, in its two variants: a session to finish, or one being
+	     prepared (item 0017). -->
+	<QuizInProgressModal
+		subjectId={id}
+		session={subject.quiz_in_progress ?? undefined}
+		onclose={() => (gateOpen = false)}
 	/>
 {/if}
 
@@ -609,6 +717,19 @@
 		border-radius: var(--radius-xs);
 		background: var(--color-bg-surface-hover);
 	}
+	.practice {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		width: 100%;
+	}
+
+	.practice-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+	}
+
 	.documents {
 		display: flex;
 		flex-direction: column;

@@ -60,6 +60,19 @@ var OwnershipPath = map[string]string{
 	"documents":       "subject_id IN (SELECT id FROM subjects WHERE user_id = $1::uuid)",
 	"pages": "document_id IN (SELECT d.id FROM documents d JOIN subjects s ON s.id = d.subject_id " +
 		"WHERE s.user_id = $1::uuid)",
+	// The six tables of item 0017. A question and an option belong to the student
+	// through the PDF they were generated from; a preparation and a session, through
+	// the subject (docs/data-model.md).
+	"questions": "document_id IN (SELECT d.id FROM documents d JOIN subjects s ON s.id = d.subject_id " +
+		"WHERE s.user_id = $1::uuid)",
+	"options": "question_id IN (SELECT q.id FROM questions q JOIN documents d ON d.id = q.document_id " +
+		"JOIN subjects s ON s.id = d.subject_id WHERE s.user_id = $1::uuid)",
+	"quiz_preparations": "subject_id IN (SELECT id FROM subjects WHERE user_id = $1::uuid)",
+	"quiz_preparation_documents": "quiz_preparation_id IN (SELECT p.id FROM quiz_preparations p " +
+		"JOIN subjects s ON s.id = p.subject_id WHERE s.user_id = $1::uuid)",
+	"quizzes": "subject_id IN (SELECT id FROM subjects WHERE user_id = $1::uuid)",
+	"quiz_questions": "quiz_id IN (SELECT q.id FROM quizzes q JOIN subjects s ON s.id = q.subject_id " +
+		"WHERE s.user_id = $1::uuid)",
 }
 
 // CountOwned counts the rows of table that belong to the student of userID.

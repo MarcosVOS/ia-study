@@ -51,7 +51,8 @@ func (q *Queries) DeleteUserSubject(ctx context.Context, arg DeleteUserSubjectPa
 
 const findSubject = `-- name: FindSubject :one
 SELECT s.id, s.user_id, s.name,
-  (SELECT count(*) FROM documents d WHERE d.subject_id = s.id)::int AS document_count
+  (SELECT count(*) FROM documents d WHERE d.subject_id = s.id)::int AS document_count,
+  (SELECT count(*) FROM quizzes z WHERE z.subject_id = s.id)::int AS quiz_count
 FROM subjects s WHERE s.user_id = $1 AND s.id = $2
 `
 
@@ -65,6 +66,7 @@ type FindSubjectRow struct {
 	UserID        pgtype.UUID
 	Name          string
 	DocumentCount int32
+	QuizCount     int32
 }
 
 // The counts of docs/api-map.md#recursos are read here and never stored, so they cannot
@@ -77,13 +79,19 @@ func (q *Queries) FindSubject(ctx context.Context, arg FindSubjectParams) (FindS
 		&i.UserID,
 		&i.Name,
 		&i.DocumentCount,
+		&i.QuizCount,
 	)
 	return i, err
 }
 
 const listSubjects = `-- name: ListSubjects :many
 SELECT s.id, s.user_id, s.name, s.name_key,
-  (SELECT count(*) FROM documents d WHERE d.subject_id = s.id AND d.status = 'ready')::int AS ready_document_count
+  (SELECT count(*) FROM documents d WHERE d.subject_id = s.id AND d.status = 'ready')::int AS ready_document_count,
+  -- True for both states that make "Nova sessão" open M-04: a session to finish and a
+  -- session being prepared (RF-25).
+  (EXISTS (SELECT 1 FROM quizzes z WHERE z.subject_id = s.id AND z.status = 'in_progress')
+   OR EXISTS (SELECT 1 FROM quiz_preparations p WHERE p.subject_id = s.id AND p.status = 'running'))
+   AS has_quiz_in_progress
 FROM subjects s
 WHERE s.user_id = $1
   AND (s.name_key, s.id) > ($2::text, $3::uuid)
@@ -109,6 +117,7 @@ type ListSubjectsRow struct {
 	Name               string
 	NameKey            string
 	ReadyDocumentCount int32
+	HasQuizInProgress  pgtype.Bool
 }
 
 // One page of a student's subjects, in the order of RF-19 with the id as the
@@ -137,6 +146,7 @@ func (q *Queries) ListSubjects(ctx context.Context, arg ListSubjectsParams) ([]L
 			&i.Name,
 			&i.NameKey,
 			&i.ReadyDocumentCount,
+			&i.HasQuizInProgress,
 		); err != nil {
 			return nil, err
 		}
@@ -151,7 +161,8 @@ func (q *Queries) ListSubjects(ctx context.Context, arg ListSubjectsParams) ([]L
 const renameSubject = `-- name: RenameSubject :one
 UPDATE subjects SET name = $1 WHERE user_id = $2 AND subjects.id = $3
 RETURNING subjects.id, subjects.user_id, subjects.name,
-  (SELECT count(*) FROM documents d WHERE d.subject_id = subjects.id)::int AS document_count
+  (SELECT count(*) FROM documents d WHERE d.subject_id = subjects.id)::int AS document_count,
+  (SELECT count(*) FROM quizzes z WHERE z.subject_id = subjects.id)::int AS quiz_count
 `
 
 type RenameSubjectParams struct {
@@ -165,6 +176,7 @@ type RenameSubjectRow struct {
 	UserID        pgtype.UUID
 	Name          string
 	DocumentCount int32
+	QuizCount     int32
 }
 
 func (q *Queries) RenameSubject(ctx context.Context, arg RenameSubjectParams) (RenameSubjectRow, error) {
@@ -175,6 +187,7 @@ func (q *Queries) RenameSubject(ctx context.Context, arg RenameSubjectParams) (R
 		&i.UserID,
 		&i.Name,
 		&i.DocumentCount,
+		&i.QuizCount,
 	)
 	return i, err
 }

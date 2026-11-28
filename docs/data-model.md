@@ -312,12 +312,12 @@ Chave primária composta pelas duas colunas.
 | `requested_count` | `smallint` | não | 5, 10 ou 20. Com menos `quiz_questions` que isso, T-08 avisa quantas a sessão tem. | RF-23, RF-38 |
 | `created_at` | `timestamptz` | não | Data mostrada no histórico e ordem da lista. | RF-19, RF-34 |
 | `completed_at` | `timestamptz` | sim | Preenchida só quando `status = completed`. | |
-| `ai_model` | `text` | sim | O modelo usado na preparação. Nulo em `retry`. | ADR-0015 |
-| `ai_input_tokens` | `integer` | sim | Nulo em `retry`. | ADR-0015, RNF-14 |
-| `ai_output_tokens` | `integer` | sim | Nulo em `retry`. | ADR-0015, RNF-14 |
-| `ai_cost_usd` | `numeric(10,6)` | sim | Custo da preparação em dólares, como o provedor cobra, calculado pelos tokens e pelo preço do modelo na hora. A conversão para reais do RNF-14 e do RNF-15 é feita no relatório. Nulo em `retry`. | ADR-0015, RNF-14, RNF-15 |
+| `ai_model` | `text` | sim | O modelo que gerou as questões. Nulo em `retry` e numa `new` que não chamou o provedor. | ADR-0015 |
+| `ai_input_tokens` | `integer` | sim | Nulo junto com `ai_model`. | ADR-0015, RNF-14 |
+| `ai_output_tokens` | `integer` | sim | Nulo junto com `ai_model`. | ADR-0015, RNF-14 |
+| `ai_cost_usd` | `numeric(10,6)` | sim | Custo da preparação em dólares, como o provedor cobra, calculado pelos tokens e pelo preço do modelo na hora. A conversão para reais do RNF-14 e do RNF-15 é feita no relatório. Nulo junto com `ai_model`. | ADR-0015, RNF-14, RNF-15 |
 
-`CHECK`: as quatro colunas de IA são nulas em `retry` e preenchidas em `new`.
+`CHECK`: as quatro colunas de IA são todas nulas ou todas preenchidas, e só uma sessão `new` as carrega. Ficam nulas numa `new` que nasceu só de questões inéditas que os PDFs escolhidos já tinham, porque essa preparação não chamou provedor nenhum e não custou nada (item 0017).
 
 ### quiz_questions
 

@@ -132,6 +132,12 @@ h1 {
 	font: 600 24px/30px var(--font-serif);
 	letter-spacing: -0.25px;
 }
+/* H3 is the one heading the system sets in the sans family: it labels a block inside a
+   screen, not the screen, so it sits with the text around it instead of above it. */
+.heading-h3 {
+	font: 600 17px/24px var(--font-sans);
+	letter-spacing: -0.1px;
+}
 .body-m {
 	font: 400 15px/24px var(--font-sans);
 }

@@ -29,11 +29,28 @@ func nameProblem(ctx context.Context, err error) (Problem, bool) {
 }
 
 func toSubject(d appsubject.Detail) Subject {
-	return Subject{
+	out := Subject{
 		Id:            openapi_types.UUID(d.Subject.ID),
 		Name:          d.Subject.Name,
 		DocumentCount: d.DocumentCount,
+		QuizCount:     d.QuizCount,
 	}
+	// Both stay null when the subject has neither, which is how T-06 knows it draws no
+	// session block (docs/api-map.md#estados-das-telas).
+	if p := d.QuizInProgress; p != nil {
+		out.QuizInProgress = &QuizProgress{
+			Id:             openapi_types.UUID(p.ID),
+			Kind:           QuizProgressKind(p.Kind),
+			QuestionCount:  p.QuestionCount,
+			AnsweredCount:  p.AnsweredCount,
+			RemainingCount: p.RemainingCount,
+		}
+	}
+	if p := d.Preparation; p != nil {
+		prep := toQuizPreparation(*p)
+		out.QuizPreparation = &prep
+	}
+	return out
 }
 
 // ListSubjects answers one page of the student's subjects (US-07, ADR-0014).
@@ -58,6 +75,7 @@ func (s *server) ListSubjects(ctx context.Context, req ListSubjectsRequestObject
 			Id:                 openapi_types.UUID(sub.Subject.ID),
 			Name:               sub.Subject.Name,
 			ReadyDocumentCount: sub.ReadyDocumentCount,
+			HasQuizInProgress:  sub.HasQuizInProgress,
 		}
 	}
 	body := SubjectList{Items: items}

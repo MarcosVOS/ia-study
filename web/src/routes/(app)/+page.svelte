@@ -66,7 +66,7 @@
 		// reloading it, so the student sees where it landed. A later page reorders it
 		// correctly on the next load, as the plan's rename assumption records. It holds no
 		// PDF yet, which is the count the list shows (item 0011).
-		const created = { id: data.id, name: data.name, ready_document_count: 0 };
+		const created = { id: data.id, name: data.name, ready_document_count: 0, has_quiz_in_progress: false };
 		const items = [...first.items, created].sort((a, b) => byName.compare(a.name, b.name));
 		first = { ...first, items };
 		highlighted = data.id;

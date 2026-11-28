@@ -16,13 +16,18 @@
 		 * is reading the subject again, and then the count waits instead of guessing.
 		 */
 		documentCount: number | undefined;
+		/**
+		 * How many sessions go with it, which the same sentence counts. Undefined while
+		 * the screen is reading the subject again, like documentCount (item 0017).
+		 */
+		quizCount: number | undefined;
 		/** Deletes it. The screen owns the route and where a success takes the student. */
 		confirm: () => Promise<{ ok: boolean }>;
 		/** The modal is closed: the screen stops rendering it. */
 		onclose: () => void;
 	}
 
-	let { name, documentCount, confirm, onclose }: Props = $props();
+	let { name, documentCount, quizCount, confirm, onclose }: Props = $props();
 
 	const id = $props.id();
 	let dialog = $state<HTMLDialogElement>();
@@ -30,10 +35,14 @@
 	let pending = $state(false);
 	let message = $state('');
 
-	// The sessions are named without a number: quizzes arrive with item 0017, and
-	// writing "0 sessões" would be a count the system cannot know yet (the plan's M-02
-	// assumption). With no PDF, the count clause is dropped instead of reading "0 PDFs".
+	// Both counts are read when the modal opens, and a clause whose count is zero is
+	// dropped instead of reading "0 PDFs" or "0 sessões" (docs/wireframes.md M-02).
 	const pdfs = $derived(documentCount === 1 ? '1 PDF' : `${documentCount} PDFs`);
+	const quizzes = $derived(quizCount === 1 ? '1 sessão' : `${quizCount} sessões`);
+	/** What the sentence counts: the PDFs, the sessions, both, or neither. */
+	const counted = $derived(
+		[documentCount ? pdfs : '', quizCount ? quizzes : ''].filter(Boolean).join(' e ')
+	);
 
 	onMount(async () => {
 		dialog?.showModal();
@@ -66,14 +75,14 @@
 	<div class="modal-body">
 		<h2 class="heading-h2" id="{id}-title">Apagar "{name}"?</h2>
 		<p class="body-m secondary">
-			{#if documentCount === undefined}
+			{#if documentCount === undefined || quizCount === undefined}
 				Vão sumir <span class="waiting-count" aria-hidden="true"></span>
-				<span class="visually-hidden">contando os PDFs</span>
-				e as sessões, com as questões, respostas e reportes. Não pode ser desfeito.
-			{:else if documentCount === 0}
-				Vão sumir as sessões, com as questões, respostas e reportes. Não pode ser desfeito.
+				<span class="visually-hidden">contando os PDFs e as sessões</span>
+				, com as questões, respostas e reportes. Não pode ser desfeito.
+			{:else if counted === ''}
+				Vão sumir as questões, respostas e reportes. Não pode ser desfeito.
 			{:else}
-				Vão sumir {pdfs} e as sessões, com as questões, respostas e reportes. Não pode ser desfeito.
+				Vão sumir {counted}, com as questões, respostas e reportes. Não pode ser desfeito.
 			{/if}
 		</p>
 		<p class="body-m secondary">Para só corrigir o nome, use Renomear.</p>

@@ -10,6 +10,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/app"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/listing"
+	"github.com/MarcosVOS/ia-study/api/internal/domain/quiz"
 	domain "github.com/MarcosVOS/ia-study/api/internal/domain/subject"
 )
 
@@ -51,6 +52,57 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, name string) (De
 type Detail struct {
 	Subject       domain.Subject
 	DocumentCount int
+	// QuizCount is the subject's sessions in every status, for the sentence of M-02.
+	QuizCount int
+	// QuizInProgress and Preparation are nil when the subject has neither, which is what
+	// T-06 reads to know whether it draws the session block at all (RF-25, RF-22).
+	QuizInProgress *QuizProgress
+	Preparation    *quiz.Preparation
+}
+
+// QuizProgress is the session in progress of a subject with the counts T-06, M-04 and
+// M-05 show (docs/api-map.md#recursos).
+type QuizProgress struct {
+	ID            uuid.UUID
+	Kind          quiz.Kind
+	QuestionCount int
+	// AnsweredCount and RemainingCount are how far the student is. Until items 0018 and
+	// 0020 create answers and reports, nothing can be answered or reported, so none of
+	// the questions is answered and all of them are left - computed here, in one place,
+	// so those items have one line to change.
+	AnsweredCount  int
+	RemainingCount int
+}
+
+// session reads the subject's session in progress and its preparation, which every
+// answer carrying a Detail needs (RF-22, RF-25).
+func session(ctx context.Context, tx app.Tx, subjectID uuid.UUID) (*QuizProgress, *quiz.Preparation, error) {
+	quizzes := tx.Quizzes()
+	var progress *QuizProgress
+	row, found, err := quizzes.QuizInProgress(ctx, subjectID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if found {
+		progress = &QuizProgress{
+			ID: row.Quiz.ID, Kind: row.Quiz.Kind, QuestionCount: row.QuestionCount,
+			AnsweredCount: 0, RemainingCount: row.QuestionCount,
+		}
+	}
+	prep, found, err := quizzes.FindPreparation(ctx, subjectID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !found {
+		return progress, nil, nil
+	}
+	// The chosen PDFs are what "Tentar de novo" sends again, so they travel with the
+	// preparation (RF-22).
+	prep.DocumentIDs, err = quizzes.PreparationDocumentIDs(ctx, prep.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return progress, &prep, nil
 }
 
 // Get reads one subject of the student with its counts; another student's id is
@@ -65,7 +117,14 @@ func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (Detail, error)
 		if !found {
 			return domain.ErrNotFound
 		}
-		out = Detail{Subject: row.Subject, DocumentCount: row.DocumentCount}
+		progress, prep, err := session(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		out = Detail{
+			Subject: row.Subject, DocumentCount: row.DocumentCount, QuizCount: row.QuizCount,
+			QuizInProgress: progress, Preparation: prep,
+		}
 		return nil
 	})
 	return out, err
@@ -93,7 +152,14 @@ func (s *Service) Rename(ctx context.Context, userID, id uuid.UUID, name string)
 		if !found {
 			return domain.ErrNotFound
 		}
-		out = Detail{Subject: row.Subject, DocumentCount: row.DocumentCount}
+		progress, prep, err := session(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		out = Detail{
+			Subject: row.Subject, DocumentCount: row.DocumentCount, QuizCount: row.QuizCount,
+			QuizInProgress: progress, Preparation: prep,
+		}
 		return nil
 	})
 	return out, err
@@ -144,6 +210,9 @@ type Page struct {
 type Summary struct {
 	Subject            domain.Subject
 	ReadyDocumentCount int
+	// HasQuizInProgress is true for both states that make "Nova sessão" open M-04: a
+	// session to finish and a session being prepared (RF-25).
+	HasQuizInProgress bool
 }
 
 // List answers one page of the student's subjects, filtered by the search term (RF-18)
@@ -177,7 +246,10 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, q, cursor string, 
 		rows = rows[:len(rows)-1]
 	}
 	for _, row := range rows {
-		out.Items = append(out.Items, Summary{Subject: row.Subject, ReadyDocumentCount: row.ReadyDocumentCount})
+		out.Items = append(out.Items, Summary{
+			Subject: row.Subject, ReadyDocumentCount: row.ReadyDocumentCount,
+			HasQuizInProgress: row.HasQuizInProgress,
+		})
 	}
 	return out, nil
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/health"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/in/jobs"
+	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/ai"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/pdftotext"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/s3"
@@ -21,6 +22,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/maintenance"
+	"github.com/MarcosVOS/ia-study/api/internal/app/quiz"
 	"github.com/MarcosVOS/ia-study/api/internal/config"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 )
@@ -60,11 +62,16 @@ func run() error {
 		return err
 	}
 	store := s3.NewStore(storage, cfg.Storage.Bucket)
+	quizzes, err := questionService(uow, cfg)
+	if err != nil {
+		return err
+	}
 	queue, err := jobs.NewClient(pool, jobs.Options{
 		Queues:      cfg.Queues,
 		Resets:      account.NewResets(uow, mailer, cfg.WebBaseURL),
 		Documents:   document.New(uow, store, pdftotext.Extractor{}),
 		Maintenance: maintenance.New(uow, store, nil),
+		Quizzes:     quizzes,
 		Logger:      tel.Logger(),
 	})
 	if err != nil {
@@ -112,4 +119,33 @@ func run() error {
 	_ = queue.Stop(shutdown)
 	_ = srv.Shutdown(shutdown)
 	return err
+}
+
+// questionService builds the service of the worker of questions, with the two providers
+// of ADR-0024 behind the composite that fails over. A worker that does not serve the
+// quiz_preparation queue gets none: it generates nothing and its configuration carries
+// no key (ADR-0008).
+func questionService(uow *postgres.UnitOfWork, cfg config.Worker) (*quiz.Service, error) {
+	if _, serves := cfg.Queues[config.QuizPreparationQueue]; !serves {
+		return nil, nil
+	}
+	primary, err := ai.NewAnthropic(cfg.AI.PrimaryAPIKey, cfg.AI.PrimaryModel, ai.Prices{
+		InputPerMillion:  cfg.AI.PrimaryPrices.InputPerMillion,
+		OutputPerMillion: cfg.AI.PrimaryPrices.OutputPerMillion,
+	})
+	if err != nil {
+		return nil, err
+	}
+	fallback, err := ai.NewOpenAI(cfg.AI.FallbackAPIKey, cfg.AI.FallbackModel, ai.Prices{
+		InputPerMillion:  cfg.AI.FallbackPrices.InputPerMillion,
+		OutputPerMillion: cfg.AI.FallbackPrices.OutputPerMillion,
+	})
+	if err != nil {
+		return nil, err
+	}
+	generator, err := ai.NewFailover(primary, fallback)
+	if err != nil {
+		return nil, err
+	}
+	return quiz.NewWorker(uow, generator), nil
 }

@@ -24,6 +24,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	"github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/events"
+	"github.com/MarcosVOS/ia-study/api/internal/app/quiz"
 	"github.com/MarcosVOS/ia-study/api/internal/app/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
@@ -70,7 +71,8 @@ func newAccountHarness(t *testing.T, insecureCookie bool) accountHarness {
 	// run the real pdftotext over the real storage (ADR-0017).
 	h.h = tel.Middleware(NewPublicHandler(Options{
 		Logger: tel.Logger(), Accounts: accounts, Subjects: subject.New(uow),
-		Documents: document.New(uow, store, nil), Events: hub, InsecureCookie: insecureCookie,
+		Documents: document.New(uow, store, nil), Quizzes: quiz.New(uow),
+		Events: hub, InsecureCookie: insecureCookie,
 		Keepalive: testKeepalive,
 	}))
 	return accountHarness{harness: h, pool: pool, store: store, hub: hub}

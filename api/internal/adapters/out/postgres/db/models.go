@@ -76,6 +76,14 @@ type LoginAttempt struct {
 	AttemptedAt pgtype.Timestamptz
 }
 
+type Option struct {
+	ID          pgtype.UUID
+	QuestionID  pgtype.UUID
+	Label       string
+	Text        string
+	IsAnswerKey bool
+}
+
 type Page struct {
 	ID         pgtype.UUID
 	DocumentID pgtype.UUID
@@ -90,6 +98,49 @@ type PasswordReset struct {
 	ExpiresAt pgtype.Timestamptz
 	UsedAt    pgtype.Timestamptz
 	CreatedAt pgtype.Timestamptz
+}
+
+type Question struct {
+	ID              pgtype.UUID
+	DocumentID      pgtype.UUID
+	Statement       string
+	Explanation     string
+	CitedPageNumber int32
+	CreatedAt       pgtype.Timestamptz
+}
+
+type Quiz struct {
+	ID             pgtype.UUID
+	SubjectID      pgtype.UUID
+	Kind           string
+	Status         string
+	RequestedCount int16
+	CreatedAt      pgtype.Timestamptz
+	CompletedAt    pgtype.Timestamptz
+	AiModel        pgtype.Text
+	AiInputTokens  pgtype.Int4
+	AiOutputTokens pgtype.Int4
+	AiCostUsd      pgtype.Numeric
+}
+
+type QuizPreparation struct {
+	ID             pgtype.UUID
+	SubjectID      pgtype.UUID
+	Status         string
+	RequestedCount int16
+	CreatedAt      pgtype.Timestamptz
+}
+
+type QuizPreparationDocument struct {
+	QuizPreparationID pgtype.UUID
+	DocumentID        pgtype.UUID
+}
+
+type QuizQuestion struct {
+	ID         pgtype.UUID
+	QuizID     pgtype.UUID
+	QuestionID pgtype.UUID
+	Position   int16
 }
 
 type RiverJob struct {

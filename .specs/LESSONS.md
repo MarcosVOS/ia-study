@@ -192,6 +192,66 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: .specs/features/periodic-cleanup/plan.md Flow step 7
 - last seen: 2026-11-24T20:22:06Z
 
+### L-031 - Name a proof only after confirming the test exists: a go test -run pattern that matches nothing exits zero
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `tests` · harmful: 0
+- features: quiz-preparation
+- evidence: C74 - api/internal/app/events/events.go:83 (tests)
+- last seen: 2026-11-28T01:25:35Z
+
+### L-032 - When a feature adds an event name, extend the hub's dispatch and its existing test in the same change, or the name is emitted and dropped
+- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `events` · harmful: 0
+- features: quiz-preparation
+- evidence: C74 - api/internal/app/events/events_test.go:60 (events)
+- last seen: 2026-11-28T01:25:45Z
+
+### L-033 - A flat document-order list of kind and text does not prove a screen's composition: assert regions, nesting and icons too
+- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-preparation
+- evidence: C53 - web/src/lib/testing/arrangement.ts:6 (web)
+- last seen: 2026-11-28T01:25:45Z
+
+### L-034 - Assert every indicator the acceptance criterion names, not only its text: an element nobody looks for is an element nobody renders
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-preparation
+- evidence: C52 - web/src/routes/(app)/disciplinas/[subject_id]/preparando/+page.svelte:114 (web)
+- last seen: 2026-11-28T01:25:45Z
+
+### L-035 - A check naming concrete durations must be proven with those durations, not with a stand-in the test shrank
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `tests` · harmful: 0
+- features: quiz-preparation
+- evidence: C22 - api/internal/adapters/out/ai/failover_test.go:99 (tests)
+- last seen: 2026-11-28T01:25:45Z
+
+### L-036 - Assert every value of a labelled counter, one observation per value
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `telemetry` · harmful: 0
+- features: quiz-preparation
+- evidence: C71 - api/internal/adapters/in/jobs/quizzes_test.go:276 (telemetry)
+- last seen: 2026-11-28T01:25:45Z
+
+### L-037 - Run the verification gate before declaring a feature done, not after merging it
+- signal: `gate_fail` · recurrence: 1 feature(s) · scope: `process` · harmful: 0
+- features: quiz-preparation
+- evidence: .specs/features/quiz-preparation/verification.md (process)
+- last seen: 2026-11-28T01:25:45Z
+
+### L-038 - A wrapping flex row with a full-basis child is a column: give the text block its own element instead of letting a line take 100 percent
+- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-preparation
+- evidence: C61 - web/src/lib/components/session-card.svelte:130 (web)
+- last seen: 2026-11-28T02:08:16Z
+
+### L-039 - Prove an event is emitted inside its transaction by rolling that transaction back and asserting silence, per event and not once per channel
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `events` · harmful: 0
+- features: quiz-preparation
+- evidence: C31 - api/internal/app/quiz/generation_test.go:567 (events)
+- last seen: 2026-11-28T02:08:16Z
+
+### L-040 - Fail the build when a screen names a style class the design system does not define: an unmatched class ships as the browser default
+- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-preparation
+- evidence: web/src/lib/styles/app.css:131 (web)
+- last seen: 2026-11-28T17:39:15Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -170,6 +170,66 @@ describe('design tokens', () => {
 			// because .modal-body carries it.
 			if (value.trim() === '0') continue;
 			expect(value.trim(), `.modal ${property}`).toMatch(/var\(--/);
+		}
+	});
+});
+
+// A text style is a class a screen names and app.css defines; naming one the system does
+// not define renders the browser's own default, silently, because no tool compares the two
+// sides. `.heading-h3` shipped that way on six elements of item 0017 before this test.
+describe('text styles', () => {
+	const PREFIXES = ['display', 'heading', 'body', 'label', 'mono'];
+
+	/** Every text-style class the sources under web/src name, in a class attribute. */
+	function named(): Set<string> {
+		const out = new Set<string>();
+		const root = fileURLToPath(new URL('../..', import.meta.url));
+		for (const file of walk(root)) {
+			const source = readFileSync(file, 'utf8');
+			for (const [, value] of source.matchAll(/class="([^"]*)"/g)) {
+				for (const name of value.split(/\s+/)) {
+					if (PREFIXES.some((p) => name === p || name.startsWith(`${p}-`))) out.add(name);
+				}
+			}
+		}
+		return out;
+	}
+
+	function walk(dir: string): string[] {
+		return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+			const path = `${dir}/${entry.name}`;
+			if (entry.isDirectory()) return walk(path);
+			return entry.name.endsWith('.svelte') ? [path] : [];
+		});
+	}
+
+	it('every text style a screen names is defined by the design system', () => {
+		const rules = appCss();
+		const used = named();
+		expect(used.size, 'no text style found in the sources').toBeGreaterThan(5);
+		for (const name of used) {
+			expect(rules, `.${name} is named by a screen and defined nowhere`).toMatch(
+				new RegExp(`\\.${name}\\s*[,{]`)
+			);
+		}
+	});
+
+	// The three headings the design system publishes, with the values of the Figma styles:
+	// H1 32/38 and H2 24/30 in the serif, H3 17/24 in the sans (node 6:179 carries it).
+	it('the headings carry the size the design system gives them', () => {
+		const rules = appCss();
+		for (const [name, font, tracking] of [
+			['heading-h1', '600 32px/38px var(--font-serif)', '-0.5px'],
+			['heading-h2', '600 24px/30px var(--font-serif)', '-0.25px'],
+			['heading-h3', '600 17px/24px var(--font-sans)', '-0.1px']
+		]) {
+			const block = rules.match(new RegExp(`\\.${name}[^{]*\\{[^}]*\\}`))?.[0] ?? '';
+			expect(block, `no .${name} rule`).toBeTruthy();
+			const declared = block.replace(/\s+/g, ' ');
+			expect(declared, `.${name}`).toContain(`font: ${font}`);
+			// The tracking each heading carries in the Figma style, which the ramp
+			// tightens as the size grows.
+			expect(declared, `.${name} letter-spacing`).toContain(`letter-spacing: ${tracking}`);
 		}
 	});
 });

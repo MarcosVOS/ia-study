@@ -135,6 +135,34 @@ services:
       timeout: 2s
       retries: 30
 
+  # The worker of questions, the second process ADR-0008 fixed: it serves only
+  # quiz_preparation, with the 10 slots ADR-0024 confirmed, so a burst of preparations
+  # of up to 47 s each never puts the PDF a student is waiting for behind them. It is
+  # the only process that calls a provider, and it refuses to start without the keys,
+  # the models and the prices of ADR-0024.
+  worker-questions:
+    image: ia-study:dev
+    build: api
+    profiles: [app]
+    command: ["worker"]
+    env_file: .env
+    environment:
+      <<: *app-env
+      SMTP_ADDR: mailpit:1025
+      WORKER_HEALTH_ADDR: 0.0.0.0:8083
+      WORKER_QUEUES: ${WORKER_QUESTIONS_QUEUES}
+    ports:
+      - "127.0.0.1:8083:8083"
+    depends_on:
+      <<: *app-deps
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8083/readyz"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
 volumes:
   postgres-data:
   seaweedfs-data:

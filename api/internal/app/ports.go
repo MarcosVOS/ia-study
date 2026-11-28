@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/MarcosVOS/ia-study/api/internal/domain/document"
+	"github.com/MarcosVOS/ia-study/api/internal/domain/quiz"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/user"
 )
@@ -26,6 +27,7 @@ type Tx interface {
 	Users() Users
 	Subjects() Subjects
 	Documents() Documents
+	Quizzes() Quizzes
 }
 
 // Jobs enqueues jobs in the transaction, so a job exists only if its data does
@@ -140,6 +142,9 @@ type SubjectRow struct {
 	Subject            subject.Subject
 	NameKey            string
 	ReadyDocumentCount int
+	// HasQuizInProgress is true for both states that make "Nova sessão" open M-04: a
+	// session to finish and a session being prepared (RF-25).
+	HasQuizInProgress bool
 }
 
 // SubjectDetailRow is a subject with the counts of its own screen. The counts are read
@@ -147,6 +152,15 @@ type SubjectRow struct {
 type SubjectDetailRow struct {
 	Subject       subject.Subject
 	DocumentCount int
+	// QuizCount is the subject's sessions in every status, for the sentence of M-02.
+	QuizCount int
+}
+
+// QuizInProgressRow is the session in progress of a subject with the count of its own
+// questions, which T-06, M-04 and M-05 show.
+type QuizInProgressRow struct {
+	Quiz          quiz.Quiz
+	QuestionCount int
 }
 
 // Documents is the repository of the Document aggregate: documents and pages.
@@ -196,6 +210,117 @@ type Documents interface {
 	// is the only read of this repository that belongs to no student: the sweep runs
 	// for the system.
 	ExistingIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+}
+
+// Quizzes is the repository of the Quiz aggregate: quiz_preparations,
+// quiz_preparation_documents, quizzes, quiz_questions, questions and options.
+type Quizzes interface {
+	// LockSubject locks the row of the student's subject until the transaction ends,
+	// which is what serialises invariant 8: its "or" crosses quizzes and
+	// quiz_preparations, and no index reaches both. found is false when the student has
+	// no subject with that id, which is also the answer for another student's (RF-39).
+	LockSubject(ctx context.Context, userID, subjectID uuid.UUID) (found bool, err error)
+	// QuizInProgress answers the subject's session in progress; found is false when the
+	// subject has none.
+	QuizInProgress(ctx context.Context, subjectID uuid.UUID) (q QuizInProgressRow, found bool, err error)
+	// FindPreparation answers the subject's preparation in any state, without its chosen
+	// PDFs; found is false when the subject has none.
+	FindPreparation(ctx context.Context, subjectID uuid.UUID) (p quiz.Preparation, found bool, err error)
+	// PreparationDocumentIDs answers the PDFs a preparation chose, which is what "Tentar
+	// de novo" sends again.
+	PreparationDocumentIDs(ctx context.Context, preparationID uuid.UUID) ([]uuid.UUID, error)
+	// DeleteFinishedPreparations removes the preparation of the subject that is no longer
+	// running, which is the notice a student closes and the one a new preparation
+	// replaces (RF-22, invariant 8).
+	DeleteFinishedPreparations(ctx context.Context, subjectID uuid.UUID) (int64, error)
+	// CreatePreparation writes the preparation as running together with the PDFs it
+	// chose. A second one for the same subject is quiz.ErrPreparationRunning, which the
+	// unique index decides (invariant 8).
+	CreatePreparation(ctx context.Context, p quiz.Preparation) error
+	// UsableDocumentIDs answers which of ids are ready PDFs of the subject. What it
+	// leaves out is every way a chosen PDF cannot be used: processing, refused, of
+	// another subject, or of nobody (invariant 2).
+	UsableDocumentIDs(ctx context.Context, subjectID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
+	// LockPreparationByID finds the student's preparation and locks its row until the
+	// transaction ends, so the status read is the one the close refuses or removes.
+	// found is false as in FindPreparation (RF-39).
+	LockPreparationByID(ctx context.Context, userID, id uuid.UUID) (p quiz.Preparation, found bool, err error)
+	// DeletePreparation removes the preparation; deleted reports whether a row was there
+	// to take, which is how two closes racing each other are told apart.
+	DeletePreparation(ctx context.Context, id uuid.UUID) (deleted bool, err error)
+
+	// The reads and writes of the worker of questions. It runs for no student: the job
+	// carries a preparation id, and the row may have been deleted while the job waited.
+
+	// LockPreparation finds the preparation by its id alone and locks its row until the
+	// transaction ends; found is false when it no longer exists.
+	LockPreparation(ctx context.Context, id uuid.UUID) (p quiz.Preparation, found bool, err error)
+	// SetPreparationStatus leaves the preparation in status, which is how a generation
+	// that failed or found nothing becomes the notice the student reads (RF-22, RF-23).
+	SetPreparationStatus(ctx context.Context, id uuid.UUID, status quiz.PreparationStatus) error
+	// UnseenQuestions answers the questions of those PDFs that no session in progress
+	// holds, oldest first, at most limit of them. They are what a preparation reuses
+	// before paying a provider for new ones (derived concept "questão inédita"). The
+	// answered and the reported ones join the exclusion in items 0018 and 0020, which
+	// create those tables.
+	UnseenQuestions(ctx context.Context, documentIDs []uuid.UUID, limit int) ([]quiz.Question, error)
+	// ExistingStatements answers the statements those PDFs already have, which go in the
+	// call so the provider does not write a question the student has seen (RF-21).
+	ExistingStatements(ctx context.Context, documentIDs []uuid.UUID) ([]string, error)
+	// Material answers the name and the pages of each PDF, in page order, for the calls
+	// to the provider.
+	Material(ctx context.Context, documentIDs []uuid.UUID) ([]DocumentMaterial, error)
+	// CreateQuiz writes the session whole: the generated questions with their options,
+	// the session with what the generation spent, and one quiz_questions row per id of
+	// order, at positions 1 to n. The caller runs it in the transaction that also
+	// deletes the preparation, so a session never exists half-written (invariant 9).
+	CreateQuiz(ctx context.Context, q quiz.Quiz, generated []quiz.Question, order []uuid.UUID) error
+	// NotifyPreparationUpdated tells the open tabs of the subject's owner that the
+	// preparation ended. It runs in the transaction that wrote the state, so one that
+	// does not commit notifies nobody (ADR-0018).
+	NotifyPreparationUpdated(ctx context.Context, subjectID uuid.UUID) error
+}
+
+// DocumentMaterial is the text of one chosen PDF, which one call to the provider carries
+// (door 7: one call per PDF, so the page a question cites belongs to a known PDF).
+type DocumentMaterial struct {
+	DocumentID uuid.UUID
+	Name       string
+	// Pages are the pages of the PDF in order, each with the text ADR-0023 extracted.
+	Pages []document.Page
+}
+
+// QuestionGenerator asks the AI provider for the questions a preparation still needs
+// (ADR-0024). It is never called in a test: the tests use a fake that answers fixed
+// questions, invalid ones and failures (ADR-0017).
+type QuestionGenerator interface {
+	// Generate asks for req.Count questions from one PDF's material and answers what the
+	// provider returned, with what the call spent. An error is the provider failing, the
+	// answer being unreadable, or the deadline passing - the caller decides what follows.
+	Generate(ctx context.Context, req GenerationRequest) (GenerationResult, error)
+}
+
+// GenerationRequest is one call to a provider, for one PDF.
+type GenerationRequest struct {
+	// Count is how many questions this call asks for.
+	Count int
+	// Material is the PDF the questions come from, already cut to its share of the
+	// budget of AC 12.
+	Material DocumentMaterial
+	// ExistingStatements are the statements the PDF already has, so the provider writes
+	// no question the student has already seen.
+	ExistingStatements []string
+	// Deadline is how long this provider may take before the caller gives up on it and
+	// asks the next one (door 6). The composite applies it to each provider separately.
+	Deadline time.Duration
+}
+
+// GenerationResult is what one provider answered to one call.
+type GenerationResult struct {
+	// Questions are as the provider returned them, before validation: the caller
+	// discards the ones quiz.Usable refuses (invariants 5 and 6).
+	Questions []quiz.Question
+	Usage     quiz.Usage
 }
 
 // DocumentPage asks for one page of a subject's PDFs (ADR-0014).

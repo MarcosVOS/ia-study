@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 31,
+  "next_id": 41,
   "lessons": [
     {
       "id": "L-001",
@@ -553,6 +553,186 @@
       ],
       "created": "2026-11-24T20:22:06Z",
       "last_seen": "2026-11-24T20:22:06Z"
+    },
+    {
+      "id": "L-031",
+      "key": "ac_gap::name a proof only after confirming the test exists a go test run pattern that matches nothing exits zero",
+      "text": "Name a proof only after confirming the test exists: a go test -run pattern that matches nothing exits zero",
+      "signal": "ac_gap",
+      "scope": "tests",
+      "status": "candidate",
+      "features": [
+        "quiz-preparation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C74 - api/internal/app/events/events.go:83 (tests)"
+      ],
+      "created": "2026-11-28T01:25:35Z",
+      "last_seen": "2026-11-28T01:25:35Z"
+    },
+    {
+      "id": "L-032",
+      "key": "spec_deviation::when a feature adds an event name extend the hub s dispatch and its existing test in the same change or the name is emitted and dropped",
+      "text": "When a feature adds an event name, extend the hub's dispatch and its existing test in the same change, or the name is emitted and dropped",
+      "signal": "spec_deviation",
+      "scope": "events",
+      "status": "candidate",
+      "features": [
+        "quiz-preparation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C74 - api/internal/app/events/events_test.go:60 (events)"
+      ],
+      "created": "2026-11-28T01:25:45Z",
+      "last_seen": "2026-11-28T01:25:45Z"
+    },
+    {
+      "id": "L-033",
+      "key": "spec_deviation::a flat document order list of kind and text does not prove a screen s composition assert regions nesting and icons too",
+      "text": "A flat document-order list of kind and text does not prove a screen's composition: assert regions, nesting and icons too",
+      "signal": "spec_deviation",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "quiz-preparation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C53 - web/src/lib/testing/arrangement.ts:6 (web)"
+      ],
+      "created": "2026-11-28T01:25:45Z",
+      "last_seen": "2026-11-28T01:25:45Z"
+    },
+    {
+      "id": "L-034",
+      "key": "ac_gap::assert every indicator the acceptance criterion names not only its text an element nobody looks for is an element nobody renders",
+      "text": "Assert every indicator the acceptance criterion names, not only its text: an element nobody looks for is an element nobody renders",
+      "signal": "ac_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "quiz-preparation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C52 - web/src/routes/(app)/disciplinas/[subject_id]/preparando/+page.svelte:114 (web)"
+      ],
+      "created": "2026-11-28T01:25:45Z",
+      "last_seen": "2026-11-28T01:25:45Z"
+    },
+    {
+      "id": "L-035",
+      "key": "spec_precision_gap::a check naming concrete durations must be proven with those durations not with a stand in the test shrank",
+      "text": "A check naming concrete durations must be proven with those durations, not with a stand-in the test shrank",
+      "signal": "spec_precision_gap",
+      "scope": "tests",
+      "status": "candidate",
+      "features": [
+        "quiz-preparation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C22 - api/internal/adapters/out/ai/failover_test.go:99 (tests)"
+      ],
+      "created": "2026-11-28T01:25:45Z",
+      "last_seen": "2026-11-28T01:25:45Z"
+    },
+    {
+      "id": "L-036",
+      "key": "ac_gap::assert every value of a labelled counter one observation per value",
+      "text": "Assert every value of a labelled counter, one observation per value",
+      "signal": "ac_gap",
+      "scope": "telemetry",
+      "status": "candidate",
+      "features": [
+        "quiz-preparation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C71 - api/internal/adapters/in/jobs/quizzes_test.go:276 (telemetry)"
+      ],
+      "created": "2026-11-28T01:25:45Z",
+      "last_seen": "2026-11-28T01:25:45Z"
+    },
+    {
+      "id": "L-037",
+      "key": "gate_fail::run the verification gate before declaring a feature done not after merging it",
+      "text": "Run the verification gate before declaring a feature done, not after merging it",
+      "signal": "gate_fail",
+      "scope": "process",
+      "status": "candidate",
+      "features": [
+        "quiz-preparation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        ".specs/features/quiz-preparation/verification.md (process)"
+      ],
+      "created": "2026-11-28T01:25:45Z",
+      "last_seen": "2026-11-28T01:25:45Z"
+    },
+    {
+      "id": "L-038",
+      "key": "spec_deviation::a wrapping flex row with a full basis child is a column give the text block its own element instead of letting a line take 100 percent",
+      "text": "A wrapping flex row with a full-basis child is a column: give the text block its own element instead of letting a line take 100 percent",
+      "signal": "spec_deviation",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "quiz-preparation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C61 - web/src/lib/components/session-card.svelte:130 (web)"
+      ],
+      "created": "2026-11-28T02:08:16Z",
+      "last_seen": "2026-11-28T02:08:16Z"
+    },
+    {
+      "id": "L-039",
+      "key": "ac_gap::prove an event is emitted inside its transaction by rolling that transaction back and asserting silence per event and not once per channel",
+      "text": "Prove an event is emitted inside its transaction by rolling that transaction back and asserting silence, per event and not once per channel",
+      "signal": "ac_gap",
+      "scope": "events",
+      "status": "candidate",
+      "features": [
+        "quiz-preparation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C31 - api/internal/app/quiz/generation_test.go:567 (events)"
+      ],
+      "created": "2026-11-28T02:08:16Z",
+      "last_seen": "2026-11-28T02:08:16Z"
+    },
+    {
+      "id": "L-040",
+      "key": "spec_deviation::fail the build when a screen names a style class the design system does not define an unmatched class ships as the browser default",
+      "text": "Fail the build when a screen names a style class the design system does not define: an unmatched class ships as the browser default",
+      "signal": "spec_deviation",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "quiz-preparation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "web/src/lib/styles/app.css:131 (web)"
+      ],
+      "created": "2026-11-28T17:39:15Z",
+      "last_seen": "2026-11-28T17:39:15Z"
     }
   ]
 }

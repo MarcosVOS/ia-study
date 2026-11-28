@@ -185,6 +185,61 @@ func TestNotifyDocumentUpdated(t *testing.T) {
 	})
 }
 
+// TestNotifyQuizPreparation is the same door for the second event name: the notice of a
+// preparation that ended belongs to the transaction that wrote the ending, so a rollback
+// notifies nobody and a commit reaches the student's tabs carrying the subject.
+func TestNotifyQuizPreparation(t *testing.T) {
+	t.Run("commit", func(t *testing.T) {
+		e := newListenerEnv(t)
+		frames, _ := e.hub.Subscribe(e.userID)
+		if err := e.uow.Do(context.Background(), func(ctx context.Context, tx app.Tx) error {
+			return tx.Quizzes().NotifyPreparationUpdated(ctx, e.subjectID)
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		event, ok := next(t, frames, 5*time.Second)
+		if !ok {
+			t.Fatal("the committed transaction delivered no event")
+		}
+		if event.Name != events.QuizPreparationUpdated {
+			t.Errorf("the event is %q, want %q", event.Name, events.QuizPreparationUpdated)
+		}
+		if event.UserID != e.userID {
+			t.Errorf("the event carries the owner %s, want %s", event.UserID, e.userID)
+		}
+		var data struct {
+			SubjectID uuid.UUID `json:"subject_id"`
+		}
+		if err := json.Unmarshal(event.Data, &data); err != nil {
+			t.Fatal(err)
+		}
+		if data.SubjectID != e.subjectID {
+			t.Errorf("the event carries the subject %s, want %s", data.SubjectID, e.subjectID)
+		}
+	})
+
+	t.Run("rollback", func(t *testing.T) {
+		e := newListenerEnv(t)
+		frames, _ := e.hub.Subscribe(e.userID)
+		refused := fmt.Errorf("the rest of the transaction failed")
+		err := e.uow.Do(context.Background(), func(ctx context.Context, tx app.Tx) error {
+			if err := tx.Quizzes().NotifyPreparationUpdated(ctx, e.subjectID); err != nil {
+				return err
+			}
+			return refused
+		})
+		if err == nil {
+			t.Fatal("the transaction committed")
+		}
+		// Nothing was written, so nothing may be announced: a tab told the preparation
+		// ended would read a subject where it never did.
+		if event, ok := next(t, frames, 2*time.Second); ok {
+			t.Fatalf("a transaction that rolled back delivered %+v", event)
+		}
+	})
+}
+
 // TestListenerClosesTheOpenConnections: a browser holding a channel the API can no longer
 // feed would keep showing a state that is no longer true, so the API lets it go.
 func TestListenerClosesTheOpenConnections(t *testing.T) {

@@ -16,6 +16,7 @@ import (
 
 	"github.com/MarcosVOS/ia-study/api/internal/app"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/document"
+	"github.com/MarcosVOS/ia-study/api/internal/domain/quiz"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/subject"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/user"
 )
@@ -30,6 +31,18 @@ var Constraints = map[string]error{
 	// writes (US-09): the student hears the same not-found as for a subject that never
 	// existed, and no object is left owned by nobody (RF-39, ADR-0007).
 	"documents_subject_id_fkey": subject.ErrNotFound,
+	// Invariant 8, as the two indexes of migration 00007 see it: a second preparation
+	// or a second session in progress for the same subject. The use case locks the
+	// subject's row first, so a request normally finds what the other wrote; these two
+	// are the answer for a write that arrives without that lock (item 0017).
+	"quiz_preparations_subject_id_key":   quiz.ErrPreparationRunning,
+	"quizzes_subject_id_in_progress_key": quiz.ErrQuizInProgress,
+	// The subject was deleted while the preparation was being created, and the chosen
+	// PDF was deleted between the read that found it ready and the row that chooses it
+	// (US-09, US-12).
+	"quiz_preparations_subject_id_fkey":                   subject.ErrNotFound,
+	"quiz_preparation_documents_document_id_fkey":         quiz.ErrDocumentNotUsable,
+	"quiz_preparation_documents_quiz_preparation_id_fkey": quiz.ErrPreparationNotFound,
 }
 
 var _ app.UnitOfWork = (*UnitOfWork)(nil)
