@@ -218,14 +218,18 @@ describe('text styles', () => {
 	// H1 32/38 and H2 24/30 in the serif, H3 17/24 in the sans (node 6:179 carries it).
 	it('the headings carry the size the design system gives them', () => {
 		const rules = appCss();
-		for (const [name, font] of [
-			['heading-h1', '600 32px/38px var(--font-serif)'],
-			['heading-h2', '600 24px/30px var(--font-serif)'],
-			['heading-h3', '600 17px/24px var(--font-sans)']
+		for (const [name, font, tracking] of [
+			['heading-h1', '600 32px/38px var(--font-serif)', '-0.5px'],
+			['heading-h2', '600 24px/30px var(--font-serif)', '-0.25px'],
+			['heading-h3', '600 17px/24px var(--font-sans)', '-0.1px']
 		]) {
 			const block = rules.match(new RegExp(`\\.${name}[^{]*\\{[^}]*\\}`))?.[0] ?? '';
 			expect(block, `no .${name} rule`).toBeTruthy();
-			expect(block.replace(/\s+/g, ' '), `.${name}`).toContain(`font: ${font}`);
+			const declared = block.replace(/\s+/g, ' ');
+			expect(declared, `.${name}`).toContain(`font: ${font}`);
+			// The tracking each heading carries in the Figma style, which the ramp
+			// tightens as the size grows.
+			expect(declared, `.${name} letter-spacing`).toContain(`letter-spacing: ${tracking}`);
 		}
 	});
 });

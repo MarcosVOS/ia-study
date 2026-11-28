@@ -414,6 +414,8 @@ Proof: `go -C api test ./internal/adapters/in/jobs -run 'TestPreparationKeepsThe
 | M-04 variants (2) | preparation running C66 · session in progress C67 | - |
 | `SessionCard` variants this item uses (3) | `Status=Preparing` C61 · `Status=Failed` C61 · `Status=Exhausted` C61, each read from the instance's Variant property | - |
 | screens compared with a binding frame (6 frames) | `10:501` C44 · `10:588` C53 · `10:638` C53 · `9:334` C60 and C61 · `31:1333` C69 · `16:908` C67 | - |
+| text styles the screens of this item name (6) | `heading-h3` C77 · `heading-h2` C77 · `body-m` C77 · `body-s` C77 · `label-m` C77 · `body-m-strong` C77, swept from the sources themselves | - |
+| headings the design system publishes (3) | H1 32/38 C77 · H2 24/30 C77 · H3 17/24 C77, each with its tracking | - |
 | `SessionCard` variant this item drew (1) | `Status=Exhausted` `83:1276` C61 | - |
 | states whose frame this item drew (5 states) | T-07 loading C45 `78:1083` · T-07 no ready PDF C46 `79:1134` · T-07 nothing checked C47 `75:1041` · T-07 read failed C48 `80:1168` · T-08 `failed` C56 `74:1008` | - |
 | startup config: the `quiz_preparation` queue and the provider keys (3 assemblies) | the River config the worker executable and the tests both build C25 · the worker process serving it in DEV C32 · the configuration refusing to start with no key C32 | - |

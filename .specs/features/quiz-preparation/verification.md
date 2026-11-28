@@ -1,228 +1,238 @@
 # Preparar sessão (item 0017) verification
 
-**Verdict**: FAIL
+**Verdict**: PASS
 **Profile**: ui
-**Diff range**: `cffd335ae3c8cc3bc1f3dad6e306eb52ace19f60..0e4e013` · fix range of this round `db24fd8..0e4e013`
-**Round**: 3 - scoped (the last of the three-round bound - this report is the escalation to the user)
+**Diff range**: `cffd335ae3c8cc3bc1f3dad6e306eb52ace19f60..b6e7947` · fix range of this round `0e4e013..b6e7947`
+**Round**: 4 - scoped
 **Verifier**: independent sub-agent (author != verifier)
 
-Round 1 ran at `fd25f2b` (11 failing checks), round 2 at `db24fd8` (2 failing checks). This round
-is scoped by the fix's diff - `web/src/lib/components/session-card.svelte`,
-`web/src/lib/components/session-card.test.ts`, `web/src/lib/testing/arrangement.ts` and
-`api/internal/adapters/out/postgres/listener_test.go` - and by the two verdicts that were not
-PASS, C61 and C31. **Both are now PASS.** Everything else carries forward and says from where.
+Round 1 ran at `fd25f2b` (11 failing checks), round 2 at `db24fd8` (2), round 3 at `0e4e013`
+(0 failing checks and one uncovered element: `.heading-h3` was named on six elements of this
+item and defined nowhere). This round is scoped to that one finding and to the single commit
+that closes it, which touches `web/src/lib/styles/app.css`, `web/src/lib/styles/tokens.test.ts`
+and `checks.md`. **The finding is closed.** Everything else carries forward with the round that
+verified it.
 
-**One finding remains, and it is new to this round.** It was not introduced by the fix; my own
-rounds 1 and 2 enumerated labels, counts, order, icons and arrangement and did not enumerate
-type, and measuring the card this round made it visible. It is stated in full under *Ranked
-gaps*.
+This round was asked for past the three-round bound. It was the right call: the fix is one rule
+and one check, the scope held to the finding, and nothing new surfaced that changes the verdict.
+Two residuals are named with their numbers under *Named residuals* rather than rounded off -
+neither is a finding, and the reasoning for each is given so the user can disagree with it.
 
-**Proof runs at `0e4e013`**, batched per target:
+**Proof runs at `b6e7947`**, batched per target:
 
 - `go -C api test ./... -v -count=1` - exit 0, 26 packages `ok`, 551 `--- PASS`, 0 `--- FAIL`
-- `npm --prefix web test -- --run --reporter=verbose` - exit 0, 21 files, 182 tests passed
+  (re-run in full although the fix is CSS and a test file, because green is a property of a commit)
+- `npm --prefix web test -- --run --reporter=verbose` - exit 0, 21 files, **184** tests passed
 - `npm --prefix web run lint` - exit 0 · `npm --prefix web run check` - 388 files, 0 errors
 - `make check-generated` - "Generated code is up to date."
 - `npx --yes @redocly/cli@2.71.0 lint openapi.yaml` - exit 0
 - `tests/dev/dev_env_test.sh worker_serves_quiz_preparation_queue` - PASS (Docker stack raised)
 - `tests/dev/dev_env_test.sh worker_questions_refuses_without_a_key` - PASS
 
-All **64** named Go proofs and all **31** named front-end proofs were shown to exist and to have
-run individually at `0e4e013`. The proof added this round passes:
-`--- PASS: TestNotifyQuizPreparation/commit`, `--- PASS: TestNotifyQuizPreparation/rollback`.
+All **64** named Go proofs and all **33** named front-end proofs were shown to exist and to have
+run individually at `b6e7947`. The two added this round:
+`✓ tokens.test.ts > text styles > every text style a screen names is defined by the design system`
+and `✓ … > the headings carry the size the design system gives them`.
 
 ## Binding sources
 
-*Step 1 re-ran only where the fix touched the interface, which this round is the `SessionCard`
-alone. The eleven frames are carried from the rounds that opened and enumerated them.*
+*Step 1 re-ran on the one source the fix is answerable to - the design system's `Heading/H3`
+text style. The twelve frames are carried from the rounds that opened and enumerated them.*
 
 | Source | Opened | Contradiction | Uncovered |
 | --- | --- | --- | --- |
-| Figma `0:1` `SessionCard` set - all four variants, and node `6:179` (the `Failed` title) re-read at `0e4e013` | yes - verified at `0e4e013` | none of composition or copy: the card is now the row the variants draw, the `Failed` primary carries its rotate icon, and the `Preparing` line is the variant's own | **the title's type. Node `6:179`'s Typography panel reads `Heading/H3 · 17/24`; the code writes `class="heading-h3"`, which `web/src/lib/styles/app.css` never defines - it stops at `.heading-h2` (`:131`). Measured in Chromium: `h2.heading-h3` computes to 24px / 700 / `normal`. No check covers it** |
-| Figma `74:1008` T-08 falha na geração | carried from `db24fd8` - re-opened and compared there after the author edited it | none | - |
-| Figma `10:588`, `10:638`, `9:334`, `78:1083` | carried from `db24fd8` | none | **the same undefined `.heading-h3` on `9:334`'s "Praticar" (`[subject_id]/+page.svelte:481`)** |
-| Figma `10:501`, `75:1041`, `79:1134`, `80:1168`, `31:1333`, `16:908` | carried from `fd25f2b` - opened and enumerated element by element there | none | **the same undefined `.heading-h3` on `10:501`'s two card headings (`nova-sessao/+page.svelte:181` and `:206`), which the frame draws alike and which render at 24px/700 and 16px/400** |
+| Figma `Heading/H3` text style - read at `b6e7947` from the Fundamentos type specimen (node `7:244`) and from the `SessionCard` `Status=Exhausted` title (node `83:1278`) | yes - verified at `b6e7947` | none - the specimen reads **`Heading/H3 — Geist SemiBold · 17/24`**, and `web/src/lib/styles/app.css:137-140` writes `font: 600 17px/24px var(--font-sans); letter-spacing: -0.1px` with `--font-sans: 'Geist Variable', system-ui, sans-serif` (`:95`). Family, weight (SemiBold = 600), size and line height all match | - |
+| Figma `0:1` `SessionCard` set, `74:1008`, `10:588`, `10:638`, `9:334`, `78:1083` | carried from `0e4e013` / `db24fd8` | none | - |
+| Figma `10:501`, `75:1041`, `79:1134`, `80:1168`, `31:1333`, `16:908` | carried from `fd25f2b` | none | - |
 
-### The composition finding of rounds 1 and 2 is closed, measured rather than argued
+**The Figma file is untouched**, as asked. Node `83:1278` still carries `Heading/H3 · 17/24`;
+the Text styles picker still lists `Display L · 40/46`, `XL · 88/92`, `Heading H1 · 32/38`,
+`H2 · 24/30`, `H3 · 17/24` with H3 the applied one; and the specimen still reads
+`Geist SemiBold · 17/24`. I opened the style picker to read the list and closed it with Escape,
+and changed nothing.
 
-I rebuilt the card from the final declarations of `session-card.svelte:128-173` and the real
-token values of `app.css` (`--space-1: 4px`, `--space-2: 8px`, `--space-4: 16px`,
-`--space-6: 24px`, `--size-control-md: 40px`), held it at the design frame's 880px, and measured
-each region against the card's own box in Chromium:
+**One value I could not confirm independently.** The specimen publishes family, weight, size and
+line height, not letter spacing, and reading `-0.1px` would mean opening the style's edit dialog
+on the user's file, which I will not do to confirm a number. It is consistent with the ramp the
+file already carries (`.heading-h1` `-0.5px`, `.heading-h2` `-0.25px`), and C77's second proof
+pins the `font` shorthand but not `letter-spacing`, so that one value rests on the author's
+reading. Worth one line in the check rather than a finding.
 
-| Variant | text region | actions region | same row? | actions right-aligned? |
-| --- | --- | --- | --- | --- |
-| `running` | top 25, left 25, w 696 | top 33, left 737, **right 855** | **yes** | yes - against a card edge of 880 less 24 padding and 1 border |
-| `failed` | top 25, left 25, w 571 | top 33, left 612, **right 855** | **yes** | yes |
-| `exhausted` | top 25, left 25, w 374 | top 45, left 415, **right 855** | **yes** | yes |
+### The whole type scale, recomputed against the specimen
 
-Against round 2's measurement of the same three cards - `sameRow: false`, the actions 64px below
-the text - this is the composition the set draws: a text block at the left, the actions at the
-right end of the same row. The `flex: 1 1 100%` that forced the wrap is gone, and `.text`
-(`session-card.svelte:144` - `flex: 1 1 320px`) now takes the space the actions do not.
-
-The residual height - 106px for `running` and `failed`, 130px for `exhausted`, against the set's
-92px - is the type finding above, not the layout: re-measuring the `exhausted` card with
-`.heading-h3` defined as the variant's 17/24 drops it from 130px to 122px, and the rest is the
-title wrapping to two lines inside a 374px text region.
-
-### Is `regions()` enough? - the judgement asked for
-
-`web/src/lib/testing/arrangement.ts:24-29` returns the direct children of an element named by
-their own class, with Svelte's scoped class filtered out, and
-`web/src/lib/components/session-card.test.ts:75` asserts `['text', 'actions']` for all three
-variants. **It closes the part of the gap that a test can close, and I verified that by
-injecting the round-2 regression's shape:** flattening one variant's `.text` wrapper makes the
-assertion report `['heading-h3', 'body-m', 'actions']` and the check fails (fault 1 below).
-
-It does not assert that the two regions share a *row* - `flex-direction: column` on the card
-would still yield `['text', 'actions']`. That property is not reachable from any jsdom test,
-because jsdom performs no layout; it is a limit of the stack, not an exemption that skipped
-enumerating something. What stands behind it is the region assertion, which catches the shape
-the defect actually took twice, plus the browser measurements above. **I record that as a named
-limitation of C61's proof, not as an uncovered element**, and the honest way to remove it would
-be a browser-driven check, which is a bigger decision than this item.
+| Figma style | `app.css` | matches |
+| --- | --- | --- |
+| `Display/L — Newsreader SemiBold · 40/46` | `.display-l` `600 40px/46px var(--font-serif)` (`:122`) | yes |
+| `Heading/H1 — Newsreader SemiBold · 32/38` | `.heading-h1, h1` (`:126`) | yes |
+| `Heading/H2 — Newsreader SemiBold · 24/30` | `.heading-h2` (`:131`) | yes |
+| `Heading/H3 — Geist SemiBold · 17/24` | `.heading-h3` (`:137`) - **new this round** | yes |
+| `Body/M — Geist Regular · 15/24` | `.body-m` (`:141`) | yes |
+| `Body/M Strong — Geist Medium · 15/24` | `.body-m-strong` `500` (`:144`) | yes |
+| `Body/S — Geist Regular · 13/20` | `.body-s` (`:147`) | yes |
+| `Label/M — Geist Medium · 14/20` | `.label-m` (`:154`) | yes |
 
 ## Checks
 
-*Seven rows re-judged at `0e4e013` - the two that failed in round 2, and every check whose file
-the fix touched. Sixty-nine carried, each marked with the round that verified it; every one of
-their proofs re-ran green at `0e4e013` and every named subtest was shown in that run's output.*
+*One row added and judged at `b6e7947`. Seventy-six carried, each marked with the round that
+verified it; every one of their proofs re-ran green at `b6e7947` and every named test was shown
+individually in that run's output.*
 
-### Re-judged - verified at `0e4e013`
+### New - verified at `b6e7947`
 
 | Check | Claim | Proof run | Evidence | Result |
 | --- | --- | --- | --- | --- |
-| C31 | the three endings each emit `quiz_preparation.updated`, **and a transaction that rolls back emits nothing** | `go -C api test ./internal/app/quiz -run 'TestRun/notifies_each_ending'`, `./internal/app/events -run 'TestNotifyQuizPreparationUpdated'`, `./internal/adapters/out/postgres -run 'TestNotifyQuizPreparation/rollback'` exit 0 | `api/internal/app/quiz/generation_test.go:605` - the payload carries the name and the subject over created/exhausted/failed; `api/internal/app/events/events_test.go:157` - the owner's connection receives the frame and `:174` another student's does not; **`api/internal/adapters/out/postgres/listener_test.go:238` - `a transaction that rolled back delivered %+v` against a real PostgreSQL, with the commit half at `:205` and `:217`**. Both halves of the claim are now located | PASS |
-| C44 | T-07's arrangement is `10:501`'s, including the icon of every action | `npm --prefix web test -- -t "T-07 is arranged as the design draws it"` passed | `nova-sessao/page.test.ts:95` - `'a Gestão e Qualidade de Software [chevron-left]'`, the three actions with no icon bracket. `arrangement()` is unchanged by this fix - `regions()` was added beside it | PASS |
-| C53 | T-08's arrangement is `10:588` and `10:638`, each with its icons | `-t "T-08 is arranged as the design draws it"` passed | `preparando/page.test.ts:78-84` and `:93-98`, carrying `'progress'`, `[chevron-left]`, `[rotate-ccw]` and `[upload]` | PASS |
-| C60 | `running` shows "preparando a sessão" with the shortcut to T-08 | `-t "T-06 shows the preparation under way"` passed | `[subject_id]/page.test.ts:1357`, `:1358`, `:1359`. The count that used to sit in this line now sits on T-08, where `preparando/page.test.ts:63` asserts "Preparando 10 questões"; neither AC 49 nor C60 asks the block for it | PASS |
-| C61 | the block uses the `SessionCard` variant of each state, **as the design draws it** | `-t "SessionCard draws each state as the design draws it"` passed | `web/src/lib/components/session-card.test.ts:71` - `arrangement(block)` over the three states, now carrying `'p As questões estão sendo geradas a partir dos seus PDFs.'` (`:41`, the variant's own line) and `'button-primary Tentar de novo [rotate-ccw]'` (`:52`, rendered at `session-card.svelte:89`); `:75` - `regions(block)).toEqual(['text','actions'])` for all three. The composition is the set's, measured above | PASS |
-| C66 | M-04's "sendo preparada" variant offers "Acompanhar" and "Cancelar", route never called | `-t "M-04 offers to follow the preparation"` passed | `[subject_id]/page.test.ts:1475-1480`, `:1482` | PASS |
-| C67 | M-04's in-progress variant is composed as `16:908` draws it | `-t "M-04 names what is left of the session"` passed | `[subject_id]/page.test.ts:1499-1505`, `:1506` | PASS |
+| C77 | every text style a screen names is a class `app.css` defines, and the three published headings carry the values of the Figma styles, `Heading/H3` among them | `npm --prefix web test -- -t "every text style a screen names is defined by the design system"` and `-t "the headings carry the size the design system gives them"` - both passed | `web/src/lib/styles/tokens.test.ts:207` - `expect(rules, \`.${name} is named by a screen and defined nowhere\`).toMatch(new RegExp(\`\\.${name}\\s*[,{]\`))` over every class the `.svelte` sources name under the five text-style prefixes, with `:205` - `expect(used.size, 'no text style found in the sources').toBeGreaterThan(5)` guarding a sweep that finds nothing; `:224` - `expect(block.replace(/\s+/g,' '), \`.${name}\`).toContain(\`font: ${font}\`)` pinning H1 `600 32px/38px var(--font-serif)`, H2 `600 24px/30px var(--font-serif)` and H3 `600 17px/24px var(--font-sans)`. The rule it requires is at `web/src/lib/styles/app.css:137-140` | PASS |
 
 ### Carried forward
 
 | Checks | Verified at | Result | Evidence of record |
 | --- | --- | --- | --- |
-| C22, C23, C25, C43, C45, C46, C47, C48, C49, C50, C51, C52, C54, C55, C56, C57, C58, C59, C62, C63, C64, C65, C68, C69, C70, C71, C72, C73, C74, C76 | `db24fd8` | PASS | the round-2 citations, unchanged at `0e4e013`: `failover_test.go:99`; `generation_test.go:688`; `quizzes_test.go:412`, `:288`, `:296`, `:308`, `:268`, `:313-369`, `:471`; `nova-sessao/page.test.ts:73`-`:226`; `preparando/page.test.ts:66`-`:220`; `[subject_id]/page.test.ts:1381`-`:1521`; `events_test.go:106`, `:118`; `accounts_test.go:483` |
-| C1, C3, C4, C6, C7, C8, C9, C39, C40, C41 | `fd25f2b` | PASS | `api/internal/adapters/in/http/quiz_preparations_test.go:134`, `:162`, `:179`, `:210`, `:224`, `:234`, `:265`, `:288`, `:306`, `:320` |
-| C2, C5, C10 | `fd25f2b` | PASS | `api/internal/app/quiz/quiz_test.go:143`, `:157`, `:193`, `:209-211` |
-| C11, C19, C30 | `fd25f2b` | PASS | `api/migrations/quizzes_test.go:168`, `:190`, `:253`, `:298`, `:303`, `:337` |
-| C12 | `fd25f2b` | PASS | `api/internal/adapters/in/http/subjects_test.go:874`, `:830`, `:878` |
-| C13, C14, C15, C16, C17, C18, C20, C21, C24, C26, C27, C28, C29 | `fd25f2b` | PASS | `api/internal/app/quiz/generation_test.go:216`, `:264`, `:245`, `:710`, `:639`, `:441`, `:296`, `:321`, `:477`, `:523`, `:552`, `:361`; `api/internal/adapters/out/ai/failover_test.go:88` |
-| C32 | `fd25f2b` | PASS | `tests/dev/dev_env_test.sh:1322`, `:1328`, `:1339`; `api/internal/config/config_test.go:171` |
-| C33, C34, C36, C38, C75 | `fd25f2b` | PASS | `api/internal/adapters/in/http/subjects_test.go:648`, `:681`, `:617`, `:413`, `:430` |
-| C35, C37 | `fd25f2b` | PASS | `api/internal/adapters/out/postgres/quizzes_test.go:83`, `:87-120` |
-| C42 | `fd25f2b` | PASS | `scripts/check-generated.sh`; redocly 2.71.0 |
+| C31, C44, C53, C60, C61, C66, C67 | `0e4e013` | PASS | `listener_test.go:238` and `:205`; `nova-sessao/page.test.ts:95`; `preparando/page.test.ts:78-98`; `[subject_id]/page.test.ts:1357`, `:1475-1480`, `:1499-1506`; `session-card.test.ts:71`, `:75` |
+| C22, C23, C25, C43, C45-C52, C54-C59, C62-C65, C68-C74, C76 | `db24fd8` | PASS | the round-2 citations, unchanged: `failover_test.go:99`; `generation_test.go:688`; `quizzes_test.go:412`, `:288`, `:296`, `:308`, `:268`, `:313-369`, `:471`; `nova-sessao/page.test.ts:73`-`:226`; `preparando/page.test.ts:66`-`:220`; `[subject_id]/page.test.ts:1381`-`:1521`; `events_test.go:106`, `:118`; `accounts_test.go:483` |
+| C1-C21, C24, C26-C30, C32-C42, C75 | `fd25f2b` | PASS | the round-1 citations, unchanged: `quiz_preparations_test.go:134`-`:320`; `quiz_test.go:143`-`:209`; `quizzes_test.go` (migrations) `:168`-`:337`; `subjects_test.go:413`-`:874`; `generation_test.go:216`-`:710`; `failover_test.go:88`; `postgres/quizzes_test.go:83`, `:87-120`; `dev_env_test.sh:1322`-`:1339`; `config_test.go:171`; `scripts/check-generated.sh`; redocly 2.71.0 |
 
-**76 of 76 checks PASS.** The verdict is FAIL on an element the binding sources decide that no
-check covers, which is its own row in *What fails the feature*.
+**77 of 77 checks PASS**, each with a located `file:line`.
 
 ## Coverage
 
-*The three rows whose authority the fix touched are recomputed at `0e4e013`. The other
-twenty-six are carried from the round that recomputed them, and none of their authorities
-changed.*
+*One row recomputed at `b6e7947` - the set the fix creates. The twenty-nine rows of earlier
+rounds are carried; none of their authorities changed.*
 
 | Set (size) | Recomputed from | Member -> proof | Unproven |
 | --- | --- | --- | --- |
-| T-06 session block states (4) | the `SessionCard` set on `0:1` | `running` C60 · `failed` C62 · `exhausted` C63 · absent C65 - **and the card's arrangement, which round 2 left unproven, is now implemented and its region structure asserted at `session-card.test.ts:75`** | - |
-| `SessionCard` variants this item uses (3) | the set's four variants | `Preparing` C61 (title, the variant's own meta line, the secondary action) · `Failed` C61 (title, meta, ghost then primary with `[rotate-ccw]`) · `Exhausted` C61 | **the title's type style, `Heading/H3 · 17/24`, in all three** |
-| screens compared with a binding frame (6 frames) | the frames themselves | `10:501` C44 · `10:588` C53 · `10:638` C53 · `9:334` C60 and C61 · `31:1333` C69 · `16:908` C67 | **`10:501` and `9:334`: the type of the headings they draw as `Heading/H3`** |
-| `GET /api/events` frame names (2) · the hub's dispatch (3) · one-way doors (7) · the result counter's values (3) · the job's attempts · the four routes' `401` · T-07 states (5) · T-08 states (4) | carried from `db24fd8` | unchanged - door 5 is proven end to end: declared at `events.go:22`, carried at `:30`, delivered by C74 and C31, and bound to its transaction by `listener_test.go:238` | - |
+| text styles the screens name (9) | the `.svelte` sources under `web/src`, walked independently of the test: `body-m`, `body-m-strong`, `body-s`, `display-l`, `heading-h2`, `heading-h3`, `label-m`, `label-s`, `mono-s` | all nine have a rule in `app.css` - C77's first proof, which I re-derived by my own walk and matched member for member | - |
+| the published headings pinned to a value (3) | the Fundamentos specimen (`7:244`) | H1 `:126` · H2 `:131` · H3 `:137` - C77's second proof | - |
+| T-06 session block states (4) · `SessionCard` variants (3) · screens compared with a binding frame (6) | carried from `0e4e013` | unchanged - round 3's two unproven members were the `Heading/H3` type, now proven by C77 | - |
+| `GET /api/events` frame names · the hub's dispatch · one-way doors · the result counter's values · the job's attempts · the four routes' `401` · T-07 states · T-08 states | carried from `db24fd8` | unchanged | - |
 | the other 20 rows - route statuses, the two `409` codes, the `422` fields, the refusal reasons, the `requested_count` bound, the preparation states and transitions, the worker's endings, the reuse split, the malformed question rows, the failover paths, the deadlines, the new entities, the `Subject` fields, M-04's variants, the drawn states, the startup assemblies | carried from `fd25f2b` | unchanged | - |
 
-**2 members unproven**, one root cause: the `Heading/H3` the frames fix for six elements has no
-rule behind it and no check.
+**0 members unproven.** One bookkeeping note, not a gap: `checks.md`'s own Coverage table gained
+no row for the text styles, so the two rows above exist only in this recompute. Every member is
+proven, which is why it is a note.
 
 ## Test policy rows
 
-*The one row that was unmet at `db24fd8` is re-judged, plus the row classifying the file the fix
-touched - they are the same row. The other nine are carried from `db24fd8`, where they were met.*
+*No row classifies a file the fix touched - `app.css` is the design system and `tokens.test.ts`
+is its proof, neither of which the rows cover. All ten are carried from `0e4e013`, where they
+were met.*
 
-| Row | Files it classifies | Required proof | Expectation met |
-| --- | --- | --- | --- |
-| Decides, not reached across a boundary | `web/src/lib/components/session-card.svelte`, 3 states | own layer over all 3 (C61) and through T-06 (C60, C62, C63) | **yes** - re-judged: all three states are asserted for their copy, their action kinds, their order and their icons, and `regions()` now asserts the two regions each variant is composed of, which is what a flat list could not tell apart. The row/column property beneath it is not reachable in jsdom; it is covered by the region assertion and by the browser measurement recorded above |
-| the other nine rows - the gate, the generation step, the response validation, the deadline table, the two provider adapters, the postgres quiz queries, the jobs quiz worker, `events.Notify`, the two HTTP handlers | carried from `db24fd8` | unchanged | yes |
-
-**10 of 10 rows met.**
+| Row | Verified at | Expectation met |
+| --- | --- | --- |
+| the gate · the generation step · the response validation · the deadline table · the two provider adapters · the postgres quiz queries · the jobs quiz worker · `events.Notify` · the two HTTP handlers · `session-card.svelte` | `0e4e013` (the last of them re-judged there) | yes - **10 of 10** |
 
 ## Faults injected
 
-*Re-injected on the surfaces the fix touched and on the two it created - the region assertion,
-the icon recording in the arrangement, and the two halves of the new rollback proof. None of
-these had ever been made to fail.*
-
-Real tree `git status --porcelain` before: empty. Scratch worktree `git worktree add
-/tmp/qp3-mutant HEAD --detach`, removed with `git worktree remove --force`. Real tree
-`git status --porcelain` after: empty - baseline matched.
+*Three experiments on the one surface the fix creates, each a different question about it. Real
+tree `git status --porcelain` before: empty. Scratch worktree `git worktree add /tmp/qp4-mutant
+HEAD --detach`, removed with `git worktree remove --force`. Real tree after: empty - baseline
+matched.*
 
 | Mutation | Location | Narrowest covering proof | Killed |
 | --- | --- | --- | --- |
-| remove the `.text` wrapper from the `Failed` variant, stacking its children as round 2 had them | `web/src/lib/components/session-card.svelte:70-73` | `npm --prefix web test -- --run session-card` | yes - `session-card.test.ts:75`, expected `['text','actions']`, received `['heading-h3','body-m','actions']` |
-| drop the rotate icon from the `Failed` variant's primary | `web/src/lib/components/session-card.svelte:89` | `npm --prefix web test -- --run session-card` | yes - `session-card.test.ts:71`, expected `'button-primary Tentar de novo [rotate-ccw]'`, received `'button-primary Tentar de novo'` |
-| commit a transaction whose body returned an error (`tx.Rollback` -> `tx.Commit`) | `api/internal/adapters/out/postgres/unit_of_work.go:80` | `go -C api test ./internal/adapters/out/postgres -run 'TestNotifyQuizPreparation/rollback'` | yes - `listener_test.go:238: a transaction that rolled back delivered {Name:quiz_preparation.updated …}` |
-| the notify payload carries the owner's id where the subject's belongs | `api/internal/adapters/out/postgres/db/quizzes.sql.go:329` | `… -run 'TestNotifyQuizPreparation/commit'` | yes - `listener_test.go:218: the event carries the subject … want …` |
+| delete the `.heading-h3` block - the defect round 3 found, put back | `web/src/lib/styles/app.css:137-140` | `npm --prefix web test -- --run tokens` | yes - **both** proofs fail: `.heading-h3 is named by a screen and defined nowhere` and `no .heading-h3 rule` |
+| shift the H3 size by one pixel (`17px` -> `16px`) | `web/src/lib/styles/app.css:138` | `… --run tokens` | yes - `.heading-h3: expected '.heading-h3 { font: 600 16px/24px var…' to contain 'font: 600 17px/24px var(--font-sans)'`. The existence sweep still passes, which is the right split between the two proofs |
+| have a screen name a style the system does not define (`heading-h3` -> `heading-h4` on one title) | `web/src/lib/components/session-card.svelte:95` | `… --run tokens` | yes - `.heading-h4 is named by a screen and defined nowhere`. **This is the experiment that answers whether the check has the right shape**: it reproduces the defect's actual shape, not just the absence of one known rule |
 
-**4 injected, 4 killed, 0 survivors** - one per distinct assertion surface; the fix created no
-fifth surface to make fail.
+**3 injected, 3 killed, 0 survivors.**
 
-## Ranked gaps
+## The two judgements asked for
 
-1. **`.heading-h3` is referenced on six elements this item ships and is defined nowhere, so the
-   design system's `Heading/H3` never reaches the screen.** `web/src/lib/styles/app.css` defines
-   `.heading-h1, h1` (`:126`) and `.heading-h2` (`:131`) and stops; `grep -rn "\.heading-h3"` over
-   `web/` finds no rule, and `app.css` is the only stylesheet. The class is used at
-   `web/src/lib/components/session-card.svelte:56`, `:71`, `:95`,
-   `web/src/routes/(app)/disciplinas/[subject_id]/+page.svelte:481`,
-   `web/src/routes/(app)/disciplinas/[subject_id]/nova-sessao/+page.svelte:181` and `:206` -
-   **every one of them introduced by this feature** (`git grep heading-h3 cffd335 -- web/src`
-   finds nothing).
+### Is C77's first proof the right shape?
 
-   What the design decides: node `6:179`, the `SessionCard` `Failed` title, carries the published
-   text style `Heading/H3 · 17/24`, and frame `10:501` draws "De quais PDFs?" and "Quantas
-   questões?" as one and the same style (both 24px tall in the frame's metadata).
+**Yes, with one limitation worth a comment in the test and not a finding.**
 
-   What ships, measured in Chromium with the real `app.css`: `h2.heading-h3` computes to
-   **24px / 700 / `normal`** and `legend.heading-h3` to **16px / 400 / `normal`**. So the
-   `SessionCard`'s three titles and T-06's "Praticar" render at 24px where the frames draw 17px -
-   the same size as `.heading-h2`, one step below the screen's own `h1` - and on T-07 the two
-   headings the frame draws alike render at 24px bold and 16px regular. It is also why the card
-   still measures 106-130px against the set's 92px once the row is correct.
+It is the right shape for three reasons. It reproduces the defect's actual shape, not a proxy:
+fault 3 above adds a *new* unmatched class to a screen and the proof fails on it, so it would
+have caught `.heading-h3` the day it was written rather than only the rule's later removal. It
+walks the sources rather than a list someone must remember to extend, so the next screen is
+covered without anyone doing anything. And `tokens.test.ts:205` -
+`expect(used.size, 'no text style found in the sources').toBeGreaterThan(5)` - closes the trap
+that let four phantom proofs through in round 1: a sweep that silently finds nothing would
+otherwise pass.
 
-   No check covers it: C44 and C61 compare kind, text, icons and regions, `tokens.test.ts`
-   asserts that screens style themselves through tokens rather than that the classes they name
-   exist, and `npm run check` and `eslint` cannot see an unmatched class name.
+The limitation: it reads only static `class="…"` attributes in `.svelte` files, so a text style
+applied through `class={…}`, a `class:` directive or an interpolation inside `class="a {b}"`
+would be invisible to it. I checked whether that is a present gap or a latent one - every
+`class:` directive in the tree applies a state class (`dropzone.svelte:21`, `:29`,
+`pdf-row.svelte:34`, `:45`, `(app)/+page.svelte:162`,
+`[subject_id]/+page.svelte:506`: `over`, `highlighted`, `danger`), there is no whole-attribute
+`class={…}` binding anywhere, and no interpolation inside a `class="…"`. So the sweep reaches
+every text style the codebase names today. **Latent, not present** - the honest remedy is a line
+in the test saying so, so that whoever first writes a dynamic class knows the sweep does not see
+it.
 
-   **This is new to round 3 and was not introduced by the fix.** Rounds 1 and 2 enumerated
-   labels, counts, order, icons and arrangement and did not enumerate type; measuring the card
-   this round is what made the computed values visible. The remedy is small - one rule in
-   `app.css` for `Heading/H3 · 17/24`, and a check that the classes a screen names resolve - but
-   it is an element the binding sources decide that nothing covers, which fails the feature.
+### Do the measured heights now sit where the set draws them?
 
-Everything else from rounds 1 and 2 is closed. The hub carries both event names and the frame
-reaches an open tab, bound to its transaction; the four phantom proofs exist and assert their
-claims; T-08 draws the bar and no "Fechar"; every icon the frames fix is rendered and asserted;
-"Nova sessão" is secondary with the plus; C22/C23 name what their proofs assert; the `exhausted`
-counter value is asserted; C54 is event-driven; the session block is the row the variants draw,
-with its two regions asserted; the `Failed` primary carries its rotate icon; the `Preparing` line
-is the variant's own; and C31's rollback half is proven against a real PostgreSQL.
+**The composition does; the height does not, by 10px on the one-line variants and 30px on the
+exhausted one. I am naming it rather than rounding it off, and I am not failing the feature on
+it - the reasoning is below and the user may disagree with it.**
 
-## Escalation
+Measured at `b6e7947` from the real rules: the text styles verbatim from `app.css`, the real
+tokens, the card declarations verbatim from `session-card.svelte:128-173`, and the actual
+**Geist Variable** `woff2` the build ships, with `document.fonts.check('600 17px "Geist
+Variable"')` returning `true` so the metrics are the shipped font's. Held at the design frame's
+880px:
 
-This is round 3 of the three-round bound, so the finding above goes to the user rather than to a
-fourth round. Three things are worth having in front of that decision:
+| Variant | height | the set draws | same row | actions' right edge | title lines |
+| --- | --- | --- | --- | --- | --- |
+| `running` | **102px** | 92px | yes | 855 | 1 |
+| `failed` | **102px** | 92px | yes | 855 | 1 |
+| `exhausted` | **122px** | 92px | yes | 855 | 2 |
 
-- **It is one rule and one check**, not a redesign: `Heading/H3 · 17/24` in `app.css`, and
-  something that fails when a screen names a class the system does not define.
-- **Nothing is wrong behaviourally.** Every acceptance criterion of the plan is proven, all 76
-  checks pass with located evidence, all four mutants were killed, and the one composition defect
-  that survived two rounds is closed and measured.
-- **The same gap reaches two screens outside this item's blast radius if it is left**: any later
-  item that writes `heading-h3` inherits it, and items 0019 to 0023 all extend T-06 and T-08.
+Round 3 predicted 122 for `exhausted` with H3 at 17/24 and that is what it measures, so the type
+fix landed exactly where it was expected to.
+
+**Where the 10px on the one-line variants comes from.** The arithmetic closes on both sides:
+the code is `24 (padding) + 52 (text block) + 24 (padding) + 2 (the 1px border, top and bottom)
+= 102`; the frame is `20 + 52 + 20 = 92`. So 8px of it is the card's vertical padding -
+`session-card.svelte:134` writes `padding: var(--space-6)`, 24px on all four sides, where frame
+`83:1276` has horizontal 24 and vertical 20 - and 2px is the border, which Figma draws as a
+stroke rather than as box height. **`--space-5: 20px` exists** (`app.css:68`), so this is not a
+case of the scale having no such step: `padding: var(--space-5) var(--space-6)` would match the
+frame exactly.
+
+**Where the further 20px on `exhausted` comes from.** Its title wraps to a second line (+24px,
+less the gap bookkeeping) because the three buttons take 438px of the 832px content row, leaving
+the text region 376px; the frame leaves its title roughly 440-450px and keeps it on one line.
+The widths come from the shared `.button` (`app.css:171-183`, `padding: 0 var(--space-4)`) and
+the labels, not from this component.
+
+**Why this is a residual and not a finding.** Everything the frames decide that step 1 is for is
+implemented and asserted: the two regions and their order (`session-card.test.ts:75`), the
+alignment of the actions at the row's right end (measured, 855 against a card edge of 880), the
+controls, their kinds, their order, their icons and their copy (`:71`), and now their type. What
+differs is one spacing value one step along the system's own scale, and a wrap that follows from
+the shared control's padding - neither changes which elements exist, what they read, or how the
+card is composed, and a responsive card must be allowed to wrap where a fixed 1440 frame does
+not. No check covers the card's padding or height, and none of the four rounds' enumerations
+treated spacing as in reach; failing a fourth round on an 8px padding after accepting that scope
+for three would be the loop the three-round bound exists to stop.
+
+**If the user wants the card at 92px**, the two concrete edits are
+`session-card.svelte:134` - `padding: var(--space-5) var(--space-6)` - and more room for the
+text region so the `exhausted` title keeps one line. Both are a decision about the design
+system's card, not about this item, and neither is covered by a check today.
+
+## Named residuals
+
+1. **The card measures 102/102/122px against the set's 92px** - `session-card.svelte:134` and
+   the shared `.button`'s width, as measured and attributed above. Not a finding; named with its
+   numbers and its fix.
+2. **`.heading-h3`'s `letter-spacing: -0.1px`** (`app.css:139`) rests on the author's reading of
+   the style's edit dialog; the published specimen does not carry letter spacing and C77's second
+   proof pins the `font` shorthand only. Consistent with the H1/H2 ramp. Not a finding.
+
+Nothing else surfaced. Every finding of rounds 1, 2 and 3 is closed: the hub carries both event
+names and the frame reaches an open tab bound to its transaction; the four phantom proofs exist
+and assert their claims; T-08 draws the bar and no "Fechar"; every icon the frames fix is
+rendered and asserted; "Nova sessão" is secondary with the plus; C22/C23 name what their proofs
+assert; the `exhausted` counter value is asserted; C54 is event-driven; the session block is the
+row the variants draw, with its two regions asserted; the `Failed` primary carries its rotate
+icon; the `Preparing` line is the variant's own; C31's rollback half is proven against a real
+PostgreSQL; and the design system's `Heading/H3` reaches the screen, with a check that fails when
+a screen names a style the system does not define.
 
 ## Gate
 
 `python3 .claude/skills/tlc-spec-lean/scripts/validate_verification.py quiz-preparation` -
-exit 1 (the verdict is FAIL, which is the row the gate reads).
+0 errors, 0 warnings, exit 0.

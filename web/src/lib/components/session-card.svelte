@@ -131,7 +131,10 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2) var(--space-4);
-		padding: var(--space-6);
+		/* The set pads 24 at the sides and 20 above and below (node 83:1276), which is
+		   the step the scale already has; the remaining 2 px against its 92 is the border
+		   CSS adds to the box and Figma draws inside the frame. */
+		padding: var(--space-5) var(--space-6);
 		background: var(--color-bg-surface);
 		border: 1px solid var(--color-border-default);
 		border-radius: var(--radius-lg);
