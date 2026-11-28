@@ -13,7 +13,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 2s
       timeout: 2s
       retries: 30
@@ -26,6 +26,8 @@ services:
       S3_BUCKET: ${S3_BUCKET}
     ports:
       - "127.0.0.1:8333:8333"
+      - "8888:8888"
+      - "9333:9333"
     volumes:
       - seaweedfs-data:/data
     healthcheck:
@@ -109,7 +111,15 @@ services:
       seaweedfs:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8081/readyz"]
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "-o",
+          "/dev/null",
+          "http://127.0.0.1:8081/readyz",
+        ]
       interval: 2s
       timeout: 2s
       retries: 30
@@ -130,7 +140,15 @@ services:
       mailpit:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8082/readyz"]
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "-o",
+          "/dev/null",
+          "http://127.0.0.1:8082/readyz",
+        ]
       interval: 2s
       timeout: 2s
       retries: 30
@@ -158,7 +176,15 @@ services:
       mailpit:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8083/readyz"]
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "-o",
+          "/dev/null",
+          "http://127.0.0.1:8083/readyz",
+        ]
       interval: 2s
       timeout: 2s
       retries: 30
