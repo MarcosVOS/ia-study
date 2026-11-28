@@ -26,6 +26,64 @@ func (q *Queries) AddQuizPreparationDocuments(ctx context.Context, arg AddQuizPr
 	return err
 }
 
+const answerExists = `-- name: AnswerExists :one
+SELECT EXISTS (SELECT 1 FROM answers WHERE quiz_question_id = $1)
+`
+
+// Invariant 14: whether that question of the session already has an answer, which is
+// what tells "already answered" from "out of order" for the student (RF-27).
+func (q *Queries) AnswerExists(ctx context.Context, quizQuestionID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, answerExists, quizQuestionID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const completeQuizIfAnswered = `-- name: CompleteQuizIfAnswered :execrows
+UPDATE quizzes z SET status = 'completed', completed_at = now()
+WHERE z.id = $1 AND z.status = 'in_progress'
+  AND NOT EXISTS (
+    SELECT 1 FROM quiz_questions qq
+    WHERE qq.quiz_id = $1 AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+  )
+`
+
+// RF-30: the session concludes when no question of it is left without an answer. It runs
+// in the transaction that wrote the answer, so the two never disagree.
+func (q *Queries) CompleteQuizIfAnswered(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, completeQuizIfAnswered, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const createAnswer = `-- name: CreateAnswer :exec
+INSERT INTO answers (id, quiz_question_id, question_id, option_id, is_correct, answered_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type CreateAnswerParams struct {
+	ID             pgtype.UUID
+	QuizQuestionID pgtype.UUID
+	QuestionID     pgtype.UUID
+	OptionID       pgtype.UUID
+	IsCorrect      bool
+	AnsweredAt     pgtype.Timestamptz
+}
+
+func (q *Queries) CreateAnswer(ctx context.Context, arg CreateAnswerParams) error {
+	_, err := q.db.Exec(ctx, createAnswer,
+		arg.ID,
+		arg.QuizQuestionID,
+		arg.QuestionID,
+		arg.OptionID,
+		arg.IsCorrect,
+		arg.AnsweredAt,
+	)
+	return err
+}
+
 const createOption = `-- name: CreateOption :exec
 INSERT INTO options (id, question_id, label, text, is_answer_key) VALUES ($1, $2, $3, $4, $5)
 `
@@ -202,6 +260,24 @@ func (q *Queries) DocumentMaterial(ctx context.Context, documentIds []pgtype.UUI
 	return items, nil
 }
 
+const findQuestionOption = `-- name: FindQuestionOption :one
+SELECT is_answer_key FROM options WHERE question_id = $1 AND id = $2
+`
+
+type FindQuestionOptionParams struct {
+	QuestionID pgtype.UUID
+	ID         pgtype.UUID
+}
+
+// Invariant 15: the chosen option is one of the answered question's own, which the
+// composite key also carries; this is the 422 the student reads.
+func (q *Queries) FindQuestionOption(ctx context.Context, arg FindQuestionOptionParams) (bool, error) {
+	row := q.db.QueryRow(ctx, findQuestionOption, arg.QuestionID, arg.ID)
+	var is_answer_key bool
+	err := row.Scan(&is_answer_key)
+	return is_answer_key, err
+}
+
 const findSubjectQuizInProgress = `-- name: FindSubjectQuizInProgress :one
 SELECT z.id, z.kind, z.requested_count, z.created_at,
   (SELECT count(*) FROM quiz_questions qq WHERE qq.quiz_id = z.id)::int AS question_count
@@ -248,6 +324,51 @@ func (q *Queries) FindSubjectQuizPreparation(ctx context.Context, subjectID pgty
 		&i.RequestedCount,
 		&i.CreatedAt,
 	)
+	return i, err
+}
+
+const firstUnansweredQuizQuestion = `-- name: FirstUnansweredQuizQuestion :one
+SELECT qq.id FROM quiz_questions qq
+WHERE qq.quiz_id = $1 AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+ORDER BY qq.position
+LIMIT 1
+`
+
+// RF-26: the questions are answered in order, so only the first without an answer may
+// be answered.
+func (q *Queries) FirstUnansweredQuizQuestion(ctx context.Context, quizID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, firstUnansweredQuizQuestion, quizID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const lockQuizOfQuizQuestion = `-- name: LockQuizOfQuizQuestion :one
+SELECT qq.quiz_id, qq.question_id, z.status
+FROM quiz_questions qq
+  JOIN quizzes z ON z.id = qq.quiz_id
+  JOIN subjects s ON s.id = z.subject_id
+WHERE qq.id = $1 AND s.user_id = $2
+FOR UPDATE OF z
+`
+
+type LockQuizOfQuizQuestionParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+type LockQuizOfQuizQuestionRow struct {
+	QuizID     pgtype.UUID
+	QuestionID pgtype.UUID
+	Status     string
+}
+
+// Invariant 16: the state the answer is refused or accepted against is the one this
+// lock holds until the transaction ends.
+func (q *Queries) LockQuizOfQuizQuestion(ctx context.Context, arg LockQuizOfQuizQuestionParams) (LockQuizOfQuizQuestionRow, error) {
+	row := q.db.QueryRow(ctx, lockQuizOfQuizQuestion, arg.ID, arg.UserID)
+	var i LockQuizOfQuizQuestionRow
+	err := row.Scan(&i.QuizID, &i.QuestionID, &i.Status)
 	return i, err
 }
 
@@ -341,6 +462,35 @@ func (q *Queries) NotifyQuizPreparationUpdated(ctx context.Context, id pgtype.UU
 	return err
 }
 
+const questionCorrection = `-- name: QuestionCorrection :one
+SELECT o.id AS answer_key_option_id, q.explanation, d.name AS document_name, q.cited_page_number
+FROM questions q
+  JOIN documents d ON d.id = q.document_id
+  JOIN options o ON o.question_id = q.id AND o.is_answer_key
+WHERE q.id = $1
+`
+
+type QuestionCorrectionRow struct {
+	AnswerKeyOptionID pgtype.UUID
+	Explanation       string
+	DocumentName      string
+	CitedPageNumber   int32
+}
+
+// What a wrong answer is shown: the key, why it is the key, and the PDF and page it came
+// from (RF-29, US-15).
+func (q *Queries) QuestionCorrection(ctx context.Context, id pgtype.UUID) (QuestionCorrectionRow, error) {
+	row := q.db.QueryRow(ctx, questionCorrection, id)
+	var i QuestionCorrectionRow
+	err := row.Scan(
+		&i.AnswerKeyOptionID,
+		&i.Explanation,
+		&i.DocumentName,
+		&i.CitedPageNumber,
+	)
+	return i, err
+}
+
 const questionStatements = `-- name: QuestionStatements :many
 SELECT statement FROM questions WHERE document_id = ANY($1::uuid[])
 ORDER BY created_at, id
@@ -366,6 +516,45 @@ func (q *Queries) QuestionStatements(ctx context.Context, documentIds []pgtype.U
 	return items, nil
 }
 
+const quizDetail = `-- name: QuizDetail :one
+
+SELECT z.id, z.kind, z.status, z.requested_count, z.created_at, s.id AS subject_id, s.name AS subject_name
+FROM quizzes z JOIN subjects s ON s.id = z.subject_id
+WHERE z.id = $1 AND s.user_id = $2
+`
+
+type QuizDetailParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+type QuizDetailRow struct {
+	ID             pgtype.UUID
+	Kind           string
+	Status         string
+	RequestedCount int16
+	CreatedAt      pgtype.Timestamptz
+	SubjectID      pgtype.UUID
+	SubjectName    string
+}
+
+// The reads and writes of answering (item 0018).
+// One session of the student, with the name of its subject for the way back of T-09.
+func (q *Queries) QuizDetail(ctx context.Context, arg QuizDetailParams) (QuizDetailRow, error) {
+	row := q.db.QueryRow(ctx, quizDetail, arg.ID, arg.UserID)
+	var i QuizDetailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Status,
+		&i.RequestedCount,
+		&i.CreatedAt,
+		&i.SubjectID,
+		&i.SubjectName,
+	)
+	return i, err
+}
+
 const quizPreparationDocumentIDs = `-- name: QuizPreparationDocumentIDs :many
 SELECT document_id FROM quiz_preparation_documents
 WHERE quiz_preparation_id = $1 ORDER BY document_id
@@ -384,6 +573,112 @@ func (q *Queries) QuizPreparationDocumentIDs(ctx context.Context, quizPreparatio
 			return nil, err
 		}
 		items = append(items, document_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const quizQuestionOptions = `-- name: QuizQuestionOptions :many
+SELECT qq.id AS quiz_question_id, o.id, o.label, o.text
+FROM quiz_questions qq JOIN options o ON o.question_id = qq.question_id
+WHERE qq.quiz_id = $1
+ORDER BY qq.position, o.label
+`
+
+type QuizQuestionOptionsRow struct {
+	QuizQuestionID pgtype.UUID
+	ID             pgtype.UUID
+	Label          string
+	Text           string
+}
+
+// The options of the questions of a session, in label order. is_answer_key never leaves
+// here: the key reaches the student through the answer (door 4).
+func (q *Queries) QuizQuestionOptions(ctx context.Context, quizID pgtype.UUID) ([]QuizQuestionOptionsRow, error) {
+	rows, err := q.db.Query(ctx, quizQuestionOptions, quizID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []QuizQuestionOptionsRow
+	for rows.Next() {
+		var i QuizQuestionOptionsRow
+		if err := rows.Scan(
+			&i.QuizQuestionID,
+			&i.ID,
+			&i.Label,
+			&i.Text,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const quizQuestionsOfQuiz = `-- name: QuizQuestionsOfQuiz :many
+SELECT qq.id, qq.position, q.id AS question_id, q.statement,
+  a.option_id, a.is_correct, a.answered_at,
+  (CASE WHEN a.id IS NULL THEN NULL ELSE q.explanation END)::text AS explanation,
+  (CASE WHEN a.id IS NULL THEN NULL ELSE d.name END)::text AS document_name,
+  (CASE WHEN a.id IS NULL THEN NULL ELSE q.cited_page_number END)::integer AS page_number,
+  (CASE WHEN a.id IS NULL THEN NULL ELSE
+    (SELECT o.id FROM options o WHERE o.question_id = q.id AND o.is_answer_key) END)::uuid AS answer_key_option_id
+FROM quiz_questions qq
+  JOIN questions q ON q.id = qq.question_id
+  JOIN documents d ON d.id = q.document_id
+  LEFT JOIN answers a ON a.quiz_question_id = qq.id
+WHERE qq.quiz_id = $1
+ORDER BY qq.position
+`
+
+type QuizQuestionsOfQuizRow struct {
+	ID                pgtype.UUID
+	Position          int16
+	QuestionID        pgtype.UUID
+	Statement         string
+	OptionID          pgtype.UUID
+	IsCorrect         pgtype.Bool
+	AnsweredAt        pgtype.Timestamptz
+	Explanation       string
+	DocumentName      string
+	PageNumber        int32
+	AnswerKeyOptionID pgtype.UUID
+}
+
+// The questions of a session in order, each with its answer when it has one, and with
+// the explanation and the citation only then: a question without an answer carries
+// neither, so nobody reads the key before answering (door 4).
+func (q *Queries) QuizQuestionsOfQuiz(ctx context.Context, quizID pgtype.UUID) ([]QuizQuestionsOfQuizRow, error) {
+	rows, err := q.db.Query(ctx, quizQuestionsOfQuiz, quizID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []QuizQuestionsOfQuizRow
+	for rows.Next() {
+		var i QuizQuestionsOfQuizRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Position,
+			&i.QuestionID,
+			&i.Statement,
+			&i.OptionID,
+			&i.IsCorrect,
+			&i.AnsweredAt,
+			&i.Explanation,
+			&i.DocumentName,
+			&i.PageNumber,
+			&i.AnswerKeyOptionID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -413,6 +708,7 @@ WHERE q.document_id = ANY($1::uuid[])
     SELECT 1 FROM quiz_questions qq JOIN quizzes z ON z.id = qq.quiz_id
     WHERE qq.question_id = q.id AND z.status = 'in_progress'
   )
+  AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.id)
 ORDER BY q.created_at, q.id
 LIMIT $2
 `
@@ -422,10 +718,10 @@ type UnseenQuestionsParams struct {
 	QuestionLimit int32
 }
 
-// A question is unseen when no session in progress holds it (derived concept "questão
-// inédita"). The two other halves of that concept - no answer and no report - join this
-// NOT EXISTS in items 0018 and 0020, which create those tables. Oldest first, with the
-// id as the tie-breaker, so the reuse is the same on every run.
+// A question is unseen when no session in progress holds it and nobody has answered it
+// (derived concept "questão inédita"). The report joins this NOT EXISTS in item 0020,
+// which creates that table. Oldest first, with the id as the tie-breaker, so the reuse
+// is the same on every run.
 func (q *Queries) UnseenQuestions(ctx context.Context, arg UnseenQuestionsParams) ([]Question, error) {
 	rows, err := q.db.Query(ctx, unseenQuestions, arg.DocumentIds, arg.QuestionLimit)
 	if err != nil {

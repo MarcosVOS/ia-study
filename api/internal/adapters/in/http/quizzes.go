@@ -1,0 +1,136 @@
+package http
+
+import (
+	"context"
+	"errors"
+	"uuid"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/MarcosVOS/ia-study/api/internal/app"
+	"github.com/MarcosVOS/ia-study/api/internal/domain/quiz"
+)
+
+// GetQuiz answers the session with its questions, which T-09 opens on and T-10 and T-12
+// read. The key and the explanation of a question with no answer never leave here, so a
+// student reading the API before answering does not learn the key (door 4).
+func (s *server) GetQuiz(ctx context.Context, req GetQuizRequestObject) (GetQuizResponseObject, error) {
+	row, err := s.quizzes.Quiz(ctx, currentUserID(ctx), uuid.UUID(req.QuizId))
+	if errors.Is(err, quiz.ErrQuizNotFound) {
+		return GetQuiz404ApplicationProblemPlusJSONResponse(newProblem(ctx, NotFound, "", nil)), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return GetQuiz200JSONResponse(toQuiz(row)), nil
+}
+
+// AnswerQuizQuestion writes the answer of one question and corrects it against the key
+// (RF-28). A wrong answer carries the explanation and the citation; a correct one does
+// not, because the student who got it right is not reading an explanation (RF-29).
+func (s *server) AnswerQuizQuestion(ctx context.Context, req AnswerQuizQuestionRequestObject) (AnswerQuizQuestionResponseObject, error) {
+	if req.Body == nil {
+		return AnswerQuizQuestion400ApplicationProblemPlusJSONResponse{
+			ProblemApplicationProblemPlusJSONResponse(newProblem(ctx, MalformedRequest, "The request has no body.", nil)),
+		}, nil
+	}
+	out, err := s.quizzes.Answer(ctx, currentUserID(ctx),
+		uuid.UUID(req.QuizQuestionId), uuid.UUID(req.Body.OptionId))
+	if code, conflict := answerConflict(err); conflict {
+		return AnswerQuizQuestion409ApplicationProblemPlusJSONResponse(newProblem(ctx, code, "", nil)), nil
+	}
+	if errors.Is(err, quiz.ErrInvalidOption) {
+		return AnswerQuizQuestion422ApplicationProblemPlusJSONResponse(newProblem(ctx, ValidationFailed, "",
+			[]FieldError{{Field: "option_id", Code: InvalidOption}})), nil
+	}
+	if errors.Is(err, quiz.ErrQuizQuestionNotFound) {
+		return AnswerQuizQuestion404ApplicationProblemPlusJSONResponse(newProblem(ctx, NotFound, "", nil)), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	result := AnswerResult{
+		OptionId:          openapi_types.UUID(out.Answer.OptionID),
+		IsCorrect:         out.Answer.IsCorrect,
+		AnswerKeyOptionId: openapi_types.UUID(out.Correction.AnswerKeyOptionID),
+		QuizStatus:        AnswerResultQuizStatus(out.QuizStatus),
+	}
+	// RF-29: only the student who got it wrong reads why the key is the key.
+	if !out.Answer.IsCorrect {
+		result.Explanation = &out.Correction.Explanation
+		result.Citation = &Citation{
+			DocumentName: out.Correction.DocumentName,
+			PageNumber:   out.Correction.PageNumber,
+		}
+	}
+	return AnswerQuizQuestion201JSONResponse(result), nil
+}
+
+// answerConflict turns the three refusals about when the answer arrived into the
+// contract's 409 codes, which is what tells T-09 whether to re-read the session or to
+// leave the answer it already has on the screen.
+func answerConflict(err error) (ErrorCode, bool) {
+	switch {
+	case errors.Is(err, quiz.ErrQuizNotInProgress):
+		return QuizNotInProgress, true
+	case errors.Is(err, quiz.ErrAnswerExists):
+		return AnswerExists, true
+	case errors.Is(err, quiz.ErrQuestionOutOfOrder):
+		return QuestionOutOfOrder, true
+	}
+	return "", false
+}
+
+// toQuiz answers the session as the contract declares it. The counts are read from the
+// questions rather than stored, and a reported question counts for neither (RF-30).
+func toQuiz(row app.QuizDetailRow) Quiz {
+	out := Quiz{
+		Id:             openapi_types.UUID(row.Quiz.ID),
+		Kind:           QuizKind(row.Quiz.Kind),
+		Status:         QuizStatus(row.Quiz.Status),
+		CreatedAt:      row.Quiz.CreatedAt,
+		RequestedCount: QuizRequestedCount(row.Quiz.RequestedCount),
+		Questions:      make([]QuizQuestion, 0, len(row.Questions)),
+	}
+	out.Subject.Id = openapi_types.UUID(row.Quiz.SubjectID)
+	out.Subject.Name = row.SubjectName
+
+	for _, q := range row.Questions {
+		question := QuizQuestion{
+			Id:        openapi_types.UUID(q.ID),
+			Position:  q.Position,
+			Statement: q.Question.Statement,
+			Reported:  q.Reported,
+			Options:   make([]QuizOption, 0, len(q.Question.Options)),
+		}
+		for _, o := range q.Question.Options {
+			question.Options = append(question.Options, QuizOption{
+				Id:    openapi_types.UUID(o.ID),
+				Label: QuizOptionLabel(o.Label),
+				Text:  o.Text,
+			})
+		}
+		if q.Answer != nil {
+			// Inside the session the explanation comes on every answered question,
+			// right or wrong, because T-12 shows it for a correct one too (door 5).
+			explanation := q.Correction.Explanation
+			question.Answer = &Answer{
+				OptionId:          openapi_types.UUID(q.Answer.OptionID),
+				IsCorrect:         q.Answer.IsCorrect,
+				AnswerKeyOptionId: openapi_types.UUID(q.Correction.AnswerKeyOptionID),
+				Explanation:       &explanation,
+				Citation: &Citation{
+					DocumentName: q.Correction.DocumentName,
+					PageNumber:   q.Correction.PageNumber,
+				},
+			}
+			out.AnsweredCount++
+			if q.Answer.IsCorrect && !q.Reported {
+				out.CorrectCount++
+			}
+		}
+		out.Questions = append(out.Questions, question)
+	}
+	return out
+}

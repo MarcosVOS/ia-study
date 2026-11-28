@@ -68,10 +68,10 @@ WHERE id = $1 FOR UPDATE;
 -- name: SetQuizPreparationStatus :exec
 UPDATE quiz_preparations SET status = $2 WHERE id = $1;
 
--- A question is unseen when no session in progress holds it (derived concept "questão
--- inédita"). The two other halves of that concept - no answer and no report - join this
--- NOT EXISTS in items 0018 and 0020, which create those tables. Oldest first, with the
--- id as the tie-breaker, so the reuse is the same on every run.
+-- A question is unseen when no session in progress holds it and nobody has answered it
+-- (derived concept "questão inédita"). The report joins this NOT EXISTS in item 0020,
+-- which creates that table. Oldest first, with the id as the tie-breaker, so the reuse
+-- is the same on every run.
 -- name: UnseenQuestions :many
 SELECT q.id, q.document_id, q.statement, q.explanation, q.cited_page_number, q.created_at
 FROM questions q
@@ -80,6 +80,7 @@ WHERE q.document_id = ANY(sqlc.arg(document_ids)::uuid[])
     SELECT 1 FROM quiz_questions qq JOIN quizzes z ON z.id = qq.quiz_id
     WHERE qq.question_id = q.id AND z.status = 'in_progress'
   )
+  AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.id)
 ORDER BY q.created_at, q.id
 LIMIT sqlc.arg(question_limit);
 
@@ -122,3 +123,88 @@ SELECT pg_notify('events', json_build_object(
   'data', json_build_object('subject_id', s.id)
 )::text)
 FROM subjects s WHERE s.id = $1;
+
+-- The reads and writes of answering (item 0018).
+
+-- One session of the student, with the name of its subject for the way back of T-09.
+-- name: QuizDetail :one
+SELECT z.id, z.kind, z.status, z.requested_count, z.created_at, s.id AS subject_id, s.name AS subject_name
+FROM quizzes z JOIN subjects s ON s.id = z.subject_id
+WHERE z.id = $1 AND s.user_id = $2;
+
+-- The questions of a session in order, each with its answer when it has one, and with
+-- the explanation and the citation only then: a question without an answer carries
+-- neither, so nobody reads the key before answering (door 4).
+-- name: QuizQuestionsOfQuiz :many
+SELECT qq.id, qq.position, q.id AS question_id, q.statement,
+  a.option_id, a.is_correct, a.answered_at,
+  (CASE WHEN a.id IS NULL THEN NULL ELSE q.explanation END)::text AS explanation,
+  (CASE WHEN a.id IS NULL THEN NULL ELSE d.name END)::text AS document_name,
+  (CASE WHEN a.id IS NULL THEN NULL ELSE q.cited_page_number END)::integer AS page_number,
+  (CASE WHEN a.id IS NULL THEN NULL ELSE
+    (SELECT o.id FROM options o WHERE o.question_id = q.id AND o.is_answer_key) END)::uuid AS answer_key_option_id
+FROM quiz_questions qq
+  JOIN questions q ON q.id = qq.question_id
+  JOIN documents d ON d.id = q.document_id
+  LEFT JOIN answers a ON a.quiz_question_id = qq.id
+WHERE qq.quiz_id = $1
+ORDER BY qq.position;
+
+-- The options of the questions of a session, in label order. is_answer_key never leaves
+-- here: the key reaches the student through the answer (door 4).
+-- name: QuizQuestionOptions :many
+SELECT qq.id AS quiz_question_id, o.id, o.label, o.text
+FROM quiz_questions qq JOIN options o ON o.question_id = qq.question_id
+WHERE qq.quiz_id = $1
+ORDER BY qq.position, o.label;
+
+-- Invariant 16: the state the answer is refused or accepted against is the one this
+-- lock holds until the transaction ends.
+-- name: LockQuizOfQuizQuestion :one
+SELECT qq.quiz_id, qq.question_id, z.status
+FROM quiz_questions qq
+  JOIN quizzes z ON z.id = qq.quiz_id
+  JOIN subjects s ON s.id = z.subject_id
+WHERE qq.id = $1 AND s.user_id = $2
+FOR UPDATE OF z;
+
+-- Invariant 14: whether that question of the session already has an answer, which is
+-- what tells "already answered" from "out of order" for the student (RF-27).
+-- name: AnswerExists :one
+SELECT EXISTS (SELECT 1 FROM answers WHERE quiz_question_id = $1);
+
+-- RF-26: the questions are answered in order, so only the first without an answer may
+-- be answered.
+-- name: FirstUnansweredQuizQuestion :one
+SELECT qq.id FROM quiz_questions qq
+WHERE qq.quiz_id = $1 AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+ORDER BY qq.position
+LIMIT 1;
+
+-- Invariant 15: the chosen option is one of the answered question's own, which the
+-- composite key also carries; this is the 422 the student reads.
+-- name: FindQuestionOption :one
+SELECT is_answer_key FROM options WHERE question_id = $1 AND id = $2;
+
+-- name: CreateAnswer :exec
+INSERT INTO answers (id, quiz_question_id, question_id, option_id, is_correct, answered_at)
+VALUES ($1, $2, $3, $4, $5, $6);
+
+-- RF-30: the session concludes when no question of it is left without an answer. It runs
+-- in the transaction that wrote the answer, so the two never disagree.
+-- name: CompleteQuizIfAnswered :execrows
+UPDATE quizzes z SET status = 'completed', completed_at = now()
+WHERE z.id = $1 AND z.status = 'in_progress'
+  AND NOT EXISTS (
+    SELECT 1 FROM quiz_questions qq
+    WHERE qq.quiz_id = $1 AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+  );
+
+-- What a wrong answer is shown: the key, why it is the key, and the PDF and page it came
+-- from (RF-29, US-15).
+-- name: QuestionCorrection :one
+SELECT o.id AS answer_key_option_id, q.explanation, d.name AS document_name, q.cited_page_number
+FROM questions q
+  JOIN documents d ON d.id = q.document_id
+  JOIN options o ON o.question_id = q.id AND o.is_answer_key
+WHERE q.id = $1;
