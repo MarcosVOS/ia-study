@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 38,
+  "next_id": 40,
   "lessons": [
     {
       "id": "L-001",
@@ -679,6 +679,42 @@
       ],
       "created": "2026-11-28T01:25:45Z",
       "last_seen": "2026-11-28T01:25:45Z"
+    },
+    {
+      "id": "L-038",
+      "key": "spec_deviation::a wrapping flex row with a full basis child is a column give the text block its own element instead of letting a line take 100 percent",
+      "text": "A wrapping flex row with a full-basis child is a column: give the text block its own element instead of letting a line take 100 percent",
+      "signal": "spec_deviation",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "quiz-preparation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C61 - web/src/lib/components/session-card.svelte:130 (web)"
+      ],
+      "created": "2026-11-28T02:08:16Z",
+      "last_seen": "2026-11-28T02:08:16Z"
+    },
+    {
+      "id": "L-039",
+      "key": "ac_gap::prove an event is emitted inside its transaction by rolling that transaction back and asserting silence per event and not once per channel",
+      "text": "Prove an event is emitted inside its transaction by rolling that transaction back and asserting silence, per event and not once per channel",
+      "signal": "ac_gap",
+      "scope": "events",
+      "status": "candidate",
+      "features": [
+        "quiz-preparation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C31 - api/internal/app/quiz/generation_test.go:567 (events)"
+      ],
+      "created": "2026-11-28T02:08:16Z",
+      "last_seen": "2026-11-28T02:08:16Z"
     }
   ]
 }

@@ -11,6 +11,7 @@
 	import { resolve } from '$app/paths';
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
 	import loader from '#lib/assets/icons/loader.svg';
+	import rotateCcw from '#lib/assets/icons/rotate-ccw.svg';
 	import type { QuizPreparation } from '#lib/api/client.js';
 
 	interface Props {
@@ -49,13 +50,15 @@
 
 <section class="session-card" data-status={status} aria-label="Sessão da disciplina">
 	{#if status === 'running'}
-		<div class="head">
-			<img class="spinning" src={loader} alt="" width="20" height="20" aria-hidden="true" />
-			<h2 class="heading-h3">Preparando a sessão…</h2>
+		<div class="text">
+			<div class="head">
+				<img class="spinning" src={loader} alt="" width="20" height="20" aria-hidden="true" />
+				<h2 class="heading-h3">Preparando a sessão…</h2>
+			</div>
+			<p class="body-m secondary" role="status">
+				As questões estão sendo geradas a partir dos seus PDFs.
+			</p>
 		</div>
-		<p class="body-m secondary" role="status">
-			{preparation.requested_count} questões estão sendo geradas a partir dos seus PDFs.
-		</p>
 		<div class="actions">
 			<a
 				class="button button-secondary"
@@ -64,8 +67,10 @@
 			>
 		</div>
 	{:else if status === 'failed'}
-		<h2 class="heading-h3 danger">Não foi possível preparar a sessão</h2>
-		<p class="body-m secondary">Nenhuma questão foi gerada. Tente de novo.</p>
+		<div class="text">
+			<h2 class="heading-h3 danger">Não foi possível preparar a sessão</h2>
+			<p class="body-m secondary">Nenhuma questão foi gerada. Tente de novo.</p>
+		</div>
 		<div class="actions">
 			<button
 				class="button button-ghost"
@@ -81,14 +86,17 @@
 				disabled={pending}
 				onclick={() => run(retry, 'Não foi possível tentar de novo')}
 			>
-				Tentar de novo
+				<img src={rotateCcw} data-icon="rotate-ccw" alt="" width="16" height="16" aria-hidden="true" />Tentar
+				de novo
 			</button>
 		</div>
 	{:else}
-		<h2 class="heading-h3">Você já respondeu tudo o que estes PDFs rendem</h2>
-		<!-- The line the variant puts under the title, which is also what says why "Refazer
-		     as que errei" is disabled until item 0023 creates the count behind it. -->
-		<p class="body-s secondary">nenhuma questão a refazer</p>
+		<div class="text">
+			<h2 class="heading-h3">Você já respondeu tudo o que estes PDFs rendem</h2>
+			<!-- The line the variant puts under the title, which is also what says why
+			     "Refazer as que errei" is disabled until item 0023 creates the count. -->
+			<p class="body-s secondary">nenhuma questão a refazer</p>
+		</div>
 		<div class="actions">
 			<button
 				class="button button-ghost"
@@ -129,19 +137,17 @@
 		border-radius: var(--radius-lg);
 	}
 
-	/* The text column of the row: the title, and the line the variant puts under it. */
-	.session-card > h2 {
-		flex: 1 1 auto;
-	}
-
-	.session-card > p {
-		flex: 1 1 100%;
-		order: 1;
+	/* The text side of the row: the title, and the line the variant puts under it. It
+	   takes the space the actions do not, and only a card too narrow for both wraps. */
+	.text {
+		display: flex;
+		flex: 1 1 320px;
+		flex-direction: column;
+		gap: var(--space-1);
 	}
 
 	.head {
 		display: flex;
-		flex: 1 1 auto;
 		align-items: center;
 		gap: var(--space-2);
 	}
@@ -157,13 +163,12 @@
 		color: var(--color-text-danger);
 	}
 
-	/* The actions sit at the right end of the row, ghost first and primary last. */
+	/* The actions sit at the right end of the same row, ghost first and primary last. */
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-3);
-		order: 2;
 		margin-left: auto;
 	}
 

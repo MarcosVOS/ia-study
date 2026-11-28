@@ -17,6 +17,18 @@ export function arrangement(root: HTMLElement): string[] {
 }
 
 /**
+ * The regions one element is composed of: its direct children, named by their own class.
+ * `arrangement` is a flat list in document order, so it cannot tell one row of two regions
+ * from the same elements stacked; a frame decides that, and this is what asserts it.
+ */
+export function regions(root: HTMLElement): string[] {
+	return [...root.children].map((el) => {
+		const named = [...el.classList].find((c) => !c.startsWith('svelte-'));
+		return named ?? el.tagName.toLowerCase();
+	});
+}
+
+/**
  * The icon the element carries, or nothing when it carries none. The name comes from
  * `data-icon`, because the bundler inlines a small SVG as a data URI and its `src` no
  * longer carries the file's name; an icon with no `data-icon` is recorded as `icon`.

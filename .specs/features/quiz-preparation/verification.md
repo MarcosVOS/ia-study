@@ -2,244 +2,213 @@
 
 **Verdict**: FAIL
 **Profile**: ui
-**Diff range**: `cffd335ae3c8cc3bc1f3dad6e306eb52ace19f60..fd25f2b` (15 commits)
-**Round**: 1 - full
+**Diff range**: `cffd335ae3c8cc3bc1f3dad6e306eb52ace19f60..db24fd8` · fix range of this round `fd25f2b..db24fd8` (3 commits)
+**Round**: 2 - scoped
 **Verifier**: independent sub-agent (author != verifier)
 
-**Proof runs at `HEAD`**, all batched per target:
+Round 1 ran at `fd25f2b` and returned 11 failing checks, 5 unproven coverage members and 4
+unmet `Test policy` rows. This round is scoped by the fix's diff and by every round-1 verdict
+that was not PASS; everything else is carried forward and says so. **Proofs re-ran in full at
+`db24fd8`.**
 
-- `go -C api test ./... -v -count=1` - exit 0, 879 `--- PASS` lines, 0 failures
+**Proof runs at `db24fd8`**, batched per target:
+
+- `go -C api test ./... -v -count=1` - exit 0, 26 packages `ok`, 548 `--- PASS`, 0 `--- FAIL`
 - `npm --prefix web test -- --run --reporter=verbose` - exit 0, 21 files, 182 tests passed
+- `npm --prefix web run lint` - exit 0 · `npm --prefix web run check` - 388 files, 0 errors
 - `make check-generated` - "Generated code is up to date."
-- `npx --yes @redocly/cli@2.71.0 lint openapi.yaml` - exit 0, "Your API description is valid"
+- `npx --yes @redocly/cli@2.71.0 lint openapi.yaml` - exit 0
 - `tests/dev/dev_env_test.sh worker_serves_quiz_preparation_queue` - PASS (Docker stack raised)
 - `tests/dev/dev_env_test.sh worker_questions_refuses_without_a_key` - PASS
 
-Four Go proofs named in `checks.md` **match no test in the tree**, and `go test -run` on a
-pattern that matches nothing exits 0, so the green suite said nothing about them. They are
-listed per check below and ranked as finding 2.
+**All 63 named Go proofs and all 31 named front-end proofs were shown to exist and to have run
+individually at `db24fd8`.** The four that matched no test in round 1 now exist and pass:
+`--- PASS: TestNotify/document_updated`, `--- PASS: TestNotify/unknown_event`,
+`--- PASS: TestNotifyQuizPreparationUpdated`, `--- PASS: TestQuizPreparationJob/last_attempt`.
 
 ## Binding sources
 
-Opened with the Figma MCP (`get_metadata` on `10:501`) until the Starter plan's daily
-allowance was reached, then with the user's Chrome on
-`https://www.figma.com/design/XDERoAhkZwIy6XKTCa31Tk/IA-Study?node-id=<id>`: each frame
-zoomed to selection and screenshotted, and each component variant read from the layers tree
-with its `Content`, `Variant`, `State` and `Show icon` properties in the right-hand panel.
+*Step 1 re-ran only where the fix touched the interface - T-06, T-07, T-08 and the frame the
+author edited. The rest is carried from `fd25f2b`.*
+
+Re-opened at `db24fd8` in the user's Chrome (the Figma MCP's Starter-plan allowance was spent
+in round 1): each frame zoomed to selection and screenshotted, and the `SessionCard` variant
+properties read from the Design panel's `Content` / `Variant` / `State` / `Show icon` fields.
 
 | Source | Opened | Contradiction | Uncovered |
 | --- | --- | --- | --- |
-| Figma `10:501` T-07 Nova sessão | yes - MCP metadata + Chrome screenshot | none | the icon clause of C44 ("including the icon of every action") is unassertable: `web/src/lib/testing/arrangement.ts:17` records kind and text only. The error notice T-07 shows when the POST is refused (`nova-sessao/+page.svelte:202`) is drawn by no frame and named by no check |
-| Figma `75:1041` T-07 nada marcado | yes - Chrome screenshot | none | - |
-| Figma `78:1083` T-07 carregando | yes - Chrome screenshot | none | the frame draws three `SkeletonRow`s of two lines plus a right-hand stub; `nova-sessao/+page.svelte:119` draws three single 24 px bars, and C45 only counts them (`nova-sessao/page.test.ts:113`) |
-| Figma `79:1134` T-07 sem PDF pronto | yes - Chrome screenshot | none | - |
-| Figma `80:1168` T-07 falha ao carregar | yes - Chrome screenshot | none | - |
-| Figma `10:588` T-08 running | yes - Chrome screenshot | **C52 and C53 both describe this state without the progress bar the frame draws between the subtitle and the note** | the progress bar; the `chevron-left` icon the frame puts inside "Voltar à disciplina" |
-| Figma `10:638` T-08 material esgotado | yes - Chrome screenshot | **C53's expected arrangement ends with `button-ghost Fechar`, a fourth control the frame does not draw - the frame draws exactly three** | the rotate icon of "Refazer as que errei" and the upload icon of "Enviar mais material" |
-| Figma `74:1008` T-08 falha na geração | yes - Chrome screenshot | none | the rotate icon the frame puts inside "Tentar de novo" |
-| Figma `9:334` T-06 Disciplina | yes - Chrome screenshot | **C65 asserts "Nova sessão" is the screen's primary action; the frame draws it as a Secondary button carrying a `+` icon** | the `+` icon of "Nova sessão" |
-| Figma `31:1333` T-06 sem PDFs | yes - Chrome screenshot | none | - |
-| Figma `16:908` M-04 Sessão em andamento | yes - Chrome screenshot | none | - |
-| Figma `0:1` `SessionCard` set - `In progress`, `Preparing`, `Failed`, `Exhausted` (`83:1276`) | yes - Chrome; each variant's children and Button properties read from the layers tree | **C61's expected arrangement spells the `Preparing` variant as the code does - `h2 Preparando a sessão` / `p 10 questões estão sendo geradas…` - where the variant draws the title `Preparando a sessão…` and the meta `As questões estão sendo geradas a partir dos seus PDFs.`** | **the arrangement of the card: every variant is one 880x92 row (`Icon?` · `Text{Title, Meta}` · `Spacer` · actions right-aligned); `session-card.svelte:117` composes a column.** No check reaches nesting, because `arrangement()` returns a flat document-order list |
+| Figma `74:1008` T-08 falha na geração - **edited by the author this round** | yes - verified at `db24fd8` | none - the frame now draws the mark, "Não foi possível preparar a sessão" and only Primary "Tentar de novo" with its rotate icon, and `preparando/+page.svelte:157-167` renders exactly that | - |
+| Figma `10:588` T-08 running | yes - verified at `db24fd8`; unchanged | none - the bar is drawn and is now rendered | - (the frame draws the bar part-filled and the code renders it indeterminate, which is the honest reading: the generation reports no fraction, and the code says so at `preparando/+page.svelte:116-119`. Recorded as an accepted deviation, not a gap) |
+| Figma `10:638` T-08 material esgotado | yes - verified at `db24fd8`; unchanged | none - three controls, no "Fechar", and the rotate and upload icons are now rendered | the "(12)" the frame puts in the primary's label, which item 0023 owns (plan `Out of scope`) |
+| Figma `9:334` T-06 Disciplina | yes - verified at `db24fd8`; unchanged | none - "Nova sessão" is now secondary with the plus | **the session block the frame draws as one row: title, line and bar at the left, the actions at the right end of the same row** |
+| Figma `78:1083` T-07 carregando | yes - verified at `db24fd8`; unchanged | none - each waiting row now has the name, the shorter line beneath it and the page-count stub at the right (`nova-sessao/+page.svelte:342-372`) | - |
+| Figma `0:1` `SessionCard` set - `Status=Failed` primary button, node `6:188` | yes - verified at `db24fd8`: `Variant: Primary`, `State: Default`, `Label: Tentar de novo`, **`Show icon: on`, `Icon: rotate-ccw`** | **C61's expected arrangement records that button with no icon (`web/src/lib/components/session-card.test.ts:52` - `'button-primary Tentar de novo'`), and `session-card.svelte:76-83` renders none** | **the card's arrangement in every variant**; **the `Preparing` meta line, which the variant fixes as "As questões estão sendo geradas a partir dos seus PDFs."** |
+| Figma `10:501`, `75:1041`, `79:1134`, `80:1168`, `31:1333`, `16:908`, and the `In progress` / `Preparing` / `Exhausted` variants | carried from `fd25f2b` - opened and enumerated element by element there | none | - |
 
-Enumerated per screen and confirmed against a check, in document order:
+**The one composition finding that survives, measured rather than argued.** The design draws
+every `SessionCard` variant as a single 880x92 row: the text block at the left, a `Spacer`, the
+actions right-aligned at the end of that row - visible in `9:334` and in all four variants on
+`0:1`. The fix replaced `flex-direction: column` with a wrapping row, but
+`session-card.svelte:130-133` gives the meta line `flex: 1 1 100%`, so it can never share a
+line, and `.actions` at `order: 2` is pushed below it. Rendering the exact rules of
+`session-card.svelte:119-168` at the design's 880px width in Chromium and measuring each child
+against the card's own box:
 
-- **T-07 `10:501`**: back link (chevron + subject name) · `h1 Nova sessão` · card{`h2 De quais PDFs?` · Ghost "Desmarcar todos" right-aligned on the same row · three PDF rows of checkbox+name with the page count right-aligned · counter "3 de 3 PDFs" · divider · `h2 Quantas questões?` · radios 5/10/20 with 10 selected} · footer{Ghost "Cancelar" · Spacer · Primary "Criar sessão (10)"}, the footer **outside** the card. Every element has a check (C43, C44, C49, C50, C51); no action carries an icon in the frame, and none does in the code.
-- **T-07 `75:1041`**: identical, with the three boxes unchecked, the toggle reading "Marcar todos", the counter "0 de 3 PDFs", and "marque pelo menos um PDF" immediately left of a disabled "Criar sessão (10)" - C47, C49.
-- **T-07 `78:1083`**: back link · `h1` · card{3 skeleton rows · "Carregando os PDFs"}, **and nothing else of the card** - C45 (see Uncovered).
-- **T-07 `79:1134`**: dashed `EmptyState`{book icon · "Envie um PDF antes de criar uma sessão." · "As questões são tiradas dos PDFs da disciplina." · Primary "Ir para a disciplina"} - C46.
-- **T-07 `80:1168`**: danger Notice "Não foi possível carregar" · Primary "Tentar de novo", with no card - C48.
-- **T-08 `10:588`**: back link · card{spinner mark · `Preparando 10 questões` · `a partir de 3 PDFs. Leva alguns segundos.` · **progress bar** · the leave note · Secondary "Voltar à disciplina" with a chevron} - C52, C53; the bar and the icon are the gap.
-- **T-08 `10:638`**: back link · card{amber mark · title · Primary "Refazer as que errei (12)" + rotate icon · Secondary "Escolher outros PDFs" · Secondary "Enviar mais material" + upload icon} - C53, C55; no "Fechar" and no meta line are drawn.
-- **T-08 `74:1008`**: back link · card{amber mark · "Não foi possível preparar a sessão" · Primary "Tentar de novo" + rotate icon · link "Fechar"} - C56.
-- **T-06 `9:334`**: session block · "Praticar"{Secondary "+ Nova sessão" · Secondary "↻ Refazer as que errei (12)" - item 0023 · "Histórico de sessões" - item 0022} · PDFs - C60, C61, C65, C69.
-- **T-06 `31:1333`**: title + kebab + dashed invitation only; no session block, no "Praticar", no PDF header - C69.
-- **M-04 `16:908`**: `h2 Já existe uma sessão em andamento` · `p Faltam 6 de 10 questões. Retome ou encerre antes de criar outra.` · full-width Primary "Retomar sessão" · full-width Secondary "Encerrar e criar outra" · centred link "Cancelar" - C67, matched exactly.
-- **`SessionCard` variants**: `Preparing` = `Icon` · `Text{Preparando a sessão… / As questões estão sendo geradas a partir dos seus PDFs.}` · `Spacer` · Secondary "Acompanhar" (no icon). `Failed` = `Text{Não foi possível preparar a sessão / Nenhuma questão foi gerada. Tente de novo.}` · `Spacer` · Ghost "Fechar" · Primary "Tentar de novo" + rotate icon. `Exhausted` (`83:1276`) = `Text{Você já respondeu tudo o que estes PDFs rendem / nenhuma questão a refazer}` · `Spacer` · Ghost "Fechar" · Secondary "Escolher outros PDFs" · Primary disabled "Refazer as que errei". The code matches every label, the variant kinds and the in-row order; it does not match the row arrangement, and it rewrites the `Preparing` meta line.
+| Variant | card height | `h2` / `.head` | `p` | `.actions` |
+| --- | --- | --- | --- | --- |
+| `exhausted` | **154px** (design: 92px) | top 25, left 25, w 830 | top 57, left 25, w 830 | **top 89**, left 411, w 444 |
+| `running` | **154px** (design: 92px) | top 25, left 25, w 830 | top 57, left 25, w 830 | **top 89**, left 729, w 126 |
 
-No blanket exemption was found in `checks.md`; spacing, colour and type weight were left out
-per screen, which the enumeration above replaces for everything a selector reaches.
+Three flex lines, not one. `margin-left: auto` right-aligns the actions *within their own
+line*, which is why they sit at left 411 / 729 - and 64px below the text rather than beside it.
+The component's own comment says "the card growing taller only when it must wrap"; the
+`flex-basis: 100%` makes it wrap unconditionally, at every width.
 
 ## Checks
 
+*Thirty-seven rows re-judged at `db24fd8` - the eleven that failed in round 1, the new C76, and
+every check whose file the fix touched. Thirty-nine carried from `fd25f2b` with their round-1
+citations; every one of their proofs re-ran green at `db24fd8`.*
+
+### Re-judged - verified at `db24fd8`
+
 | Check | Claim | Proof run | Evidence | Result |
 | --- | --- | --- | --- | --- |
-| C1 | `202` with `running`, the count and the two ids | `go -C api test ./internal/adapters/in/http -run 'TestCreateQuizPreparation/accepted'` exit 0 | `api/internal/adapters/in/http/quiz_preparations_test.go:134` - `if r.code != 202`; `:137` - `checkPreparationBody(…, "running", 10, first, second.ID)` | PASS |
-| C2 | one row, two chosen PDFs, one job; a failed transaction leaves none | `go -C api test ./internal/app/quiz -run 'TestPrepare/writes_the_row_and_the_job'` and `/a_failed_transaction_leaves_nothing` exit 0 | `api/internal/app/quiz/quiz_test.go:143` - `count(… river_job WHERE kind='quiz.prepare' AND queue='quiz_preparation' …) != 1`; `:157` - `count(… quiz_preparations …) != 0` after the queue refused | PASS |
-| C3 | `409 quiz_in_progress`, no row, no job | `… -run 'TestCreateQuizPreparation/quiz_in_progress'` exit 0 | `quiz_preparations_test.go:179` - `checkProblem(…, 409, QuizInProgress)`; `:181` - `preparations of the subject … want 0` | PASS |
-| C4 | `409 quiz_preparation_running`, no row, no job | `… -run 'TestCreateQuizPreparation/preparation_running'` exit 0 | `quiz_preparations_test.go:162` - `checkProblem(…, 409, QuizPreparationRunning)`; `:169` - `jobs created by the refused request … want 0` | PASS |
-| C5 | `failed` and `exhausted` each replaced by the next preparation | `go -C api test ./internal/app/quiz -run 'TestPrepare/replaces_the_old_notice'` exit 0 | `quiz_test.go:193` - `count(… WHERE id = $1 /* old */) != 0`; `:196` - the new row `status='running' AND requested_count=5` | PASS |
-| C6 | four unusable `document_id`s each `422` with `document_ids` | `… -run 'TestCreateQuizPreparation/document_ids_refused'` exit 0 | `quiz_preparations_test.go:210` - `checkProblem(…, 422, ValidationFailed)`; `:211` - `FieldError{Field:"document_ids", Code:Required}`, table-driven over processing, rejected, another subject's, nobody's | PASS |
-| C7 | empty `document_ids` -> `422` | `… -run 'TestCreateQuizPreparation/no_document'` exit 0 | `quiz_preparations_test.go:224` - `checkPreparationFields(…, FieldError{Field:"document_ids", Code:Required})` | PASS |
-| C8 | 0/1/7/15/21 refused, 5/10/20 accepted | `… -run 'TestCreateQuizPreparation/requested_count'` exit 0 | `quiz_preparations_test.go:234` - `FieldError{Field:"requested_count", Code:InvalidFormat}`; `:245` - `r.code != 202` for 5, 10 and 20 | PASS |
-| C9 | another student's and nobody's subject -> `404` | `… -run 'TestCreateQuizPreparation/not_found'` exit 0 | `quiz_preparations_test.go:265` - `checkProblem(…, 404, NotFound)` over both ids | PASS |
-| C10 | two together leave one row, one `202` one `409` | `go -C api test ./internal/app/quiz -run 'TestPrepareRaces'` exit 0 (`forced_interleaving`, `two_requests_together`) | `api/internal/app/quiz/quiz_test.go:209-211` - the two subtests; the interleaving is forced by holding the subject row, per L-020 | PASS |
-| C11 | both unique indexes refuse the second row | `go -C api test ./migrations -run 'TestQuizzesMigrationIndexes/invariant_8'`, `…Constraints/preparation`, `…Constraints/session` exit 0 | `api/migrations/quizzes_test.go:168` - `slices.Equal(got, want)` over `quiz_preparations (subject_id) unique` and `quizzes (subject_id) unique WHERE ((status = 'in_progress'::text))`; `:253` - `refusedBy(…, "quiz_preparations_subject_id_key")`; `:337` - `refusedBy(…, "quizzes_subject_id_in_progress_key")` | PASS |
-| C12 | both new operations `404` for another student, from the contract | `go -C api test ./internal/adapters/in/http -run 'TestContractIsolation'` exit 0 | `api/internal/adapters/in/http/subjects_test.go:874` - `checkProblem(key+" with another student's id", r, 404, NotFound)` walking `operations(t)`; `:830` - `"quiz_preparation_id": hisPreparation`; `:878` - `found < 7` guards that the new routes are walked | PASS |
-| C13 | 12 held, 10 asked: no provider call | `go -C api test ./internal/app/quiz -run 'TestRun/reuses_without_generating'` exit 0 | `api/internal/app/quiz/generation_test.go:216` - `len(calls) != 0` -> "want none"; `:221` - `len(got) != 10` | PASS |
-| C14 | 4 held, 10 asked: asks for 6, sends the 4 statements | `… -run 'TestRun/asks_only_for_the_difference'` exit 0 | `generation_test.go:264` - `calls[0].Count != 6`; `:268` - `len(calls[0].ExistingStatements) != 4` | PASS |
-| C15 | oldest first, id as tie-breaker | `… -run 'TestRun/reuses_the_oldest_first'` exit 0 | `generation_test.go:245` - `!slices.Equal(got, reusable[:5])` | PASS |
-| C16 | 400.000-char budget, every PDF contributes, one call per PDF | `… -run 'TestGenerationInput/cuts_at_the_budget'`, `/every_document_contributes`, `/one_call_per_document` exit 0 | `generation_test.go:710` - `len(calls) != 3` "want one per chosen PDF (door 7)"; `:746` - `len(call.Material.Pages) == 0`; `:773` - `sent > appquiz.MaterialBudget` | PASS |
-| C17 | six malformed shapes discarded, a well-formed one kept | `… -run 'TestValidate'` exit 0 | `generation_test.go:639` - `domain.Usable(c.q, 3) != c.want`, table-driven over 3 options, 5 options, no key, two keys, blank explanation, page outside the PDF (plus 5 more rows) | PASS |
-| C18 | one transaction writes all and deletes the preparation; a failed last write leaves it `running` | `… -run 'TestRun/creates_the_session_in_one_transaction'`, `/a_failed_write_leaves_the_preparation_running` exit 0 | `generation_test.go:441` - preparation is `"gone"`; `:454` - `sessions left … want 0`; `:460` - `the preparation is %q, want it still running` | PASS |
-| C19 | positions 1..n dense; the DB refuses a repeat | `… -run 'TestRun/positions_are_dense'`, `go -C api test ./migrations -run 'TestQuizzesMigrationIndexes/positions_are_deferred'` exit 0 | `generation_test.go:340` - `!slices.Equal(positions, []int{1,2,3,4,5})`; `api/migrations/quizzes_test.go:190` - `slices.Equal` over `quiz_questions_quiz_id_position_key deferrable initially-deferred` | PASS |
-| C20 | 4 available, 10 asked: 4 questions, `requested_count` stays 10 | `… -run 'TestRun/fewer_than_asked'` exit 0 | `generation_test.go:296` - `n != 4`; `:302` - `count(… requested_count = 10) != 1` | PASS |
-| C21 | nothing unseen -> `exhausted`, no `quizzes` row | `… -run 'TestRun/exhausted'` exit 0 | `generation_test.go:321` - `the preparation is %q, want exhausted`; `:324` - `sessions created … want 0` | PASS |
-| C22 | the primary is abandoned at 30 s / 60 s / 120 s "with the clock controlled by the test" | `go -C api test ./internal/adapters/out/ai -run 'TestFailover/deadline'`, `/deadline_applies_to_each_provider` exit 0 | `api/internal/adapters/out/ai/failover_test.go:99` - `deadline := 50 * time.Millisecond`; `:114` - `elapsed > 2*time.Second`; `:121` - `deadline := 300 * time.Millisecond`. **Neither 30 s, 60 s nor 120 s appears, and the clock is the real one** | FAIL - precision gap |
-| C23 | the three deadlines come from one table; an unknown count is refused | `go -C api test ./internal/app/quiz -run 'TestDeadlines'` exit 0 | `generation_test.go:688` - `Deadline(c.count) … want %v` over `{5,30s} {10,60s} {20,120s}`; `:695` - `Deadline(count)` answered no error for 0/1/7/15/21 | PASS |
-| C24 | a primary error is followed by the fallback in the same attempt | `… -run 'TestFailover/primary_error'` exit 0 | `failover_test.go:88` (`primary_error`) - the result's `Usage.Model` is the fallback's and the fallback's questions are returned | PASS |
-| C25 | the job is retried and the third attempt leaves it `failed` | `go -C api test ./internal/app/quiz -run 'TestRun/both_providers_fail'` exit 0; **`go -C api test ./internal/adapters/in/jobs -run 'TestQuizPreparationJob/last_attempt'` matches no test** | `generation_test.go:404` - `the preparation is %q after an attempt that is not the last, want running`; `:412` - `want failed`. **No assertion anywhere ties the retry count to the job: `rg 'TestQuizPreparationJob'` over `api/` returns nothing; the retry to `failed` is only exercised incidentally by `api/internal/adapters/in/jobs/quizzes_test.go:289`** | FAIL - named proof does not exist |
-| C26 | a gone or non-`running` preparation finishes the job writing nothing | `… -run 'TestRun/preparation_gone'`, `/preparation_not_running` exit 0 | `generation_test.go:477` - `the provider was called for a preparation that no longer exists`; `:498` - the same for one that had already ended | PASS |
-| C27 | a deleted PDF has its questions discarded | `… -run 'TestRun/a_chosen_pdf_was_deleted'` exit 0 | `generation_test.go:523` - `questions of the deleted PDF: %d, want none`; `:528` - `session questions of another PDF … want 0` | PASS |
-| C28 | no transaction open while the generator runs | `… -run 'TestRun/holds_no_transaction_while_generating'` exit 0 | `generation_test.go:552` - the call's own `UPDATE subjects …` must succeed, else `the subject's row was held during the call`; `:558` - the same read on `quiz_preparations` | PASS |
-| C29 | the session records the model, the tokens and the cost, the fallback's when it answered | `… -run 'TestRun/records_the_ai_usage'`, `/records_the_fallback_model` exit 0 | `generation_test.go:361` - `model != "claude-haiku-5-5" \|\| in != 100 \|\| out != 200 \|\| cost != 0.0012`; `:383` - `model != "gpt-6.2-sol"` | PASS |
-| C30 | the four AI columns move together and only on `new` | `go -C api test ./migrations -run 'TestQuizzesMigrationConstraints/ai_usage'` exit 0 | `api/migrations/quizzes_test.go:298` - `refusedBy(…, "quizzes_ai_usage_moves_together")`; `:303` - `refusedBy(…, "quizzes_ai_usage_only_on_new")`; `:309` and `:312` - a `new` with the four filled and a `new` with the four null are accepted | PASS |
-| C31 | each of the three endings emits `quiz_preparation.updated`; a rollback emits nothing | `go -C api test ./internal/app/quiz -run 'TestRun/notifies_each_ending'` exit 0; **`go -C api test ./internal/app/events -run 'TestNotifyQuizPreparationUpdated'` matches no test** | `generation_test.go:605` - `!strings.Contains(n.Payload, "quiz_preparation.updated") \|\| !strings.Contains(n.Payload, e.subjectID.String())`, over created/exhausted/failed. **The rollback half has no assertion, and the only `TestNotify*` in the tree is `TestNotifyDocumentUpdated` at `api/internal/adapters/out/postgres/listener_test.go:128`** | FAIL - named proof does not exist, rollback half unproven |
-| C32 | the DEV worker of questions serves only `quiz_preparation` with 10 slots and refuses to start with no key | `tests/dev/dev_env_test.sh worker_serves_quiz_preparation_queue` PASS; `… worker_questions_refuses_without_a_key` PASS; `go -C api test ./internal/config -run 'TestLoadWorker/quiz_preparation_needs_a_provider_key'` exit 0 | `tests/dev/dev_env_test.sh:1322` - `case ",$queues," in *,quiz_preparation,*`; `:1328` - `[ "$slots" = 10 ]`; `:1339` - the worker started with `ANTHROPIC_API_KEY=` must exit non-zero; `api/internal/config/config_test.go:171` - `c.AI != want` | PASS |
-| C33 | `Subject.quiz_preparation` carries id, status, count, ids | `go -C api test ./internal/adapters/in/http -run 'TestGetSubject/with_a_preparation'` exit 0 | `api/internal/adapters/in/http/subjects_test.go:648` - `p.Id.String() != prep \|\| string(p.Status) != status \|\| int(p.RequestedCount) != 20`; `:651` - `p.DocumentIds[0].String() != doc`, over `running`/`failed`/`exhausted` | PASS |
-| C34 | `quiz_in_progress` carries id, kind and the three counts | `… -run 'TestGetSubject/with_a_session'` exit 0 | `subjects_test.go:681` - `p.Id.String() != quizID \|\| p.Kind != "new"`; `:686` - `p.QuestionCount != 3 \|\| p.AnsweredCount != 0 \|\| p.RemainingCount != 3` | PASS |
-| C35 | the counts are the session's own, not the subject's | `go -C api test ./internal/adapters/out/postgres -run 'TestSubjectQuizCounts/counts_the_session_not_the_subject'` exit 0 | `api/internal/adapters/out/postgres/quizzes_test.go:87-120` - two sessions in one subject holding 3 and 2 of the same 5 questions, then `FindSubjectQuizInProgress` must answer 2 | PASS |
-| C36 | both fields null with neither | `… -run 'TestGetSubject/with_neither'` exit 0 | `subjects_test.go:617` - `got.QuizInProgress != nil \|\| got.QuizPreparation != nil`; `:627` - the body contains `"quiz_in_progress":null` | PASS |
-| C37 | `quiz_count` counts every status of that subject only | `… -run 'TestSubjectQuizCounts/counts_every_status'` exit 0 | `quizzes_test.go:83` - `row.QuizCount != 2` with a third session of another subject seeded at `:73` | PASS |
-| C38 | `has_quiz_in_progress` over the five cases | `go -C api test ./internal/adapters/in/http -run 'TestListSubjects/has_quiz_in_progress'` exit 0 | `subjects_test.go:413` - `got != c.want`, table-driven over session, running, failed, exhausted, neither | PASS |
-| C39 | `204` and the row removed; a second close `404` | `… -run 'TestDeleteQuizPreparation/closes_the_notice'` exit 0 | `quiz_preparations_test.go:288` - `r.code != 204`; `:291` - `rows left … want 0`; `:295` - `checkProblem("closing it twice", …, 404, NotFound)` | PASS |
-| C40 | closing a `running` one answers `409` and keeps it | `… -run 'TestDeleteQuizPreparation/running'` exit 0 | `quiz_preparations_test.go:306` - `checkProblem(…, 409, QuizPreparationRunning)`; `:308` - `rows left … want the preparation kept` | PASS |
-| C41 | another student's and nobody's id -> `404` | `… -run 'TestDeleteQuizPreparation/not_found'` exit 0 | `quiz_preparations_test.go:320` - `checkProblem(…, 404, NotFound)`; `:325` - his row is kept | PASS |
-| C42 | the generated server and types match, and the contract lints | `make check-generated` -> "Generated code is up to date."; `npx @redocly/cli@2.71.0 lint openapi.yaml` exit 0 | `scripts/check-generated.sh:1` - the script run at `HEAD`; redocly: "openapi.yaml: validated in 29ms" | PASS |
-| C43 | three ready PDFs checked, page counts, "3 de 3 PDFs", 10 among 5/10/20 | `npm --prefix web test -- -t "T-07 opens with every ready PDF chosen and 10 questions"` passed (reporter line shown) | `web/src/routes/(app)/disciplinas/[subject_id]/nova-sessao/page.test.ts:73` - `expect(boxes).toHaveLength(3)`; `:78` - `getByText('3 de 3 PDFs')`; `:82` - `amounts.map(r => r.value)).toEqual(['5','10','20'])`; `:83` - checked is `'10'` | PASS |
-| C44 | T-07's arrangement "including the icon of every action" is frame `10:501`'s | `npm --prefix web test -- -t "T-07 is arranged as the design draws it"` passed | `nova-sessao/page.test.ts:94` - `expect(arrangement(body)).toEqual([…])`. **`web/src/lib/testing/arrangement.ts:17` returns kind + text only, so no icon is asserted; the list also drops the PDF rows, the legend and the radios** | FAIL - precision gap on the icon clause |
-| C45 | waiting rows and no PDF list while reading | `npm --prefix web test -- -t "T-07 waits for the PDFs"` passed | `nova-sessao/page.test.ts:113` - `container.querySelectorAll('.waiting-row')).toHaveLength(3)`; `:114` - `queryByRole('checkbox')).toBeNull()` | PASS |
-| C46 | the empty state and the processing line | `-t "T-07 asks for a PDF before a session"`, `-t "T-07 says to wait for the processing"` passed | `nova-sessao/page.test.ts:123` - `findByText('Envie um PDF antes de criar uma sessão.')`; `:132` - `getByText(/espere o processamento terminar/)` | PASS |
-| C47 | "Criar sessão" disabled with the hint; checking one enables it | `-t "T-07 refuses to create a session with no PDF"` passed | `nova-sessao/page.test.ts:142` - `expect(confirm.disabled).toBe(true)`; `:143` - `getByText('marque pelo menos um PDF')`; `:148` - enabled again | PASS |
-| C48 | a failed read shows the notice and a retry that re-reads | `-t "T-07 reports a read that failed"` passed | `nova-sessao/page.test.ts:158` - `alert.textContent).toContain('Não foi possível carregar')`; `:161` - the retry brings the list back | PASS |
-| C49 | "Desmarcar todos" / "Marcar todos", each press switching every row | `-t "T-07 marks and unmarks every PDF"` passed | `nova-sessao/page.test.ts:169` - `checkboxes().some(b => b.checked)).toBe(false)`; `:173` - `.every(b => b.checked)).toBe(true)` | PASS |
-| C50 | the count in the label; confirming posts and goes to T-08 | `-t "T-07 carries the chosen count into the button"`, `-t "T-07 creates the preparation and goes to T-08"` passed | `nova-sessao/page.test.ts:180` - `'Criar sessão (20)'`; `:210` - `body.requested_count).toBe(20)`; `:213` - `goto` called with `/disciplinas/${subjectId}/preparando` | PASS |
-| C51 | processing and rejected PDFs absent, ready present | `-t "T-07 lists only the ready PDFs"` passed | `nova-sessao/page.test.ts:224` - `toHaveLength(3)`; `:225-226` - `queryByText('aula-09.pdf')`/`('aula-08.pdf')).toBeNull()` | PASS |
-| C52 | `running` shows the title, **the loader, the progress bar** and the leave note | `npm --prefix web test -- -t "T-08 says what is being prepared"` passed | `preparando/page.test.ts:63-66` - the heading, `'a partir de 3 PDFs'`, `/Você pode sair desta tela/` and the link. **No assertion names the loader or the progress bar, and `rg -i progress web/src` finds none in `preparando/+page.svelte`: `:114-131` renders mark, `h1`, two `p` and the link. Frame `10:588` draws the bar** | FAIL - the element is absent and unasserted |
-| C53 | T-08's arrangement is `10:588` and `10:638`, "each in document order with its icons" | `-t "T-08 is arranged as the design draws it"` passed | `preparando/page.test.ts:74-80` - the `running` list, **which omits the progress bar `10:588` draws**; `:87-95` - the `exhausted` list, **which ends in `'button-ghost Fechar'`, a control `10:638` does not draw**; no icon is asserted anywhere | FAIL - contradicts both frames |
-| C54 | **when the event says** a session was created, T-08 goes to T-06 | `-t "T-08 follows the session that was created"` passed | `preparando/page.test.ts:101` - `stubFetch(json(200, subject({ quiz_in_progress: session })))` then `:104` - `goto` with `/disciplinas/${subjectId}`. **The transition is driven by the first read, not by an event; no `source.send('quiz_preparation.updated', …)` appears in this test** | FAIL - the proof does not exercise the claim |
-| C55 | `exhausted` shows the sentence and the three exits, the first disabled with its line | `-t "T-08 offers three ways out of exhausted material"` passed | `preparando/page.test.ts:116` - `refazer.disabled).toBe(true)`; `:117` - `getByText('nenhuma questão a refazer')`; `:118`,`:121` - the two hrefs | PASS |
-| C56 | `failed` shows the sentence and a retry posting the same ids and count | `-t "T-08 reports a generation that failed"`, `-t "T-08 tries the same preparation again"` passed | `preparando/page.test.ts:129` - the heading; `:152` - `body.document_ids).toEqual(documentIds)`; `:153` - `body.requested_count).toBe(20)` | PASS |
-| C57 | "Escolher outros PDFs" goes to T-07 | `-t "T-08 goes back to choosing PDFs"` passed | `preparando/page.test.ts:162` - `getAttribute('href')).toBe('/disciplinas/${subjectId}/nova-sessao')` | PASS |
-| C58 | "Enviar mais material" goes to T-06 | `-t "T-08 goes back to the subject for more material"` passed | `preparando/page.test.ts:171` - `getAttribute('href')).toBe('/disciplinas/${subjectId}')` | PASS |
-| C59 | T-08 reads the subject once on every connection | `-t "T-08 reads the subject on every connection"` passed | `preparando/page.test.ts:200-202` - `connectChannel()` then the exhausted heading and `sent.length >= 2` | PASS |
-| C60 | `running` shows "preparando a sessão" with the shortcut to T-08 | `npm --prefix web test -- -t "T-06 shows the preparation under way"` passed | `web/src/routes/(app)/disciplinas/[subject_id]/page.test.ts:1357` - `block.dataset.status).toBe('running')`; `:1359` - the "Acompanhar" href | PASS |
-| C61 | the block uses the `SessionCard` variant of each state | `-t "SessionCard draws each state as the design draws it"` passed | `web/src/lib/components/session-card.test.ts:69` - `block.dataset.status`; `:71` - `arrangement(block)).toEqual(c.arranged)`. **The expected list for `running` is `['h2 Preparando a sessão', 'p 10 questões estão sendo geradas…', 'button-secondary Acompanhar']`, where the variant draws `Preparando a sessão…` and `As questões estão sendo geradas…`; and the flat list cannot see that `session-card.svelte:117` lays the card out as a column where every variant is one row** | FAIL - contradicts the variant's copy, and the arrangement is unreachable |
-| C62 | a `failed` preparation reaches an open T-06 without a reload | `-t "T-06 hears the preparation fail"` passed | `page.test.ts:1381` - the block contains `'Não foi possível preparar a sessão'`; `:1386` - `loadPage` was not called. (Screen-level only: the frame is injected by the stubbed EventSource; the server-side gap is carried on C74) | PASS |
-| C63 | an `exhausted` preparation shows the same exits | `-t "T-06 hears the material run out"` passed | `page.test.ts:1403` - `getByRole('button', {name:'Refazer as que errei'})`; `:1405-1406` - "Escolher outros PDFs" and "Fechar" | PASS |
-| C64 | "Fechar" deletes the preparation; a failed delete keeps the notice | `-t "T-06 closes the preparation notice"`, `-t "T-06 reports a notice it could not close"` passed | `page.test.ts:1420` - the region is gone; `:1425` - the DELETE path is `/api/quiz_preparations/…`; `:1440` - `alert.textContent).toContain('Não foi possível fechar')`; `:1442` - the region is still there | PASS |
-| C65 | with neither, "Nova sessão" goes to T-07 and **is the screen's primary action** | `-t "T-06 leads to a new session"` passed | `page.test.ts:1453` - `expect(action.className).toContain('button-primary')`; `:1454` - the href. **Frame `9:334` draws "Nova sessão" as a Secondary button carrying a `+` icon, and `[subject_id]/+page.svelte:489` renders `button-primary` with no icon** | FAIL - the check states the opposite of the binding frame |
-| C66 | M-04's "sendo preparada" variant offers "Acompanhar" and "Cancelar", route never called | `-t "M-04 offers to follow the preparation"` passed | `page.test.ts:1471-1476` - `arrangement(dialog)).toEqual(['h2 A sessão está sendo preparada', 'p …', 'button-primary Acompanhar', 'button-ghost Cancelar'])`; `:1478` - no POST. The variant is undrawn, so `docs/wireframes.md` M-04 governs | PASS |
-| C67 | M-04's in-progress variant is composed as frame `16:908` draws it | `-t "M-04 names what is left of the session"` passed | `page.test.ts:1495-1500` - `['h2 Já existe uma sessão em andamento', 'p Faltam 6 de 10 questões. Retome ou encerre antes de criar outra.', 'button-primary Retomar sessão', 'button-secondary Encerrar e criar outra', 'button-ghost Cancelar']`; `:1501` - "Cancelar" holds focus. Matches the frame element for element | PASS |
-| C68 | M-02's sentence counts the sessions from `quiz_count` | `-t "M-02 counts what the delete takes"` passed | `web/src/lib/components/delete-subject-modal.test.ts:39` - `expect(said()).toContain('Vão sumir 5 PDFs e 8 sessões')` over the five count pairs. (The waiting-line half of the claim is asserted by `:53` in a different test of the same file) | PASS |
-| C69 | no PDF -> no "Praticar" block; it appears once a PDF is there | `-t "T-06 holds back Praticar until a PDF is there"` passed | `page.test.ts:1511` - `queryByRole('heading', {name:'Praticar'})).toBeNull()`; `:1517` - it is there | PASS |
-| C70 | the duration is recorded labelled by requested count | `go -C api test ./internal/adapters/in/jobs -run 'TestMetrics/duration'` exit 0 | `api/internal/adapters/in/jobs/quizzes_test.go:263` - `unit != "s"`; `:268` - `counts["5"] != 1`; `:271` - `sums["5"] <= 0` | PASS |
-| C71 | the counter records `created`, `failed` **and `exhausted`**, by value | `… -run 'TestMetrics/result'` exit 0 | `quizzes_test.go:283` - `got["created"] != 1`; `:296` - `got["failed"] != 1 \|\| got["created"] != 0`. **No assertion anywhere records an `exhausted` observation on `PreparationResultMetric`** | FAIL - 2 of the 3 values proven |
-| C72 | a provider call records tokens and cost inside a child span of the job | `… -run 'TestMetrics/tokens_and_cost'`, `/span_is_a_child_of_the_job` exit 0 | `quizzes_test.go:300-369` - the two subtests, asserting the `ai.*` span attributes and the parent/child relation against the `tracetest` exporter | PASS |
-| C73 | no log line or span attribute carries page text, prompt or answer | `go -C api test ./internal/adapters/in/http -run 'TestSecretsNotInTelemetry'` and `./internal/adapters/in/jobs -run 'TestPreparationKeepsTheMaterialOutOfTelemetry'` exit 0 | `quizzes_test.go:377` - `strings.Contains(s.stdout.String(), secret)`; `:381` - every span attribute checked for `"texto da página"` | PASS |
-| C74 | the hub still delivers `document.updated`, **delivers `quiz_preparation.updated`**, and refuses an unknown name | **`go -C api test ./internal/app/events -run 'TestNotify/document_updated'` and `-run 'TestNotify/unknown_event'` match no test** (`rg 'func TestNotify' api/` -> only `TestNotifyDocumentUpdated` in `adapters/out/postgres`) | `api/internal/app/events/events.go:83` - `if n.Event != DocumentUpdated { return fmt.Errorf("the notification carries the unknown event %q", n.Event) }`; `api/internal/app/events/events_test.go:60` - `"unknown event": …"event":"quiz_preparation.updated"…` is listed among the payloads the hub must **refuse**. `git log cffd335..HEAD -- api/internal/app/events/` is empty: the package was never touched | FAIL - the behaviour is the opposite of the claim, and neither proof exists |
-| C75 | the list still answers `400 invalid_cursor` and `200` for a valid one | `go -C api test ./internal/adapters/in/http -run 'TestListSubjects/invalid_cursor'` exit 0 | `subjects_test.go:430` - `checkProblem(label, r, 400, InvalidCursor)` over four malformed cursors | PASS |
+| C22 | the primary is abandoned at the deadline given to the call; the three values are C23's claim | `go -C api test ./internal/adapters/out/ai -run 'TestFailover/deadline'`, `/deadline_applies_to_each_provider` exit 0 | `api/internal/adapters/out/ai/failover_test.go:99` - `deadline := 50 * time.Millisecond`; `:114` - `elapsed > 2*time.Second`; `:121`,`:131` - the fallback answers inside its own deadline. The claim was corrected to the mechanism, which is what these assert | PASS |
+| C23 | the table holds 30 s / 60 s / 120 s and refuses an unknown count | `go -C api test ./internal/app/quiz -run 'TestDeadlines'` exit 0 | `api/internal/app/quiz/generation_test.go:688` - `Deadline(c.count) … want %v` over `{5,30s} {10,60s} {20,120s}`; `:695` - an error for 0/1/7/15/21 | PASS |
+| C25 | the job is retried and the third attempt leaves it `failed` with no session | `go -C api test ./internal/app/quiz -run 'TestRun/both_providers_fail'` and `./internal/adapters/in/jobs -run 'TestQuizPreparationJob/last_attempt'` exit 0 | `api/internal/adapters/in/jobs/quizzes_test.go:412` - `max != 3` read from `river_job.max_attempts`; `:415` - it stayed `running` while an attempt was left; `:419` - `status != string(domain.Failed)`; `:422` - `attempt != max`; `:430` - `sessions != 0` | PASS |
+| C31 | the three endings each emit `quiz_preparation.updated`, **and a transaction that rolls back emits nothing** | `go -C api test ./internal/app/quiz -run 'TestRun/notifies_each_ending'` and `./internal/app/events -run 'TestNotifyQuizPreparationUpdated'` exit 0 | `api/internal/app/quiz/generation_test.go:605` - the payload carries the name and the subject, over created/exhausted/failed; `api/internal/app/events/events_test.go:157` - the owner's connection receives `events.QuizPreparationUpdated`; `:166` - its `subject_id` survives; `:174` - another student's connection receives nothing. **Nothing asserts the rollback half for this event: `rg 'roll(s|ed)? back' api/internal/app/quiz/` finds only `quiz_test.go:168`, which is about the gate. The mechanism is proven once in the repo, for the other event, at `api/internal/adapters/out/postgres/listener_test.go:158`** | FAIL - coverage gap, the second half of the claim |
+| C43 | three ready PDFs checked, page counts, "3 de 3 PDFs", 10 among 5/10/20 | `npm --prefix web test -- -t "T-07 opens with every ready PDF chosen and 10 questions"` passed | `nova-sessao/page.test.ts:73`,`:78`,`:82`,`:83` | PASS |
+| C44 | T-07's arrangement is `10:501`'s, **including the icon of every action** | `-t "T-07 is arranged as the design draws it"` passed | `nova-sessao/page.test.ts:95` - `'a Gestão e Qualidade de Software [chevron-left]'`, and the three actions recorded with **no** icon bracket, which is what `10:501` draws. `web/src/lib/testing/arrangement.ts:23-27` now reads `data-icon` | PASS |
+| C45 | waiting rows and no PDF list while reading | `-t "T-07 waits for the PDFs"` passed | `nova-sessao/page.test.ts:113` - three `.waiting-row`; `:114` - no checkbox. The row now has the frame's shape (`nova-sessao/+page.svelte:121-137`) | PASS |
+| C46 | the empty state and the processing line | `-t "T-07 asks for a PDF before a session"`, `-t "T-07 says to wait for the processing"` passed | `nova-sessao/page.test.ts:123`, `:132` | PASS |
+| C47 | "Criar sessão" disabled with the hint; checking one enables it | `-t "T-07 refuses to create a session with no PDF"` passed | `nova-sessao/page.test.ts:142`, `:143`, `:148` | PASS |
+| C48 | a failed read shows the notice and a retry that re-reads | `-t "T-07 reports a read that failed"` passed | `nova-sessao/page.test.ts:158`, `:161` | PASS |
+| C49 | "Desmarcar todos" / "Marcar todos", each press switching every row | `-t "T-07 marks and unmarks every PDF"` passed | `nova-sessao/page.test.ts:169`, `:173` | PASS |
+| C50 | the count in the label; confirming posts and goes to T-08 | `-t "T-07 carries the chosen count into the button"`, `-t "T-07 creates the preparation and goes to T-08"` passed | `nova-sessao/page.test.ts:180`, `:210`, `:213` | PASS |
+| C51 | processing and rejected PDFs absent | `-t "T-07 lists only the ready PDFs"` passed | `nova-sessao/page.test.ts:224`, `:225-226` | PASS |
+| C52 | `running` shows the title, the loader, **the progress bar** and the leave note | `-t "T-08 says what is being prepared"` passed | `preparando/page.test.ts:66` - `querySelector('progress')`; `:67` - `expect(bar).toBeTruthy()`; `:68` - `expect(bar.hasAttribute('value')).toBe(false)`; `:69`,`:70` - the note and the link. The element is at `preparando/+page.svelte:119` | PASS |
+| C53 | T-08's arrangement is `10:588` and `10:638`, each with its icons | `-t "T-08 is arranged as the design draws it"` passed | `preparando/page.test.ts:78-84` - the `running` list now carries `'progress'` and `'button-secondary Voltar à disciplina [chevron-left]'`; `:93-98` - the `exhausted` list carries `[rotate-ccw]` and `[upload]` and **no longer ends in `button-ghost Fechar`** | PASS |
+| C54 | **when the event says** a session was created, T-08 goes to T-06 | `-t "T-08 follows the session that was created"` passed | `preparando/page.test.ts:114` - `expect(vi.mocked(goto)).not.toHaveBeenCalled()` before the event; `:116` - `source.send('quiz_preparation.updated', …)`; `:118` - `goto` with `/disciplinas/${subjectId}` after it | PASS |
+| C55 | `exhausted` shows the three exits, the first disabled with its line | `-t "T-08 offers three ways out of exhausted material"` passed | `preparando/page.test.ts:130`, `:131`, `:132`, `:135` | PASS |
+| C56 | `failed` shows the sentence and a retry posting the same ids and count | `-t "T-08 reports a generation that failed"`, `-t "T-08 tries the same preparation again"` passed | `preparando/page.test.ts:147` - `retry.querySelector('img')?.dataset.icon` is `'rotate-ccw'`; `:148` - no "Fechar"; `:166`,`:167` - the same ids and count | PASS |
+| C57 | "Escolher outros PDFs" goes to T-07 | `-t "T-08 goes back to choosing PDFs"` passed | `preparando/page.test.ts:179` | PASS |
+| C58 | "Enviar mais material" goes to T-06 | `-t "T-08 goes back to the subject for more material"` passed | `preparando/page.test.ts:188` | PASS |
+| C59 | T-08 reads the subject once on every connection | `-t "T-08 reads the subject on every connection"` passed | `preparando/page.test.ts:218-220` | PASS |
+| C60 | `running` shows "preparando a sessão" with the shortcut to T-08 | `-t "T-06 shows the preparation under way"` passed | `[subject_id]/page.test.ts:1357` - `block.dataset.status` is `'running'`; `:1358` - the text contains "Preparando a sessão"; `:1359` - the "Acompanhar" href | PASS |
+| C61 | the block uses the `SessionCard` variant of each state, **as the design draws it** | `-t "SessionCard draws each state as the design draws it"` passed | `web/src/lib/components/session-card.test.ts:69`,`:70`,`:71` - `arrangement(block)` over the three states. **Three divergences from the set remain, and the expectation encodes all three: (a) the card is three stacked lines where every variant is one row - measured 154px against the design's 92px, actions 64px below the text, from `session-card.svelte:119-168`; (b) `session-card.test.ts:41` fixes `'p 10 questões estão sendo geradas…'` where the `Preparing` variant draws "As questões estão sendo geradas a partir dos seus PDFs."; (c) `session-card.test.ts:52` fixes `'button-primary Tentar de novo'` with no icon where node `6:188` has `Show icon: on, Icon: rotate-ccw`, and `session-card.svelte:76-83` renders none** | FAIL - composition and two labels contradict the binding source |
+| C62 | a `failed` preparation reaches an open T-06 without a reload | `-t "T-06 hears the preparation fail"` passed | `[subject_id]/page.test.ts:1381`, `:1386`. The frame now really arrives: the hub carries the name (`api/internal/app/events/events.go:30-33`) | PASS |
+| C63 | an `exhausted` preparation shows the same exits | `-t "T-06 hears the material run out"` passed | `[subject_id]/page.test.ts:1403`, `:1405-1406` | PASS |
+| C64 | "Fechar" deletes the preparation; a failed delete keeps the notice | `-t "T-06 closes the preparation notice"`, `-t "T-06 reports a notice it could not close"` passed | `[subject_id]/page.test.ts:1420`, `:1425`, `:1440`, `:1442`. The `Failed` and `Exhausted` variants both draw "Fechar", so T-06 keeps it while T-08 no longer does | PASS |
+| C65 | "Nova sessão" goes to T-07, **secondary and carrying the plus**, as `9:334` draws it | `-t "T-06 leads to a new session"` passed | `[subject_id]/page.test.ts:1458` - `action.className).toContain('button-secondary')`; `:1459` - `action.querySelector('img')?.dataset.icon).toBe('plus')`; `:1460` - the href. Also in the screen's arrangement at `:648` - `'button-secondary Nova sessão [plus]'` | PASS |
+| C66 | M-04's "sendo preparada" variant offers "Acompanhar" and "Cancelar", route never called | `-t "M-04 offers to follow the preparation"` passed | `[subject_id]/page.test.ts:1475-1480`, `:1482` | PASS |
+| C67 | M-04's in-progress variant is composed as `16:908` draws it | `-t "M-04 names what is left of the session"` passed | `[subject_id]/page.test.ts:1499-1505`, `:1506` - "Cancelar" holds focus | PASS |
+| C68 | M-02's sentence counts the sessions from `quiz_count` | `-t "M-02 counts what the delete takes"` passed | `web/src/lib/components/delete-subject-modal.test.ts:39` | PASS |
+| C69 | no PDF -> no "Praticar" block | `-t "T-06 holds back Praticar until a PDF is there"` passed | `[subject_id]/page.test.ts:1515`, `:1521` | PASS |
+| C70 | the duration is recorded labelled by requested count | `go -C api test ./internal/adapters/in/jobs -run 'TestMetrics/duration'` exit 0 | `api/internal/adapters/in/jobs/quizzes_test.go:268`,`:271`, unit `"s"` at `:263` | PASS |
+| C71 | the counter records `created`, `failed` **and `exhausted`**, by value | `… -run 'TestMetrics/result'` exit 0 | `quizzes_test.go:288` - `got["created"] != 1`; `:296` - `got["failed"] != 1 \|\| got["created"] != 0`; `:308` - `got["exhausted"] != 1`, driven by `quizFake{empty: true}` at `:47-49` | PASS |
+| C72 | tokens and cost inside a child span of the job | `… -run 'TestMetrics/tokens_and_cost'`, `/span_is_a_child_of_the_job` exit 0 | `quizzes_test.go:313-369` | PASS |
+| C73 | no log line or span attribute carries page text, prompt or answer | `… -run 'TestPreparationKeepsTheMaterialOutOfTelemetry'` and `./internal/adapters/in/http -run 'TestSecretsNotInTelemetry'` exit 0 | `quizzes_test.go:471`, `:475` | PASS |
+| C74 | the hub still delivers `document.updated`, **delivers `quiz_preparation.updated`**, and refuses a name it does not know | `go -C api test ./internal/app/events -run 'TestNotify/document_updated'`, `/unknown_event` exit 0 - **both now exist** | `api/internal/app/events/events.go:30-33` - `carried` holds both names; `:94` - `if _, ok := carried[n.Event]; !ok`. `events_test.go:106` - the known name is delivered; `:118` - `Notify` errors on `subject.renamed`; `:122` - no frame reached the connection; `:131` - the next one still arrives | PASS |
+| C76 | the two new operations and the two that grew answer `401` without a session, from the contract | `go -C api test ./internal/adapters/in/http -run 'TestContractSecurity'` exit 0 | `api/internal/adapters/in/http/accounts_test.go:483` - `unauthenticated := r.code == 401 && r.problem.Code == Unauthenticated`; `:487` - every non-public operation of `operations(t)` must answer it, so the four routes are walked from `openapi.yaml` | PASS |
 
-**64 PASS · 11 FAIL** (C22, C25, C31, C44, C52, C53, C54, C61, C65, C71, C74).
+### Carried from `fd25f2b`
+
+Their files were untouched by `fd25f2b..db24fd8`; every proof below re-ran green at `db24fd8`
+and every named subtest was shown in that run's output.
+
+| Checks | Result | Evidence of record (round 1 citations, unchanged at `db24fd8`) |
+| --- | --- | --- |
+| C1, C3, C4, C6, C7, C8, C9 | PASS | `api/internal/adapters/in/http/quiz_preparations_test.go:134`, `:162`, `:179`, `:210`, `:224`, `:234`, `:265` |
+| C2, C5, C10 | PASS | `api/internal/app/quiz/quiz_test.go:143`, `:157`, `:193`, `:196`, `:209-211` |
+| C11, C19, C30 | PASS | `api/migrations/quizzes_test.go:168`, `:190`, `:253`, `:298`, `:303`, `:337` |
+| C12 | PASS | `api/internal/adapters/in/http/subjects_test.go:874`, `:830`, `:878` |
+| C13, C14, C15, C16, C17, C18, C20, C21 | PASS | `api/internal/app/quiz/generation_test.go:216`, `:264`, `:245`, `:710`, `:639`, `:441`, `:296`, `:321` |
+| C24, C26, C27, C28, C29 | PASS | `api/internal/adapters/out/ai/failover_test.go:88`; `api/internal/app/quiz/generation_test.go:477`, `:523`, `:552`, `:361` |
+| C32 | PASS | `tests/dev/dev_env_test.sh:1322`, `:1328`, `:1339`; `api/internal/config/config_test.go:171` |
+| C33, C34, C36, C38, C75 | PASS | `api/internal/adapters/in/http/subjects_test.go:648`, `:681`, `:617`, `:413`, `:430` |
+| C35, C37 | PASS | `api/internal/adapters/out/postgres/quizzes_test.go:83`, `:87-120` |
+| C39, C40, C41 | PASS | `api/internal/adapters/in/http/quiz_preparations_test.go:288`, `:306`, `:320` |
+| C42 | PASS | `scripts/check-generated.sh` - "Generated code is up to date."; redocly 2.71.0 - valid |
+
+**75 PASS · 1 FAIL re-judged (C61) + 1 FAIL carried forward in substance (C31)** = 74 PASS, 2 FAIL.
 
 ## Coverage
 
-Recomputed from the authority of each set - the contract for route statuses, the Go source
-for the dispatch and the state machine, the Figma frames for the screens - and then both
-artifacts swept for sets with no row.
+*Rows whose authority the fix touched - the hub's dispatch, the event names, door 5, the result
+counter, the job's attempts, and the three screen rows - recomputed at `db24fd8`. The other
+twenty rows are carried from `fd25f2b`, where they were recomputed from the contract, the Go
+source and the frames, and none of their authorities changed.*
 
 | Set (size) | Recomputed from | Member -> proof | Unproven |
 | --- | --- | --- | --- |
-| `POST /…/quiz_preparations` statuses (5) | `openapi.yaml` responses | 202 C1 · 401 **`TestContractSecurity` (`api/internal/adapters/in/http/accounts_test.go:483`), not C12** · 404 C9 · 409 C3,C4 · 422 C6,C7,C8 | - (the table's `401 -> C12` is a mis-mapping: C12 asserts 404, `TestContractSecurity` asserts 401 and is contract-driven, so the member is proven) |
-| `DELETE /quiz_preparations/{id}` statuses (4) | `openapi.yaml` | 204 C39 · 401 `TestContractSecurity` · 404 C41 · 409 C40 | - (same mis-mapping) |
-| `GET /api/subjects/{id}` statuses (3) | `openapi.yaml` | 200 C33,C34 · 401 `TestContractSecurity` · 404 `subjects_test.go` `TestGetSubject/not_found` | - |
-| `GET /api/subjects` statuses (3) | `openapi.yaml` | 200 C38 · 400 C75 · 401 `TestContractSecurity` | - |
-| `GET /api/events` frame names (2) | `openapi.yaml` + `api/internal/app/events/events.go` | `document.updated` `events_test.go:42` · `quiz_preparation.updated` **nothing** | **`quiz_preparation.updated`: the hub refuses it (`events.go:83`), and `events_test.go:60` asserts the refusal. Neither C74 proof exists** |
-| hub dispatch over a notification's name (3) | `api/internal/app/events/events.go:83` | known name `events_test.go:42` · unknown name `events_test.go:56` table-driven · **`quiz_preparation.updated` is classified as the unknown name** | **the third row does not exist in the code: `Notify` knows one name, not two** |
-| the two `409` codes (2) | `api/internal/adapters/in/http/quiz_preparations.go:17-22` | `quiz_in_progress` C3 · `quiz_preparation_running` C4 | - |
-| `422` fields of the new route (2) | `quiz_preparations.go` validation | `document_ids` C6,C7 · `requested_count` C8 | - |
-| `document_ids` refusal reasons (5 in the code, 4 in the table) | `quiz_preparations_test.go:197-206` | processing · rejected · another subject's · nobody's · one usable + one not - all C6, table-driven | - |
-| `requested_count` bound (8 values) | `openapi.yaml` enum + `quizzes_requested_count` CHECK | 0,1,7,15,21 refused and 5,10,20 accepted - C8 | - |
-| preparation states (3) | `api/migrations/00007_quizzes.sql` `quiz_preparations_status` | `running` C1 · `failed` C25 · `exhausted` C21 | - |
-| preparation state transitions (5) | `api/internal/app/quiz/generation.go` | into `running` C1 · to session C18 · to `failed` C25 · to `exhausted` C21 · `failed`/`exhausted` back to `running` C5 | - |
-| the worker's endings (4) | `generation.go` `Outcome.Result` values | created C18 · exhausted C21 · failed C25 · none C26 | - |
-| reuse/generation split (3) | `generation.go:90` | enough held C13 · some held C14 · none held C20,C21 | - |
-| malformed generated question (6 claimed, 9 rejection rows in the code) | `api/internal/domain/quiz/quiz.go:181-211` | blank statement · blank explanation · page < 1 · page > count · option count · blank option text · key count · repeated label - all C17, table-driven over 11 rows | - |
-| failover paths (4) | `api/internal/adapters/out/ai/failover.go` | primary answers C13,C29 · primary times out C22 · primary errors C24 · both fail `failover_test.go:136` + C25 | - |
-| the deadlines (3) | `api/internal/app/quiz/generation.go` `Deadline` table | 30 s / 60 s / 120 s **C23** (`generation_test.go:688`); the 60 s also at `generation_test.go:727`. **C22 asserts none of them** | - (members proven; the table's `-> C22` mapping is wrong, which is finding 8) |
-| one-way doors (7) | `plan.md` `Landing` | 1 C11 · 2 C19 · 3 C32 · 4 C30 · 6 C22,C23 · 7 C16 · **5 - nothing** | **door 5: the event name on the existing channel. The constant `QuizPreparationUpdated` the door fixes does not exist in `api/internal/app/events/`; only the SQL literal at `db/quizzes.sql.go:329` does, and the hub drops it** |
-| new entities (5) | `api/migrations/00007_quizzes.sql` | `quiz_preparations` C2,C11 · `quiz_preparation_documents` C2,C27 · `quizzes` C18,C30 · `quiz_questions` C19 · `questions`+`options` C17,C18 | - |
-| `Subject` fields added (4) | `openapi.yaml` `Subject`/`SubjectSummary` | `quiz_preparation` C33 · `quiz_in_progress` C34 · `quiz_count` C37 · `has_quiz_in_progress` C38 | - |
-| T-07 states (5) | frames `10:501`, `78:1083`, `79:1134`, `75:1041`, `80:1168` | success C43,C44 · loading C45 · empty C46 · nothing checked C47 · read failed C48 | the POST-refused notice (`nova-sessao/+page.svelte:202`) is a sixth state with no frame and no check |
-| T-08 states (4) | frames `10:588`, `10:638`, `74:1008` | `running` C52,C53 · session created C54 · `exhausted` C55 · `failed` C56 | **the progress bar of `running`; the "no preparation at all" state at `preparando/+page.svelte:167-172` ("Nenhuma sessão sendo preparada") has no frame and no check** |
-| T-06 session block states (4) | the `SessionCard` set | `running` C60 · `failed` C62 · `exhausted` C63 · absent C65 | **the card's arrangement in every state (one row vs a column)** |
-| M-04 variants (2) | `16:908` + `docs/wireframes.md` | running C66 · in progress C67 | - |
-| `SessionCard` variants this item uses (3) | the set's 4 variants on page `0:1` | Preparing C61 · Failed C61 · Exhausted C61 | **the `Preparing` title and meta copy differ from the variant (finding 10)** |
-| screens compared with a binding frame (6) | the frames themselves | `10:501` C44 · `10:588` C53 · `10:638` C53 · `9:334` C60,C61 · `31:1333` C69 · `16:908` C67 | **`10:588` (bar), `10:638` (the extra "Fechar"), `9:334` (the session block's arrangement and "Nova sessão"'s kind and icon)** |
-| `SessionCard` variant this item drew (1) | `83:1276` | `Status=Exhausted` C61 - labels and in-row order match | the row arrangement |
-| states whose frame this item drew (5) | `78:1083`, `79:1134`, `75:1041`, `80:1168`, `74:1008` | C45, C46, C47, C48, C56 | the skeleton row's internal composition (`78:1083`); the rotate icon of "Tentar de novo" (`74:1008`) |
-| startup config: queue + provider keys (3 assemblies) | `api/internal/adapters/in/jobs/jobs.go:69-78`, `compose.yaml`, `.env.example` | the River config both the executable and the tests build - **read directly**: `jobs.go:69` refuses the assembly without `o.Quizzes`, `api/cmd/worker/main.go` builds it; the DEV process C32; the refusal with no key C32 | - |
-| the result counter's values (3) | `jobs/quizzes.go:61` `result` attribute, fed by `Outcome.Result` | `created` C71 · `failed` C71 · `exhausted` **nothing** | **`exhausted` has no observation asserted anywhere (finding 9)** |
-| the job's retry bound (1) | `api/internal/adapters/out/postgres/unit_of_work.go:106` `maxAttempts = 3` | **nothing names it for `quiz.prepare`**; the named proof `TestQuizPreparationJob/last_attempt` does not exist | **the boundary that passes `job.Attempt >= job.MaxAttempts` (`jobs/quizzes.go:51`) has no proof of its own** |
+| `GET /api/events` frame names (2) | `api/internal/app/events/events.go:21-23` | `document.updated` `events_test.go:106` · `quiz_preparation.updated` `events_test.go:157` | - |
+| the hub's dispatch over a notification's name (3) | `events.go:94` reading `carried` (2 entries) | known name 1 `events_test.go:106` · known name 2 `events_test.go:157` · a name outside the set `events_test.go:118` and `:74` | - |
+| one-way doors (7) | `plan.md` `Landing` | 1 C11 · 2 C19 · 3 C32 · 4 C30 · 5 **now real**: `events.go:22` declares `QuizPreparationUpdated`, `events.go:30` carries it, C31 and C74 assert delivery · 6 C22 and C23 · 7 C16 | - |
+| the result counter's values (3) | `jobs/quizzes.go:61`, fed by `Outcome.Result` | `created` `quizzes_test.go:288` · `failed` `:296` · `exhausted` `:308` | - |
+| the job's attempts (1 bound) | `api/internal/adapters/out/postgres/unit_of_work.go:106` - `maxAttempts = 3` | read from the queue's own row: `quizzes_test.go:412` - `max != 3` from `SELECT attempt, max_attempts FROM river_job` | - |
+| the four routes' `401` (4) | `openapi.yaml` security | all four C76, contract-driven at `accounts_test.go:487` | - |
+| T-07 states (5) | `10:501`, `78:1083`, `79:1134`, `75:1041`, `80:1168` | success C43, C44 · loading C45 · empty C46 · nothing checked C47 · read failed C48 | the POST-refused notice (`nova-sessao/+page.svelte:218`) is a sixth state with no frame and no check - carried, unchanged |
+| T-08 states (4) | `10:588`, `10:638`, `74:1008` | `running` C52, C53 · session created C54 · `exhausted` C55 · `failed` C56 - **all four now compared element for element, icons included** | the "no preparation at all" state at `preparando/+page.svelte:170-175` has no frame and no check - carried, unchanged |
+| T-06 session block states (4) | the `SessionCard` set on `0:1` | `running` C60 · `failed` C62 · `exhausted` C63 · absent C65 | **the card's arrangement in every state: one row in the set, three stacked lines in the code** |
+| `SessionCard` variants this item uses (3) | the set's four variants | `Preparing` C61 · `Failed` C61 · `Exhausted` C61 | **`Preparing`'s meta line and `Failed`'s rotate icon, both fixed by the variant and both encoded otherwise in C61's expectation** |
+| screens compared with a binding frame (6 frames) | the frames themselves | `10:501` C44 · `10:588` C53 · `10:638` C53 · `9:334` C60 and C61 · `31:1333` C69 · `16:908` C67 | **`9:334`'s session block: its arrangement is still not reached by any check** |
+| the other 20 rows - route statuses, the two `409` codes, the `422` fields, the refusal reasons, the `requested_count` bound, the preparation states and transitions, the worker's endings, the reuse split, the malformed question rows, the failover paths, the deadlines, the new entities, the `Subject` fields, M-04's variants, the drawn states, the startup assemblies | carried from `fd25f2b` - recomputed there from `openapi.yaml`, the migration, `domain/quiz/quiz.go`, `generation.go` and the frames | unchanged | - |
 
-Sets the artifacts never gave a row: the result counter's three values and the job's retry
-bound (both added above and both leaving a member unproven); `GET /api/events`' own statuses
-(`200`, `401`), which the pre-existing `TestContractEvents`/`TestContractSecurity` cover.
+**3 members unproven**, all one root cause: nothing asserts how the `SessionCard` is composed,
+and two of its labels differ from the variant.
 
 ## Test policy rows
 
+*The four rows that were unmet at `fd25f2b` are re-judged, plus every row classifying a file the
+fix touched. The other five are carried from `fd25f2b`, where they were met.*
+
 | Row | Files it classifies | Required proof | Expectation met |
 | --- | --- | --- | --- |
-| Decides, reached across a boundary | `internal/app/quiz`'s gate (4 rows) | boundary C3, C4 · own layer C5, C10 | yes |
-| Decides, not reached across a boundary | `internal/app/quiz`'s generation step (6 rows) | own layer C13, C14, C20, C21, C24, C25 | yes - one asserted case per row (`generation_test.go:201,250,279,307,386` and `failover_test.go:71`) |
-| Decides, not reached across a boundary | `internal/app/quiz`'s response validation (6 rejection rows + 1 accepted) | own layer C17, table-driven, each row rejectable by its own guard | yes - `generation_test.go:617-640`, 11 rows |
-| Decides, not reached across a boundary | `internal/app/quiz`'s deadline table (3 rows + the refusal) | own layer C23, effect through C22 | **no** - C23 holds, but C22's "effect through the failover" asserts 50 ms and 300 ms, never the three values it names (`failover_test.go:99`, `:121`) |
-| Instrumentation, pass-throughs | `internal/adapters/out/anthropic`, `internal/adapters/out/openai` | covered by the failover's proofs, except the error mapping, proven against a double | yes - `failover_test.go:71`, `:136` |
-| Decides, reached across a boundary | `internal/adapters/out/postgres`'s quiz queries (3 rows) | own layer against the real database C35, C37 | yes - `postgres/quizzes_test.go:64`, `:87`, with a session of another status in the same subject |
-| Entry point that decides nothing | `internal/adapters/in/jobs`'s quiz worker | boundary, accepted path **and its last attempt** (C25) | **no** - the named boundary proof `TestQuizPreparationJob/last_attempt` does not exist; the last attempt is only reached incidentally by `jobs/quizzes_test.go:289` |
-| Decides, not reached across a boundary | `internal/app/events`'s `Notify`, 3 rows | own layer over all 3 (C74) | **no** - `Notify` still dispatches over 2 rows (`events.go:83`), and neither named proof exists |
-| Decides, reached across a boundary | `internal/adapters/in/http`'s two handlers (5-row mapping) | boundary over every row C3, C4, C6, C7, C8, C9, C40, C41 | yes |
-| Decides, not reached across a boundary | `web/src/lib/components/session-card.svelte`, 3 states | own layer over all 3 (C61) and through T-06 (C60, C62, C63) | **no** - all three states are asserted, but only as a flat list of kind + text (`arrangement.ts:6`); the row arrangement the variants fix and the `Preparing` copy are not met |
+| Decides, not reached across a boundary | `internal/app/quiz`'s deadline table (3 rows + the refusal) | own layer C23, effect through C22 | **yes** - re-judged: `generation_test.go:688` asserts all three values and `:695` the refusal; C22 now claims the mechanism, which `failover_test.go:99` and `:121` assert |
+| Entry point that decides nothing | `internal/adapters/in/jobs`'s quiz worker | boundary, accepted path and its last attempt (C25) | **yes** - re-judged: `quizzes_test.go:386-433` drives the real queue through all three attempts and asserts the bound, the intermediate state and the ending |
+| Decides, not reached across a boundary | `internal/app/events`'s `Notify`, 3 rows | own layer over all 3 (C74) | **yes** - re-judged: `events.go:94` now dispatches over a 2-entry set, and `events_test.go:98`, `:114`, `:140` assert the three rows |
+| Decides, not reached across a boundary | `web/src/lib/components/session-card.svelte`, 3 states | own layer over all 3 (C61) and through T-06 (C60, C62, C63) | **no** - re-judged: all three states are asserted, and `arrangement()` can now see icons, but it still returns a flat document-order list (`web/src/lib/testing/arrangement.ts:8-16`), so the row arrangement the three variants fix is reached by nothing; and two of the values it does record contradict the variant |
+| Decides, reached across a boundary · Decides, not reached (generation step, response validation) · Instrumentation (the two provider adapters) · Decides, reached (the postgres quiz queries) · Decides, reached (the two HTTP handlers) | carried from `fd25f2b` | unchanged | yes |
 
-**4 of 10 rows unmet.**
+**9 of 10 rows met, 1 unmet.**
 
 ## Faults injected
 
+*Re-injected on the surfaces the fix touched and on the three it created - the carried set, the
+last-attempt flag, the result attribute, the progress bar and the icon recording. None of these
+five surfaces had ever been made to fail.*
+
 Real tree `git status --porcelain` before: empty. Scratch worktree `git worktree add
-/tmp/qp-mutant HEAD --detach`, removed with `git worktree remove --force` afterwards. Real
-tree `git status --porcelain` after: empty - baseline matched.
+/tmp/qp2-mutant HEAD --detach`, removed with `git worktree remove --force`. Real tree
+`git status --porcelain` after: empty - baseline matched.
 
 | Mutation | Location | Narrowest covering proof | Killed |
 | --- | --- | --- | --- |
-| `len(q.Options) != len(OptionLabels)` -> `len(q.Options) < 3` | `api/internal/domain/quiz/quiz.go:188` | `go -C api test ./internal/app/quiz -run 'TestValidate'` | yes - `--- FAIL: TestValidate/five_options`, `generation_test.go:639: Usable = true, want false` |
-| `missing := prep.RequestedCount - len(reused)` -> `missing := prep.RequestedCount` | `api/internal/app/quiz/generation.go:90` | `… -run 'TestRun/asks_only_for_the_difference'` | yes - `generation_test.go:264: asked for 10 questions, want the 6 that were missing` |
-| `ErrPreparationRunning` -> `QuizInProgress` | `api/internal/adapters/in/http/quiz_preparations.go:20` | `go -C api test ./internal/adapters/in/http -run 'TestCreateQuizPreparation/preparation_running'` | yes - `quiz_preparations_test.go:162: … Code:quiz_in_progress …` |
-| `num_nulls(…) IN (0, 4)` -> `IN (0, 1, 2, 3, 4)` | `api/migrations/00007_quizzes.sql:93` | `go -C api test ./migrations -run 'TestQuizzesMigrationConstraints/ai_usage'` | yes - `quizzes_test.go:298: a new session with only the model was accepted` |
-| "Acompanhar" `button-secondary` -> `button-primary` | `web/src/lib/components/session-card.svelte:60` | `npm --prefix web test -- --run session-card` | yes - `session-card.test.ts:71`, expected `button-secondary Acompanhar`, received `button-primary Acompanhar` |
+| drop `QuizPreparationUpdated` from the `carried` set | `api/internal/app/events/events.go:30-33` | `go -C api test ./internal/app/events -run 'TestNotifyQuizPreparationUpdated'` | yes - `events_test.go:152: the notification carries the unknown event "quiz_preparation.updated"` |
+| `job.Attempt >= job.MaxAttempts` -> `false` | `api/internal/adapters/in/jobs/quizzes.go:51` | `go -C api test ./internal/adapters/in/jobs -run 'TestQuizPreparationJob/last_attempt'` | yes - `quizzes_test.go:419: the preparation is "running" after the last attempt, want "failed"` |
+| `attribute.String("result", string(out.Result))` -> the constant `"failed"` | `api/internal/adapters/in/jobs/quizzes.go:61` | `… -run 'TestMetrics/result'` | yes - `quizzes_test.go:288: results map[failed:1], want one created`; `:309: … want one exhausted` |
+| the progress bar made determinate (`value="0.4"`) | `web/.../preparando/+page.svelte:119` | `npm --prefix web test -- --run preparando` | yes - `preparando/page.test.ts:68`, expected `false`, received `true` |
+| remove the plus icon from T-06's "Nova sessão" link | `web/.../[subject_id]/+page.svelte:490` | `npm --prefix web test -- --run subject_id` | yes - `page.test.ts:1459`, expected `'plus'`, received `undefined`; and the screen's arrangement at `:648` failed with it |
 
-**5 injected, 5 killed, 0 survivors** - one per distinct assertion surface (the pure domain
-guard, the app-layer generation decision, the HTTP error mapping, the migration's CHECK, and
-the front-end arrangement helper), capped at five.
+**5 injected, 5 killed, 0 survivors** - one per distinct assertion surface, capped at five.
 
 ## Ranked gaps
 
-1. **`quiz_preparation.updated` never reaches a browser.** `api/internal/app/events/events.go:83` rejects every name but `document.updated`, and `api/internal/app/events/events_test.go:60` asserts that `quiz_preparation.updated` is refused. `git log cffd335..HEAD -- api/internal/app/events/` is empty. The DB emits the notification (`api/internal/adapters/out/postgres/db/quizzes.sql.go:329`) and the listener hands it over (`api/internal/adapters/out/postgres/listener.go:74`), where it is dropped. Door 5 has no proof; AC 25's delivery half, AC 43, AC 50 and AC 51 do not hold outside the stubbed `EventSource`. **C74, C31.**
-2. **Four named Go proofs match no test, and `go test -run` on an empty pattern exits 0.** `TestNotify/document_updated`, `TestNotify/unknown_event` (C74), `TestNotifyQuizPreparationUpdated` (C31) and `TestQuizPreparationJob/last_attempt` (C25). The real neighbours are `api/internal/app/events/events_test.go:29`, `:56` and `api/internal/adapters/out/postgres/listener_test.go:128`. **C74, C31, C25.**
-3. **T-08's `running` state has no progress bar.** Frame `10:588` draws one and AC 42 names it; `web/src/routes/(app)/disciplinas/[subject_id]/preparando/+page.svelte:114-131` renders none, C52's proof (`preparando/page.test.ts:63-66`) never looks for it, and C53's expected arrangement (`preparando/page.test.ts:74-80`) omits it. **C52, C53.**
-4. **The session block is a column where every `SessionCard` variant is a row.** `web/src/lib/components/session-card.svelte:117` - `flex-direction: column`; the set on page `0:1` draws each variant as one 880x92 row with a `Spacer` pushing the actions right. `web/src/lib/testing/arrangement.ts:6` returns a flat document-order list, so no check reaches nesting. **C61.**
-5. **T-08's `exhausted` renders a fourth control frame `10:638` does not draw.** `preparando/+page.svelte:154` - `button-ghost Fechar`, baked into C53's expected list at `preparando/page.test.ts:94`. **C53.**
-6. **No check can see an icon, and four the design fixes are absent.** `web/src/lib/testing/arrangement.ts:17` records kind and text only, while C44 says "including the icon of every action" and C53 "each in document order with its icons". Missing: the chevron of "Voltar à disciplina" (`preparando/+page.svelte:131`, frame `10:588`), the rotate icon of "Tentar de novo" (`preparando/+page.svelte:163`, frame `74:1008`), the upload icon of "Enviar mais material" (`preparando/+page.svelte:150`, frame `10:638`), the `+` of "Nova sessão" (`[subject_id]/+page.svelte:489`, frame `9:334`). **C44, C53.**
-7. **C65 asserts the opposite of frame `9:334`.** `web/src/routes/(app)/disciplinas/[subject_id]/page.test.ts:1453` requires `button-primary`; the frame draws "Nova sessão" as a Secondary button. **C65.**
-8. **C22 names three deadlines its proof never asserts.** `api/internal/adapters/out/ai/failover_test.go:99` uses 50 ms and `:121` 300 ms, with the real clock. The values live in C23 (`api/internal/app/quiz/generation_test.go:688`). **C22**, and the `Test policy` deadline row.
-9. **The result counter's `exhausted` value is unproven.** `api/internal/adapters/in/jobs/quizzes_test.go:276-298` asserts `created` and `failed` only, while C71 claims all three "by value and not only by label name". **C71.**
-10. **C54's proof never uses the event.** `preparando/page.test.ts:101` stubs a subject that already holds the session, so the transition is driven by the first read. **C54.**
-11. **The `Preparing` variant's copy differs from the design.** Variant title `Preparando a sessão…` and meta `As questões estão sendo geradas a partir dos seus PDFs.`; `web/src/lib/components/session-card.svelte:54`,`:57` write `Preparando a sessão` and `{n} questões estão sendo geradas…`, and `web/src/lib/components/session-card.test.ts:41` fixes the code's wording as the expectation. **C61.**
-12. **T-07's skeleton is three bars where frame `78:1083` draws three rows of two lines plus a stub.** `nova-sessao/+page.svelte:119-121`; C45's proof only counts them (`nova-sessao/page.test.ts:113`). **C45** (uncovered, not a failing row).
-13. **`.waiting-title` is unstyled on T-08.** `preparando/+page.svelte:103` uses the class, but the rule exists only in `web/src/routes/(app)/disciplinas/[subject_id]/+page.svelte:708`, and Svelte scopes component styles, so T-08's loading state renders an empty span. No check covers it.
-14. **Stale comments contradict `checks.md`.** `nova-sessao/+page.svelte:5`, `nova-sessao/page.test.ts:11`, `preparando/+page.svelte:7` and `preparando/page.test.ts:12` all still say those states "have no frame and follow `docs/wireframes.md`", while `checks.md` names `78:1083`, `79:1134`, `75:1041`, `80:1168` and `74:1008`.
-15. **Coverage mis-mappings.** The `401` of all four route rows is proven by `TestContractSecurity` (`api/internal/adapters/in/http/accounts_test.go:483`), not by C12, which asserts `404`; and the three deadlines by C23, not C22. Both members are proven, but the table points at the wrong check.
+1. **The `SessionCard` is still three stacked lines where the design draws one row.**
+   `web/src/lib/components/session-card.svelte:130-133` - `.session-card > p { flex: 1 1 100%; order: 1 }` - gives the meta line a whole flex line at every width, so `.actions` (`:160-166`, `order: 2`) can never sit beside the text. Measured from those exact rules at the design's 880px: card 154px tall against the set's 92px, with the actions at top 89, 64px below the text, in both the `running` and `exhausted` variants. `9:334` and all four variants on `0:1` draw the text block at the left and the actions right-aligned on the same row. C61's proof cannot see it: `web/src/lib/testing/arrangement.ts:8-16` returns a flat document-order list, so no check reaches nesting or line breaks. **C61**, and the `Test policy` row for this file.
+2. **The `SessionCard` `Status=Failed` primary carries the rotate icon in the design and none in the code.** Node `6:188`: `Variant: Primary`, `Label: Tentar de novo`, `Show icon: on`, `Icon: rotate-ccw`. `web/src/lib/components/session-card.svelte:76-83` renders the button with no `<img>`, and now that `arrangement()` reads `data-icon`, `web/src/lib/components/session-card.test.ts:52` actively fixes its absence as the expectation - the same shape of finding the icons fix closed everywhere else. **C61.**
+3. **The `Preparing` variant's line under the title differs from the one the design fixes.** The variant draws "As questões estão sendo geradas a partir dos seus PDFs."; `web/src/lib/components/session-card.svelte:57` writes "{n} questões estão sendo geradas a partir dos seus PDFs.", and `web/src/lib/components/session-card.test.ts:41` encodes the code's wording. The author asked whether keeping the count is acceptable: **it is a finding as it stands.** Neither AC 49 nor C60 asks for the count - C60 requires "preparando a sessão" and the shortcut to T-08, and the only assertion that names the count is `session-card.test.ts:82`, which is not a named proof of any check. `CLAUDE.md` makes the Figma file authority and says the divergence is settled by correcting the other side in the same change; the frame was already edited once this round, so if the count is wanted, the variant is where to put it. **C61.**
+4. **C31's second half is asserted for the other event only.** The claim ends "and a transaction that rolls back emits nothing", which is what proves AC 25's "inside the transaction that wrote that state". `TestRun/notifies_each_ending` (`api/internal/app/quiz/generation_test.go:567-612`) would pass just as well if the notify sat outside the transaction, and `api/internal/adapters/out/postgres/quizzes.go:227` is never exercised under a rollback. The mechanism is proven once in the repo, for `document.updated`, at `api/internal/adapters/out/postgres/listener_test.go:158`. Narrow, and the last of the four. **C31.**
+
+Everything else from round 1 is closed: the hub carries both names and the event reaches an open
+tab, the four phantom proofs exist and assert what their checks claim, T-08 draws the bar and no
+"Fechar", the four missing icons are rendered and asserted, "Nova sessão" is secondary with the
+plus, C22/C23 name what their proofs assert, the `exhausted` counter value is asserted, C54 is
+driven by the event, the skeleton has the frame's shape, `.waiting-title` has a rule in the
+component that writes it, the stale comments are gone, and the `401` mapping is C76's.
 
 ## Gate
 
 `python3 .claude/skills/tlc-spec-lean/scripts/validate_verification.py quiz-preparation` -
-exit 1 (the verdict is FAIL, which is what the gate is reading).
+exit 1 (the verdict is FAIL, which is the row the gate reads).

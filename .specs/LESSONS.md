@@ -234,6 +234,18 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: .specs/features/quiz-preparation/verification.md (process)
 - last seen: 2026-11-28T01:25:45Z
 
+### L-038 - A wrapping flex row with a full-basis child is a column: give the text block its own element instead of letting a line take 100 percent
+- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-preparation
+- evidence: C61 - web/src/lib/components/session-card.svelte:130 (web)
+- last seen: 2026-11-28T02:08:16Z
+
+### L-039 - Prove an event is emitted inside its transaction by rolling that transaction back and asserting silence, per event and not once per channel
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `events` · harmful: 0
+- features: quiz-preparation
+- evidence: C31 - api/internal/app/quiz/generation_test.go:567 (events)
+- last seen: 2026-11-28T02:08:16Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

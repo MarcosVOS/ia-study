@@ -34,6 +34,23 @@ Round 1 of the verification failed, and these were corrected after it, with its 
 - The `401` of all four routes was mapped to C12, which claims the `404` of another student's
   id. C76 is the check that names what proves it: the contract's own security test.
 
+Round 2 failed on four findings, all corrected here:
+
+- The `SessionCard` was still a column: `flex: 1 1 100%` on the line under the title gave it
+  a whole flex line at every width, so the actions could never sit beside the text. The card
+  is now a text region and an actions region, measured in a browser at the design's 880 px as
+  one row with the actions at the right end. `regions()` joins `arrangement()` in the testing
+  helper, because a flat document-order list cannot tell one row from the same elements
+  stacked, and C61 asserts it for all three variants.
+- The `Failed` variant's primary carries the rotate icon, which the code did not render.
+- The `Preparing` variant writes "As questões estão sendo geradas a partir dos seus PDFs.",
+  with no count. The code wrote the count and the test fixed that wording as the expectation;
+  nothing required it, so the design decides and the count stays on T-08, which the block's
+  own "Acompanhar" leads to.
+- C31 claimed that a transaction which rolls back emits nothing, and only the other event
+  name was ever exercised under a rollback. `TestNotifyQuizPreparation` settles both halves
+  against a real PostgreSQL.
+
 Four findings were corrections to the screens, not to the checks: T-08 draws a progress bar
 while running, no state of T-08 draws a "Fechar", the arrangement helper could not see an icon
 while two checks claim to compare them, and the `SessionCard` variants are rows, not columns.
@@ -199,6 +216,7 @@ Proof: `go -C api test ./migrations -run 'TestQuizzesMigrationConstraints/ai_usa
 **C31** - A session created, a preparation left `exhausted` and one left `failed` each emit `quiz_preparation.updated` on the `events` channel, and a transaction that rolls back emits nothing (AC 25, ADR-0018)
 Proof: `go -C api test ./internal/app/quiz -run 'TestRun/notifies_each_ending' -count=1`
 Proof: `go -C api test ./internal/app/events -run 'TestNotifyQuizPreparationUpdated' -count=1`
+Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestNotifyQuizPreparation/rollback' -count=1`
 
 **C32** - The DEV environment raises the worker of questions as a process of its own, serving only the `quiz_preparation` queue with the 10 slots of ADR-0024, and a worker that serves that queue with no provider configuration refuses to start instead of taking a job it cannot finish (door 3, ADR-0008, ADR-0024)
 Proof: `tests/dev/dev_env_test.sh worker_serves_quiz_preparation_queue`
