@@ -25,7 +25,7 @@ O número é a ordem. Um item só começa quando os itens de "Depende de" estão
 | 0015 | [Tarefas periódicas](0015-tarefas-periodicas.md) | 1 | — | [x] |
 | 0016 | [Spike: provedor e modelo de IA](0016-spike-provedor-e-modelo-de-ia.md) | 2 | — | [x] |
 | 0017 | [Preparar sessão](0017-preparar-sessao.md) | 2 | US-13 | [x] |
-| 0018 | [Responder questão e ver explicação](0018-responder-questao.md) | 2 | US-14, US-15 | [ ] |
+| 0018 | [Responder questão e ver explicação](0018-responder-questao.md) | 2 | US-14, US-15 | [x] |
 | 0019 | [Retomar e encerrar sessão](0019-retomar-e-encerrar-sessao.md) | 2 | US-16, US-17 | [ ] |
 | 0020 | [Reportar questão](0020-reportar-questao.md) | 2 | US-18 | [ ] |
 | 0021 | [Apagar PDF com sessão em andamento](0021-apagar-pdf-com-sessao-em-andamento.md) | 2 | US-12 (resto) | [ ] |

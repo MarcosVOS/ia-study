@@ -218,3 +218,16 @@ Cost: 6 proofs na própria camada em 6 arquivos. Sem essas linhas, 5 tabelas de 
 
 - S1 = 23k, no contrato, no banco e em T-09; S2 entra em 33k; S3 fecha em 41k, bem abaixo do orçamento de 150k - um builder, sem corte
 - Mechanism: one builder
+
+- **Boundary:** C1 a C41 fechados, de `9fb133b` (a base) ao commit que marca o item como
+  pronto no backlog. Um builder do começo ao fim, como a aritmética dizia; sem handoff.
+- **Settled mid-build:** o usuário decidiu construir os seis estados sem frame sobre o
+  estado análogo que o item 0017 desenhou, e registrar o desenho como dívida - item 0027.
+- **Abandoned:** nada.
+
+Três coisas foram achadas pelo código e não pelo plano, e cada uma virou obrigação antes
+de ser escrita: `UnseenQuestions` tinha de passar a excluir as respondidas (C41, com o
+comentário do item 0017 dizendo que era aqui); a contagem de T-06 passou a ser lida das
+linhas, que o item 0017 deixou como uma linha para mudar; e os tokens de sucesso existiam
+no arquivo do Figma e não no `app.css`, como aconteceu com `.heading-h3` no item 0017 -
+lidos do arquivo com `get_variable_defs`, não adivinhados.

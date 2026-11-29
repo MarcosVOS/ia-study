@@ -160,6 +160,13 @@ func TestDeleteAccount(t *testing.T) {
 		e.exec(t, `INSERT INTO quiz_preparation_documents (quiz_preparation_id, document_id)
 			SELECT p.id, d.id FROM quiz_preparations p JOIN subjects s ON s.id = p.subject_id
 			JOIN documents d ON d.subject_id = s.id WHERE s.user_id = $1::uuid`, u.ID.String())
+		e.exec(t, `INSERT INTO answers (id, quiz_question_id, question_id, option_id, is_correct, answered_at)
+			SELECT uuidv7(), qq.id, qq.question_id, o.id, true, now()
+			FROM quiz_questions qq
+			  JOIN quizzes z ON z.id = qq.quiz_id
+			  JOIN subjects s ON s.id = z.subject_id
+			  JOIN options o ON o.question_id = qq.question_id AND o.is_answer_key
+			WHERE s.user_id = $1::uuid`, u.ID.String())
 		e.failures(t, "race@x.com", 1)
 		filled := map[string]int{"login_attempts": e.count(t, `SELECT count(*) FROM login_attempts WHERE email = $1`, "race@x.com")}
 		for _, table := range testsupport.OwnedTables(t, e.pool) {
