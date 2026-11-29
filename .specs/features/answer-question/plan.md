@@ -151,7 +151,7 @@ Respondida a última, a sessão vira concluída e o aluno vê quanto acertou.
 | M-05 Encerrar sessão | item 0019; a entrada fica no menu "⋯" desabilitada |
 | M-07 Refazer as que errei | item 0023; o botão de T-10 fica desabilitado |
 | T-12 Detalhe da sessão | item 0022; "Ver respostas" fica desabilitado |
-| Retomar uma sessão por T-06 | item 0019 - esta tela é alcançada por T-08 e pelo endereço |
+| Retomar uma sessão por T-06 | item 0019. T-08 leva a T-06 quando a sessão nasce, que é o critério 43 do item 0017 e uma check dele; enquanto 0019 não liga o bloco da sessão a T-09, esta tela é alcançada pelo endereço e pelo fim da sessão anterior |
 | `Subject.retry_question_count` | item 0023, que é quem lê |
 
 ## Assumptions

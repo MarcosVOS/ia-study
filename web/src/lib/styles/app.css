@@ -26,6 +26,8 @@
 	--color-ink-800: #1a2c6b;
 	--color-red-50: #fbedeb;
 	--color-red-600: #b3392b;
+	--color-green-50: #e9f5ee;
+	--color-green-600: #2e7d4f;
 	--color-amber-50: #fbf3e2;
 	--color-amber-700: #9a6210;
 	--color-highlight-200: #f6e39a;
@@ -41,7 +43,10 @@
 	--color-bg-accent-subtle: var(--color-ink-50);
 	--color-bg-accent-subtle-hover: var(--color-ink-100);
 	--color-bg-subtle: var(--color-paper-100);
+	--color-bg-danger: var(--color-red-600);
 	--color-bg-danger-subtle: var(--color-red-50);
+	--color-bg-success: var(--color-green-600);
+	--color-bg-success-subtle: var(--color-green-50);
 	--color-bg-warning-subtle: var(--color-amber-50);
 	--color-bg-highlight: var(--color-highlight-200);
 	--color-text-primary: var(--color-paper-900);
@@ -50,12 +55,14 @@
 	--color-text-on-accent: var(--color-paper-0);
 	--color-text-accent: var(--color-ink-600);
 	--color-text-danger: var(--color-red-600);
+	--color-text-success: var(--color-green-600);
 	--color-text-warning: var(--color-amber-700);
 	--color-border-default: var(--color-paper-200);
 	--color-border-strong: var(--color-paper-300);
 	--color-border-input: var(--color-paper-500);
 	--color-border-accent: var(--color-ink-600);
 	--color-border-danger: var(--color-red-600);
+	--color-border-success: var(--color-green-600);
 	--color-bg-backdrop: color-mix(in srgb, var(--color-paper-900) 40%, transparent);
 
 	/* Dimension */
