@@ -134,7 +134,7 @@ it('T-09 reports a read that failed', async () => {
 });
 
 it('T-09 says which question of how many', async () => {
-	// A posição é entre as não reportadas, e a barra anda com as respondidas (AC 7).
+	// A posição é entre as não reportadas (AC 7).
 	await open(
 		quiz({
 			questions: [

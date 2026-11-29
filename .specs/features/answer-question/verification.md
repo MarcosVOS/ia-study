@@ -1,21 +1,22 @@
 # Responder questão (0018) verification
 
-**Verdict**: FAIL
+**Verdict**: PASS
 **Profile**: ui
-**Diff range**: `9fb133b..c0d1d62` · round 3 scoped to the fix `d9280c0..c0d1d62` and to C10,
-C13, C26, C27 and C44
+**Diff range**: `9fb133b..005b560` · round 3 scoped to the fixes `d9280c0..c0d1d62` (C10,
+C13, C26, C27, C44) and `c0d1d62..005b560` (C13 alone, the close-out)
 **Round**: 3 - scoped
 **Verifier**: independent sub-agent (author != verifier)
 
-G1 and G3 are closed. G2 is closed **on the code** and replaced by a smaller finding of a
-different kind: in chasing the bar I measured the frames properly and found that they do
-not fix a fill ratio at all, which means part of my own round-2 evidence was weaker than
-I presented it. That correction is written out below. What remains is that the rule for
-the bar is now stated three incompatible ways - in C13, in AC 7, and in the code - and the
-one the code implements is written down nowhere.
+G1 and G3 were closed at `c0d1d62`. G2 was closed on the code there too, and left behind a
+smaller finding of a different kind: in chasing the bar I measured the frames properly and
+found that they do not fix a fill ratio at all, which means part of my own round-2 evidence
+was weaker than I presented it. That correction is written out below, and it is what H1 came
+out of - the bar's rule was left stated three incompatible ways. The user chose to keep the
+code and align both texts to it, and `005b560` does exactly that. **H1 is closed and nothing
+is outstanding.**
 
-All 45 checks have a located `file:line`, every named test was shown to exist and to have
-run, every gate is green, and no mutant survived.
+All 45 checks are PASS with a located `file:line`, every named test was shown to exist and
+to have run, every gate is green, and no mutant survived.
 
 Paths are relative to the worktree root
 `/Users/marck/Developer/projects/IA_STUDY_/.claude/worktrees/feature+quiz-preparation`.
@@ -95,7 +96,9 @@ guarding this item's code.
 ## Binding sources
 
 *T-09's three frames and the T-06 control re-opened and measured at `c0d1d62`; the
-document sources carried from `cc6e6a5`, where nothing the fix touched reaches them*
+document sources carried from `cc6e6a5`. The close-out `005b560` changed only `plan.md`,
+`checks.md` and one test comment, so it reaches no source here and the whole section is
+carried forward unchanged.*
 
 | Source | Opened | Contradiction | Uncovered |
 | --- | --- | --- | --- |
@@ -112,8 +115,10 @@ document sources carried from `cc6e6a5`, where nothing the fix touched reaches t
 
 ## Checks
 
-*Proofs re-run in full at `c0d1d62`. Rows marked "carried" keep a verdict the fix could not
-reach; their proof still re-ran and still passed.*
+*Proofs re-run in full at `c0d1d62` and again in full at the close-out `005b560`. Rows
+marked "carried" keep a verdict the fix could not reach; their proof still re-ran at
+`005b560` and still passed. Only C13's claim changed at the close-out, so only its row was
+re-judged.*
 
 | Check | Claim | Proof run | Evidence | Result |
 | --- | --- | --- | --- | --- |
@@ -129,7 +134,7 @@ reach; their proof still re-ran and still passed.*
 | C10 | T-09 opens on the first unanswered question, arranged as `10:709` | `npm --prefix web test -- --run` PASS | `web/src/routes/(app)/sessoes/[quiz_id]/page.test.ts:100` - `arrangement(...)` `toEqual`, with `:102` `'button-ghost ⋯'` | PASS (verified at `c0d1d62`) - the asserted form now matches the frame |
 | C11 | waiting rows while reading | same run PASS | `page.test.ts:120`, `:121` | PASS (carried from `cc6e6a5`) |
 | C12 | a failed read and its retry | same run PASS | `page.test.ts:130`, `:132` | PASS (carried from `cc6e6a5`) |
-| C13 | "Questão 3 de 10" with the position among the non-reported, **"e a barra de progresso na mesma proporção"** (AC 7) | same run, `T-09 says which question of how many` PASS | `page.test.ts:154` - `getByText('Questão 2 de 2')`; `:156`-`:157` - `bar.max).toBe(2)`, `bar.value).toBe(1)` | **FAIL** - the assertion does not target the check-defined value. The check says the bar is in the *same* proportion as the counter; its own evidence is a counter at 2/2 and a bar at 1/2. The check's text, AC 7 and the code now state three different rules (H1) |
+| C13 | "Questão N de M" with the position among the non-reported, and the bar at **`value` N-1 over `max` M - one behind the counter** (AC 7, reworded at `005b560`) | same run PASS | `page.test.ts:154` - `getByText('Questão 2 de 2')` (N=2, M=2, the reported question excluded from both); `:158` - `bar.max).toBe(2)` (= M); `:159` - `bar.value).toBe(1)` (= N-1) | PASS (verified at `005b560`) - the assertion targets the check-defined value exactly, and fault 5 shows it is the only thing that catches an off-by-one in the bar |
 | C14 | "(progresso salvo)" leads to T-06 | same run PASS | `page.test.ts:164`, `:165` | PASS (carried from `cc6e6a5`) |
 | C15 | "Confirmar" disabled with nothing chosen | same run PASS | `page.test.ts:171`, `:174` | PASS (carried from `cc6e6a5`) |
 | C16 | all eight keys choose their option | same run PASS | `page.test.ts:184`-`:201` - a loop over the eight keys | PASS (carried from `d9280c0`) |
@@ -182,7 +187,7 @@ reach; their proof still re-ran and still passed.*
 | T-09 states (8) | the frames, the wireframe, the screen | C10 · C26 · C27 · C11 · C12 · C29 · `page.test.ts:355` · `page.test.ts:362` | - (carried) |
 | T-10 states (4) | frame `10:980` | C34 · C38 · C36 · C37 | - (carried) |
 | screens compared with a binding frame (4) | the Figma file | `10:709` C10 · `10:791` C27 · `10:896` C26 · `10:980` C34 | - (closed this round) |
-| what the `progress` element shows (2) | the three T-09 frames **do not decide this** - see the correction above; the authority falls back to AC 7 | before an answer C13 (`page.test.ts:157`) · after an answer C26 (`page.test.ts:245`) | - both members have an assertion. What is wrong is that the three statements of the rule disagree, which is H1, a finding about the artifacts rather than an unproven member |
+| what the `progress` element shows (2) | the three T-09 frames **do not decide this** - see the correction above; the authority is AC 7, which `005b560` rewrote to state the rule the code implements and to record why the frames cannot settle it | before an answer C13 (`page.test.ts:159`) · after an answer C26 (`page.test.ts:245`) | - (closed at `005b560`: one rule, stated the same way in AC 7, in C13 and in the code) |
 | `AnswerOption` variants (5) | Figma `6:229` | neutra C10 · escolhida C16 · gabarito C26/C27 · sua resposta C27 · as que sobram C26/C27 | - (carried) |
 | semantic success tokens (4) | Figma `Color` collection | n/a - design-system values, judged not owed in round 2 | - (carried) |
 | `Subject.quiz_in_progress` counts (3) | `docs/api-map.md#recursos` | C40/C42 · C40/C42 · C42 | - (carried) |
@@ -192,7 +197,9 @@ reach; their proof still re-ran and still passed.*
 ## Test policy rows
 
 *re-judged at `c0d1d62` for the row round 2 left unmet and for every row classifying a
-file the fix touched; the rest carried from `d9280c0`*
+file the fix touched; the rest carried from `d9280c0`. The close-out `005b560` touched no
+file any row classifies - it changed `plan.md`, `checks.md` and one comment - so every row
+is carried forward unchanged.*
 
 | Row | Files it classifies | Required proof | Expectation met |
 | --- | --- | --- | --- |
@@ -217,13 +224,14 @@ file the fix touched; the rest carried from `d9280c0`*
 
 ## Faults injected
 
-Isolated in a scratch worktree at `/tmp/v18r3/scratch` (`git worktree add … HEAD
---detach`), removed afterwards. The real tree's `git status --porcelain` was empty before
-and empty after; `HEAD` is still `c0d1d62` and `git worktree list` shows only the two real
-worktrees. No `git stash`.
+Isolated in a scratch worktree (`git worktree add … HEAD --detach`), removed afterwards:
+`/tmp/v18r3/scratch` at `c0d1d62` for faults 1-4, `/tmp/v18r3c/scratch` at `005b560` for
+fault 5. The real tree's `git status --porcelain` was empty before and after each run;
+`HEAD` is `005b560` and `git worktree list` shows only the two real worktrees. No
+`git stash`.
 
-Scoped to the surfaces the fix touched: the menu's class, the bar's value, and C44's new
-case.
+Scoped to the surfaces each fix touched: the menu's class, the bar's value and C44's new
+case at `c0d1d62`, and C13's reworded assertion at `005b560`.
 
 | # | Mutation | Location | Narrowest covering proof | Killed |
 | --- | --- | --- | --- | --- |
@@ -231,8 +239,9 @@ case.
 | 2 | `button-ghost` -> `button-secondary` on the menu | `web/src/routes/(app)/sessoes/[quiz_id]/+page.svelte:138` | C10, C26, C27 | **yes** - 3 failed, 204 passed |
 | 3 | `required: [option_id]` dropped from `AnswerRequest`, regenerated | `openapi.yaml:917` | C44's `null`-body case | **invalid, not a survivor** - the package stops compiling (`quizzes.go:38:44: cannot convert req.Body.OptionId`). Recorded because it is the evidence that no hand-written line of this item owns the 422 |
 | 4 | `position` reverted to the `current`-based form (the bar now depends on `position`, so this is a new coupling) | `web/src/routes/(app)/sessoes/[quiz_id]/+page.svelte:42` | C26, C27 | **yes** - 2 failed, 205 passed |
+| 5 | `value={position - 1}` -> `value={position}` (the bar one step too far) | `web/src/routes/(app)/sessoes/[quiz_id]/+page.svelte:178` | C13 | **yes** - and **only** C13: 1 failed, 206 passed. Injected at `005b560` to confirm the reworded check bites, since no earlier fault had ever made C13 fail (round 3's fault 1 moved the bar in a scenario where N-1 and `answered` coincide, so C26 caught it and C13 did not) |
 
-Three valid faults, three killed. No surviving mutant.
+Four valid faults, four killed. No surviving mutant.
 
 ## Gate
 
@@ -254,11 +263,29 @@ fail CI on a random job. Worth a backlog item of its own.
 
 ## Ranked gaps
 
-1. **H1 - the rule for the progress bar is written three incompatible ways, and the one the code implements is written nowhere.** **C13.**
-   - C13 says "e a barra de progresso **na mesma proporção**" (`.specs/features/answer-question/checks.md:106`). Its own proof shows a counter at "Questão 2 de 2" and a bar at `value 1` of `max 2` (`web/src/routes/(app)/sessoes/[quiz_id]/page.test.ts:154`, `:156`-`:157`) - 100% against 50%. The claim is not imprecise, it is false of the code, and the assertion does not target the check-defined value.
-   - AC 7 says "a barra de progresso **nas respondidas** sobre essas mesmas M, que é o que a frame `10:709` desenha" (`.specs/features/answer-question/plan.md:100`). That agrees with the code before an answer and disagrees after it - precisely the state this round changed - because once the question on screen is answered, `respondidas` is `position`, not `position - 1`. C26's new assertion (`page.test.ts:245`, the bar unchanged across the confirmation) therefore pins the negation of AC 7. AC 7's "que é o que a frame `10:709` desenha" is also not supportable now that the fill is known to be an unadjusted default.
-   - The code says `value={position - 1}` - the questions behind the one on screen (`web/src/routes/(app)/sessoes/[quiz_id]/+page.svelte:178`).
-   - **My recommendation, for the user to decide rather than for me to apply:** keep the code. `position - 1` is the only one of the three that stays coherent with the counter beside it, and the counter is the part the frames genuinely fix. Then say that in both places - AC 7 and C13 - so the next person reads one rule instead of three. The frames cannot settle it, so this is a decision, not a correction.
+**None.** Every finding from rounds 1, 2 and 3 is closed.
 
-Everything else from rounds 1 and 2 is closed. No surviving mutant, no uncovered element of
-a binding source, no unmet Test policy row, no unproven coverage member.
+H1 was the last one, and `005b560` resolved it the way the user chose - keep the code,
+align both texts to it:
+
+- **AC 7** (`.specs/features/answer-question/plan.md:100`) now states the rule the code
+  implements ("nas questões atrás da que está na tela sobre essas mesmas M - uma atrás do
+  contador, e parada enquanto o contador está parado") and records why the frames cannot
+  settle it: the fill they draw is the component's default, 144 of 880 on both screens that
+  use it, so what decides is the counter they draw identically before and after. The clause
+  that cited `10:709` as the authority for the proportion is gone, which is correct - it was
+  the one part of the earlier wording that the measurement contradicted.
+- **C13** (`.specs/features/answer-question/checks.md:106`) now states `value` N-1 over
+  `max` M, one behind the counter. Its proof already asserted `max 2` and `value 1` beside
+  "Questão 2 de 2"; under the new wording those are exactly the check-defined values, and
+  fault 5 confirms the check is the only thing that catches the bar being one step off.
+- **The code is unchanged** (`web/src/routes/(app)/sessoes/[quiz_id]/+page.svelte:178`),
+  which is what makes this a wording change rather than a fourth behavioural round.
+
+One leftover, not a finding and not worth a round of its own: the comment at
+`web/src/routes/(app)/sessoes/[quiz_id]/page.test.ts:137` still read "a barra anda com as
+respondidas (AC 7)", the rule as it was two commits ago, eighteen lines above the new
+comment that says the opposite. It was a comment, so no assertion depended on it and no
+check was weakened by it. The stale clause is deleted in the commit that records this
+verdict; the comment now says only that the position is among the non-reported, and the
+bar's rule stays stated once, beside its own assertion.
