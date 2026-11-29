@@ -103,7 +103,7 @@ Proof: `npm --prefix web test -- -t "T-09 waits for the session"`
 **C12** - Uma leitura que falha mostra "não foi possível carregar" e um "Tentar de novo" que lê de novo (AC 6, com a forma que `80:1168` dá ao mesmo estado em T-07; item 0027)
 Proof: `npm --prefix web test -- -t "T-09 reports a read that failed"`
 
-**C13** - T-09 mostra "Questão 3 de 10" com a posição entre as não reportadas, e a barra de progresso na mesma proporção (AC 7)
+**C13** - T-09 mostra "Questão N de M" com a posição entre as não reportadas, e a barra em `value` N-1 sobre `max` M - uma atrás do contador (AC 7)
 Proof: `npm --prefix web test -- -t "T-09 says which question of how many"`
 
 **C14** - O caminho de volta diz "(progresso salvo)" e leva a T-06 sem encerrar a sessão (AC 8, US-16)

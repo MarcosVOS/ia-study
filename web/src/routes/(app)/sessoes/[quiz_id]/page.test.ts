@@ -152,6 +152,8 @@ it('T-09 says which question of how many', async () => {
 		'Pergunta 3?'
 	);
 	expect(screen.getByText('Questão 2 de 2')).toBeTruthy();
+	// A barra fica uma atrás do contador: na questão 2 de 2 ela marca 1, porque a que
+	// está na tela ainda não foi respondida (AC 7).
 	const bar = document.querySelector('progress') as HTMLProgressElement;
 	expect(bar.max).toBe(2);
 	expect(bar.value).toBe(1);
