@@ -34,6 +34,7 @@ O número é a ordem. Um item só começa quando os itens de "Depende de" estão
 | 0024 | [Teste de carga no DEV](0024-teste-de-carga.md) | 4 | — | [ ] |
 | 0025 | [Decisão: hospedagem](0025-decisao-hospedagem.md) | 4 | — | [ ] |
 | 0026 | [Deploy em produção](0026-deploy-em-producao.md) | 4 | — | [ ] |
+| 0027 | [Frames dos estados sem desenho](0027-frames-dos-estados-sem-desenho.md) | 2 | — | [ ] |
 
 Marcos do roadmap: 0001 a 0005 são a fundação da fase 1 (o projeto sobe no DEV seguindo o README, com contrato, migrations, erros, observabilidade, testes e CI); depois de 0020, o piloto começa e o sinal precoce passa a ser medido; depois de 0023, o critério do piloto fica mensurável; 0026 é o critério de lançamento.
 

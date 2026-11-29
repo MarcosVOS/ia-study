@@ -13,11 +13,15 @@ this item creates by creating answers, not a capability nobody asked for, so it 
 and not an `Out of scope` row.
 
 Seis estados de tela não têm frame: T-09 carregando, falha ao carregar e falha ao gravar, e
-T-10 carregando, falha ao carregar e "sem erro". `CLAUDE.md` pede um critério EARS nomeando a
-frame de cada estado, então eles são desenhados neste item, no arquivo do Figma, e cada check
-abaixo nomeia a frame pelo node id assim que ela existe. As quatro que já existem foram abertas
-numa sessão só (L-019), e a leitura corrigiu a lista de `CLAUDE.md`, que não rotula as três da
-T-09: `10:791` é **depois de um erro** e `10:896` é **depois de um acerto**.
+T-10 carregando, falha ao carregar e "sem erro". A decisão do usuário foi construí-los sobre o
+estado análogo que o item 0017 já desenhou - `78:1083` para o carregamento e `80:1168` para a
+falha - e registrar o desenho das frames como dívida, no item 0027 do backlog. Os checks
+desses seis estados comparam a tela com o análogo e com o que a tela mostra; o que eles não
+alcançam é a composição que só a frame própria fixaria, e é isso que o item 0027 paga.
+
+As quatro frames que existem foram abertas numa sessão só (L-019), e a leitura corrigiu a
+lista de `CLAUDE.md`, que não rotula as três da T-09: `10:791` é **depois de um erro** e
+`10:896` é **depois de um acerto**.
 
 ## Checks
 
@@ -56,10 +60,10 @@ Proof: `go -C api test ./internal/adapters/in/http -run 'TestContractSecurity' -
 Proof: `npm --prefix web test -- -t "T-09 opens on the question that is missing an answer"`
 Proof: `npm --prefix web test -- -t "T-09 is arranged as the design draws it"`
 
-**C11** - Enquanto a sessão é lida, T-09 mostra linhas de espera no lugar da questão e nenhuma alternativa (AC 5, frame do estado "carregando")
+**C11** - Enquanto a sessão é lida, T-09 mostra linhas de espera no lugar da questão e nenhuma alternativa (AC 5, com a forma que `78:1083` dá ao mesmo estado em T-07; item 0027)
 Proof: `npm --prefix web test -- -t "T-09 waits for the session"`
 
-**C12** - Uma leitura que falha mostra "não foi possível carregar" e um "Tentar de novo" que lê de novo (AC 6, frame do estado "falha ao carregar")
+**C12** - Uma leitura que falha mostra "não foi possível carregar" e um "Tentar de novo" que lê de novo (AC 6, com a forma que `80:1168` dá ao mesmo estado em T-07; item 0027)
 Proof: `npm --prefix web test -- -t "T-09 reports a read that failed"`
 
 **C13** - T-09 mostra "Questão 3 de 10" com a posição entre as não reportadas, e a barra de progresso na mesma proporção (AC 7)
@@ -113,7 +117,7 @@ Proof: `npm --prefix web test -- -t "T-09 shows a wrong answer as the design dra
 **C28** - Enquanto a resposta é gravada "Confirmar" fica desabilitado (AC 21)
 Proof: `npm --prefix web test -- -t "T-09 holds the confirmation while it is written"`
 
-**C29** - Uma gravação que falha mostra "não foi possível gravar a resposta" e "Tentar de novo", com a alternativa escolhida mantida (AC 22, frame do estado "falha ao gravar")
+**C29** - Uma gravação que falha mostra "não foi possível gravar a resposta" e "Tentar de novo", com a alternativa escolhida mantida (AC 22, com a forma que `80:1168` dá a uma falha de escrita; item 0027)
 Proof: `npm --prefix web test -- -t "T-09 reports an answer it could not write"`
 
 **C30** - Depois da resposta as alternativas ficam travadas, o foco vai para "Próxima" e Enter avança (AC 23)
@@ -137,13 +141,13 @@ Proof: `npm --prefix web test -- -t "T-10 is arranged as the design draws it"`
 **C35** - A conta de T-10 tem como denominador só as questões respondidas, e deixa as reportadas fora dela e da linha (AC 28, RF-30)
 Proof: `npm --prefix web test -- -t "T-10 counts only the questions that were answered"`
 
-**C36** - Enquanto o resultado é lido T-10 mostra linhas de espera (AC 29, frame do estado "carregando")
+**C36** - Enquanto o resultado é lido T-10 mostra linhas de espera (AC 29, com a forma que `78:1083` dá ao mesmo estado em T-07; item 0027)
 Proof: `npm --prefix web test -- -t "T-10 waits for the result"`
 
-**C37** - Uma leitura que falha mostra "não foi possível carregar" e um "Tentar de novo" que lê de novo (AC 30, frame do estado "falha ao carregar")
+**C37** - Uma leitura que falha mostra "não foi possível carregar" e um "Tentar de novo" que lê de novo (AC 30, com a forma que `80:1168` dá ao mesmo estado em T-07; item 0027)
 Proof: `npm --prefix web test -- -t "T-10 reports a read that failed"`
 
-**C38** - Sem nenhum erro T-10 diz "Você acertou todas", não mostra "Refazer as que errei" e tem "Nova sessão" como ação principal (AC 31, frame do estado "sem erro")
+**C38** - Sem nenhum erro T-10 diz "Você acertou todas", não mostra "Refazer as que errei" e tem "Nova sessão" como ação principal (AC 31, sobre a composição que `10:980` dá ao resultado com erro; item 0027)
 Proof: `npm --prefix web test -- -t "T-10 says the student got them all right"`
 
 **C39** - O código Go e os tipos TypeScript gerados batem com o `openapi.yaml` deste item, e o contrato passa no lint do Redocly
@@ -170,7 +174,7 @@ Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestQuizInProgress
 | T-09 states (6) | antes de responder C10 · depois de um acerto C26 · depois de um erro C27 · carregando C11 · falha ao carregar C12 · falha ao gravar C29 | - |
 | T-10 states (4) | com erro C34 · sem erro C38 · carregando C36 · falha ao carregar C37 | - |
 | screens compared with a binding frame (4 frames) | `10:709` C10 · `10:791` C27 · `10:896` C26 · `10:980` C34 | - |
-| states whose frame this item draws (6) | T-09 carregando C11 · T-09 falha ao carregar C12 · T-09 falha ao gravar C29 · T-10 carregando C36 · T-10 falha ao carregar C37 · T-10 sem erro C38 | - |
+| states with no frame of their own (6) | T-09 carregando C11 · T-09 falha ao carregar C12 · T-09 falha ao gravar C29 · T-10 carregando C36 · T-10 falha ao carregar C37 · T-10 sem erro C38, cada um comparado com o análogo de T-07 e devido no item 0027 | - |
 | teclas que escolhem a alternativa (2) | 1 a 4 C16 · A a D C16, table-driven sobre as duas | - |
 
 - Claims naming a status code, route or response shape: C5, C6, C7, C8, C9, C17 a C23, C32 e C40 - cada um tem um proof que cruza a borda HTTP ou a do banco

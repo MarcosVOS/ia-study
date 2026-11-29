@@ -95,8 +95,8 @@ O aluno chega em T-09 e vê a questão que falta responder, com o enunciado e as
 2. The API SHALL omitir `is_answer_key` das alternativas e `explanation` e `citation` de toda questão sem resposta, em qualquer resposta da rota.
 3. IF o `quiz_id` é de outro aluno ou não existe THEN a API SHALL responder `404 not_found`.
 4. WHEN T-09 abre THEN a tela SHALL mostrar a primeira questão sem resposta, com o enunciado e as quatro alternativas, composta como a frame `10:709` desenha.
-5. WHILE a sessão está sendo lida T-09 SHALL mostrar linhas de espera no lugar da questão, composta como a frame do estado "carregando" desenha.
-6. IF a leitura da sessão falha THEN T-09 SHALL mostrar "não foi possível carregar" e "Tentar de novo", composta como a frame do estado "falha ao carregar" desenha.
+5. WHILE a sessão está sendo lida T-09 SHALL mostrar linhas de espera no lugar da questão, com a forma que a frame `78:1083` dá ao mesmo estado em T-07 (item 0027).
+6. IF a leitura da sessão falha THEN T-09 SHALL mostrar "não foi possível carregar" e "Tentar de novo", com a forma que a frame `80:1168` dá ao mesmo estado em T-07 (item 0027).
 7. The screen T-09 SHALL mostrar "Questão N de M", com N a posição entre as não reportadas e M quantas são, e a barra de progresso na mesma proporção.
 8. The screen T-09 SHALL mostrar "< `nome da disciplina` (progresso salvo)", que volta a T-06 sem encerrar a sessão.
 9. WHILE nenhuma alternativa está escolhida T-09 SHALL manter "Confirmar" desabilitado.
@@ -121,7 +121,7 @@ O aluno confirma e descobre na hora se acertou; no erro, lê a explicação com 
 19. WHEN o aluno acerta THEN T-09 SHALL marcar a alternativa com ✓ e "Você acertou", sem explicação, composta como a frame `10:896` desenha.
 20. WHEN o aluno erra THEN T-09 SHALL marcar a escolhida com ✗ e "Sua resposta", a certa com ✓ e "Resposta certa", e mostrar a explicação com "Fonte: `nome do PDF` · página `n`", composta como a frame `10:791` desenha.
 21. WHILE a resposta está sendo gravada T-09 SHALL manter "Confirmar" desabilitado.
-22. IF a gravação da resposta falha THEN T-09 SHALL mostrar "não foi possível gravar a resposta" e "Tentar de novo", SHALL manter a alternativa escolhida, composta como a frame do estado "falha ao gravar" desenha.
+22. IF a gravação da resposta falha THEN T-09 SHALL mostrar "não foi possível gravar a resposta" e "Tentar de novo", SHALL manter a alternativa escolhida, com a forma que a frame `80:1168` dá a uma falha de escrita (item 0027).
 23. WHILE a questão tem resposta T-09 SHALL deixar as alternativas travadas e o foco em "Próxima", e Enter SHALL avançar.
 
 **Independent test:** responder uma questão certa e outra errada na mesma sessão e ler as duas telas.
@@ -137,9 +137,9 @@ Respondida a última, a sessão vira concluída e o aluno vê quanto acertou.
 26. WHILE a questão respondida é a última sem resposta T-09 SHALL trocar "Próxima" por "Ver resultado", que leva a T-10.
 27. WHEN T-10 abre de uma sessão concluída THEN a tela SHALL mostrar "N de M acertos nas questões respondidas" e a linha com acertos, erros e reportadas, composta como a frame `10:980` desenha.
 28. The screen T-10 SHALL contar como respondidas só as questões com resposta, e SHALL deixar as reportadas fora da conta, na linha e no total.
-29. WHILE o resultado está sendo lido T-10 SHALL mostrar linhas de espera, composta como a frame do estado "carregando" desenha.
-30. IF a leitura do resultado falha THEN T-10 SHALL mostrar "não foi possível carregar" e "Tentar de novo", composta como a frame do estado "falha ao carregar" desenha.
-31. IF a sessão não teve nenhum erro THEN T-10 SHALL dizer "Você acertou todas", SHALL omitir "Refazer as que errei" e SHALL ter "Nova sessão" como ação principal, composta como a frame do estado "sem erro" desenha.
+29. WHILE o resultado está sendo lido T-10 SHALL mostrar linhas de espera, com a forma que a frame `78:1083` dá ao mesmo estado em T-07 (item 0027).
+30. IF a leitura do resultado falha THEN T-10 SHALL mostrar "não foi possível carregar" e "Tentar de novo", com a forma que a frame `80:1168` dá ao mesmo estado em T-07 (item 0027).
+31. IF a sessão não teve nenhum erro THEN T-10 SHALL dizer "Você acertou todas", SHALL omitir "Refazer as que errei" e SHALL ter "Nova sessão" como ação principal, sobre a mesma composição que a frame `10:980` dá ao resultado com erro (item 0027).
 
 **Independent test:** responder as questões que faltam de uma sessão de 3 e chegar em T-10.
 
@@ -161,7 +161,7 @@ Respondida a última, a sessão vira concluída e o aluno vê quanto acertou.
 | as entradas do menu "⋯" e as ações de T-10 que pertencem a itens posteriores | desenhadas e desabilitadas, não ausentes | é o que o item 0017 fez com "Refazer as que errei" em T-08 e T-06, e o aluno vê que a saída existe | n |
 | a ordem das questões exclui as reportadas, e `reports` não existe | a consulta lê só `answers` neste item, e o item 0020 acrescenta o `reports` | a tabela chega com quem a usa; a consulta de agora é um caso particular da de depois | n |
 | o endereço de T-09 e T-10 | `/sessoes/[quiz_id]` e `/sessoes/[quiz_id]/resultado` | a sessão é do `quiz`, não da disciplina, e o caminho acompanha os outros em português | n |
-| as seis frames que faltam (carregando, falha e "sem erro") | desenhadas no arquivo do Figma antes de a tela ser comparada | `CLAUDE.md` pede um critério EARS nomeando a frame de cada estado, o que não existe sem a frame | n |
+| as seis frames que faltam (carregando, falha e "sem erro") | construídas sobre o estado análogo que o item 0017 já desenhou, com o desenho das frames registrado como dívida no item 0027 do backlog | desenhar seis frames à mão no navegador no meio da entrega custa mais do que a fidelidade que compra agora, e o análogo fixa a composição enquanto a dívida não é paga; decisão do usuário | y |
 
 **Open questions:** none - all resolved or logged above.
 
