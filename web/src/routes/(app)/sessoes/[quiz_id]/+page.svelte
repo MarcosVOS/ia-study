@@ -13,6 +13,8 @@
 	import chevronLeft from '#lib/assets/icons/chevron-left.svg';
 	import fileText from '#lib/assets/icons/file-text.svg';
 	import type { Quiz, QuizQuestion } from '#lib/api/client.js';
+	import EndSessionModal from '#lib/components/end-session-modal.svelte';
+	import { notice } from '#lib/notice.svelte.js';
 
 	const id = page.params.quiz_id ?? '';
 
@@ -26,6 +28,8 @@
 	let nextButton = $state<HTMLElement>();
 	/** O menu "⋯", longe de "Confirmar" para não ser clicado no ritmo das respostas. */
 	let menuOpen = $state(false);
+	/** M-05, aberta pelo menu: encerrar é uma saída da sessão, não uma resposta. */
+	let endOpen = $state(false);
 
 	/** As questões que o aluno ainda vê: uma reportada sai da sessão (invariante 18). */
 	const shown = $derived((quiz?.questions ?? []).filter((q) => !q.reported));
@@ -44,6 +48,8 @@
 	);
 	const locked = $derived(Boolean(showing?.answer));
 	const last = $derived(Boolean(showing) && !current);
+	/** O que M-05 conta: as respondidas e, pelo resto, as que voltam a ser inéditas. */
+	const answered = $derived(shown.filter((q) => q.answer).length);
 
 	async function read(): Promise<void> {
 		const answer = await api.GET('/quizzes/{quiz_id}', { params: { path: { quiz_id: id } } });
@@ -83,6 +89,21 @@
 			questions: quiz.questions.map((q) => (q.id === current.id ? showing! : q))
 		};
 		chosen = undefined;
+	}
+
+	/**
+	 * "Encerrar sessão" de M-05 (US-17): encerrada, a sessão não tem mais questão para
+	 * abrir, e o aluno volta à disciplina com o aviso. A modal é dona da falha.
+	 */
+	async function end(): Promise<{ ok: boolean }> {
+		const { response } = await api.PATCH('/quizzes/{quiz_id}', {
+			params: { path: { quiz_id: id } },
+			body: { status: 'completed' }
+		});
+		if (!response.ok) return { ok: false };
+		notice.show('Sessão encerrada');
+		await goto(resolve('/(app)/disciplinas/[subject_id]', { subject_id: quiz!.subject.id }));
+		return { ok: true };
 	}
 
 	/** "Próxima": segue para a questão seguinte, ou para o resultado na última. */
@@ -130,9 +151,9 @@
 				<span class="body-s secondary saved">(progresso salvo)</span>
 			</a>
 		{/if}
-		<!-- Frames 10:709, 10:791 e 10:896 desenham o "⋯" no fim desta linha. As duas
-		     entradas chegam com os itens 0020 (M-06) e 0019 (M-05); até lá o aluno vê
-		     que a saída existe, desabilitada. -->
+		<!-- Frames 10:709, 10:791 e 10:896 desenham o "⋯" no fim desta linha. "Questão com
+		     problema" chega com o item 0020 (M-06); até lá o aluno vê que a saída existe,
+		     desabilitada. -->
 		<div class="menu">
 			<button
 				class="button button-ghost menu-button"
@@ -149,7 +170,16 @@
 						<button class="menu-item label-m" type="button" disabled>Questão com problema</button>
 					</li>
 					<li>
-						<button class="menu-item label-m" type="button" disabled>Encerrar sessão</button>
+						<button
+							class="menu-item label-m"
+							type="button"
+							onclick={() => {
+								menuOpen = false;
+								endOpen = true;
+							}}
+						>
+							Encerrar sessão
+						</button>
 					</li>
 				</ul>
 			{/if}
@@ -250,6 +280,15 @@
 		</footer>
 	{/if}
 </div>
+
+{#if endOpen && quiz}
+	<EndSessionModal
+		answeredCount={answered}
+		remainingCount={shown.length - answered}
+		confirm={end}
+		onclose={() => (endOpen = false)}
+	/>
+{/if}
 
 <style>
 	.question-screen {

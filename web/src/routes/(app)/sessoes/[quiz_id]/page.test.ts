@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import { arrangement } from '#lib/testing/arrangement.js';
+import { modals, pressEsc, stubDialog } from '#lib/testing/dialog.js';
 import { deferred, json, problem, stubFetch } from '#lib/testing/http.js';
 import { goto } from '$app/navigation';
+import { notice } from '#lib/notice.svelte.js';
 import Page from './+page.svelte';
 
 // T-09 Questão (US-14, US-15): a questão aberta, a correção e a explicação do erro. A
@@ -51,17 +53,25 @@ function quiz(over: Record<string, unknown> = {}) {
 	};
 }
 
+stubDialog();
+
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { params: { quiz_id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4d01' } } }));
 
 afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.mocked(goto).mockClear();
+	// O aviso é estado de módulo: limpo aqui, um teste não lê o que o anterior escreveu.
+	notice.clear();
 });
 
 /** Abre a tela e espera a questão que deve abrir. */
-async function open(body: unknown = quiz(), opening = 'Pergunta 1?'): Promise<Request[]> {
-	const sent = stubFetch(json(200, body));
+async function open(
+	body: unknown = quiz(),
+	opening = 'Pergunta 1?',
+	...answers: (Response | Promise<Response>)[]
+): Promise<Request[]> {
+	const sent = stubFetch(json(200, body), ...answers);
 	render(Page);
 	await screen.findByRole('heading', { name: opening });
 	return sent;
@@ -409,4 +419,161 @@ it('T-09 leads to the result on the last question', async () => {
 	const see = await screen.findByRole('button', { name: 'Ver resultado' });
 	await fireEvent.click(see);
 	await waitFor(() => expect(vi.mocked(goto)).toHaveBeenCalledWith(`/sessoes/${quizId}/resultado`));
+});
+
+// ---- encerrar a sessão por T-09 (item 0019, US-17) ---------------------------
+
+/** Abre o menu "⋯" e escolhe "Encerrar sessão", que é como M-05 chega. */
+async function chooseEnd(): Promise<HTMLDialogElement> {
+	await fireEvent.click(screen.getByRole('button', { name: 'Ações da sessão' }));
+	await fireEvent.click(screen.getByRole('button', { name: 'Encerrar sessão' }));
+	await waitFor(() => expect(modals.length).toBeGreaterThan(0));
+	return modals[modals.length - 1];
+}
+
+/** Uma sessão de duas questões com a primeira respondida. */
+function halfAnswered() {
+	return quiz({
+		questions: [
+			question(1, {
+				answer: {
+					option_id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4f11',
+					is_correct: true,
+					answer_key_option_id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4f11'
+				}
+			}),
+			question(2)
+		],
+		answered_count: 1,
+		correct_count: 1
+	});
+}
+
+it('T-09 offers Encerrar sessão in the menu', async () => {
+	await open();
+
+	await fireEvent.click(screen.getByRole('button', { name: 'Ações da sessão' }));
+
+	// As duas entradas que as frames desenham, na ordem delas: "Encerrar sessão" chega
+	// habilitada neste item, e "Questão com problema" espera o item 0020.
+	const items = [...document.querySelectorAll('.menu-items button')] as HTMLButtonElement[];
+	expect(items.map((b) => b.textContent?.trim())).toEqual([
+		'Questão com problema',
+		'Encerrar sessão'
+	]);
+	expect(items[0].disabled).toBe(true);
+	expect(items[1].disabled).toBe(false);
+});
+
+it('M-05 is arranged as the design draws it', async () => {
+	const requests = await open(halfAnswered(), 'Pergunta 2?');
+
+	const dialog = await chooseEnd();
+
+	// Frame 16:890, em ordem de documento: o título, a frase do que foi respondido e do
+	// que volta a ser inédito, a linha que lembra que sair não encerra, e as duas ações
+	// numa linha, "Cancelar" primeiro.
+	expect(arrangement(dialog)).toEqual([
+		'h2 Encerrar a sessão?',
+		'p Você respondeu 1 de 2. As respostas ficam no histórico; as 1 questão sem resposta voltam a ser inéditas.',
+		'p Para parar e continuar depois, não precisa encerrar: só saia da tela.',
+		'button-secondary Cancelar',
+		'button-primary Encerrar sessão'
+	]);
+	expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancelar' }));
+	// Abrir a modal não chama rota nenhuma.
+	expect(requests).toHaveLength(1);
+});
+
+it('M-05 says the session goes away when nothing was answered', async () => {
+	await open();
+
+	const dialog = await chooseEnd();
+
+	// docs/wireframes.md M-05: sem nenhuma resposta não há histórico a guardar, e o
+	// texto diz que a sessão vai ser apagada (RF-32).
+	const text = dialog.textContent?.replace(/\s+/g, ' ') ?? '';
+	expect(text).toContain('a sessão vai ser apagada');
+	expect(text).not.toContain('ficam no histórico');
+});
+
+it('T-09 ends the session and lands on T-06', async () => {
+	const requests = await open(
+		halfAnswered(),
+		'Pergunta 2?',
+		new Response(null, { status: 204 })
+	);
+
+	await chooseEnd();
+	await fireEvent.click(screen.getByRole('button', { name: 'Encerrar sessão' }));
+
+	await waitFor(() => expect(vi.mocked(goto)).toHaveBeenCalledWith(`/disciplinas/${subjectId}`));
+	const ending = requests.find((r) => r.method === 'PATCH');
+	expect(ending).toBeTruthy();
+	expect(new URL(ending!.url).pathname).toBe(`/api/quizzes/${quizId}`);
+	expect(await ending!.clone().json()).toEqual({ status: 'completed' });
+	// Alcançada sem recarregar a página, T-06 ainda tem o aviso para ser lido.
+	expect(notice.text).toBe('Sessão encerrada');
+});
+
+it('M-05 disables the end while it is in flight', async () => {
+	const pending = deferred();
+	const requests = await open(halfAnswered(), 'Pergunta 2?', pending.promise);
+
+	const dialog = await chooseEnd();
+	const confirm = screen.getByRole('button', { name: 'Encerrar sessão' });
+	await fireEvent.click(confirm);
+
+	await waitFor(() => expect(confirm.getAttribute('aria-busy')).toBe('true'));
+	expect((confirm as HTMLButtonElement).disabled).toBe(true);
+	// Um segundo clique enquanto a chamada corre não manda uma segunda requisição.
+	await fireEvent.click(confirm);
+	expect(requests.filter((r) => r.method === 'PATCH')).toHaveLength(1);
+
+	pending.resolve(new Response(null, { status: 204 }));
+	await waitFor(() => expect(dialog.open).toBe(false));
+});
+
+it('M-05 reports an end that failed', async () => {
+	const requests = await open(
+		halfAnswered(),
+		'Pergunta 2?',
+		problem(500, 'internal_error'),
+		new Response(null, { status: 204 })
+	);
+
+	const dialog = await chooseEnd();
+	await fireEvent.click(screen.getByRole('button', { name: 'Encerrar sessão' }));
+
+	// A modal fica aberta com a falha, e o aluno continua na questão.
+	const alert = await within(dialog).findByRole('alert');
+	expect(alert.textContent).toContain('Não foi possível encerrar');
+	expect(dialog.open).toBe(true);
+	expect(screen.getByRole('heading', { name: 'Pergunta 2?' })).toBeTruthy();
+	expect(vi.mocked(goto)).not.toHaveBeenCalled();
+	expect(notice.text).toBe('');
+
+	// A mesma ação manda de novo, e desta vez vai.
+	const confirm = screen.getByRole('button', { name: 'Encerrar sessão' });
+	expect((confirm as HTMLButtonElement).disabled).toBe(false);
+	await fireEvent.click(confirm);
+	await waitFor(() => expect(requests.filter((r) => r.method === 'PATCH')).toHaveLength(2));
+	await waitFor(() => expect(vi.mocked(goto)).toHaveBeenCalledWith(`/disciplinas/${subjectId}`));
+});
+
+it('M-05 closes without ending', async () => {
+	const requests = await open(halfAnswered(), 'Pergunta 2?');
+
+	const dialog = await chooseEnd();
+	await fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+	await waitFor(() => expect(dialog.open).toBe(false));
+	expect(requests.some((r) => r.method === 'PATCH')).toBe(false);
+	expect(vi.mocked(goto)).not.toHaveBeenCalled();
+
+	// Esc faz o mesmo: o navegador fecha, e nada é encerrado.
+	const again = await chooseEnd();
+	pressEsc(again);
+	await waitFor(() => expect(again.open).toBe(false));
+	expect(requests.some((r) => r.method === 'PATCH')).toBe(false);
 });
