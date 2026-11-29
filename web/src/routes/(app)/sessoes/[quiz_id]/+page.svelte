@@ -31,7 +31,6 @@
 	const shown = $derived((quiz?.questions ?? []).filter((q) => !q.reported));
 	/** A questão aberta é a primeira sem resposta; respondidas todas, não há nenhuma. */
 	const current = $derived<QuizQuestion | undefined>(shown.find((q) => !q.answer));
-	const answered = $derived(shown.filter((q) => q.answer).length);
 	/** Depois de responder, a questão respondida continua na tela até "Próxima". */
 	let showing = $state<QuizQuestion>();
 	const open = $derived(showing ?? current);
@@ -136,7 +135,7 @@
 		     que a saída existe, desabilitada. -->
 		<div class="menu">
 			<button
-				class="button button-secondary menu-button"
+				class="button button-ghost menu-button"
 				type="button"
 				aria-label="Ações da sessão"
 				aria-expanded={menuOpen}
@@ -176,7 +175,7 @@
 		<button class="button button-primary" type="button" onclick={read}>Tentar de novo</button>
 	{:else if open}
 		<p class="body-s secondary counter">Questão {position} de {shown.length}</p>
-		<progress class="progress" max={shown.length} value={answered}></progress>
+		<progress class="progress" max={shown.length} value={position - 1}></progress>
 
 		<h1 class="heading-h2 statement">{open.statement}</h1>
 
@@ -278,7 +277,8 @@
 		flex: none;
 	}
 
-	/* O mesmo botão quadrado de T-06, com os pontos no token mudo. */
+	/* As frames 10:709, 10:791 e 10:896 desenham os pontos soltos, sem caixa: o mesmo
+	   "⋯" das linhas de PDF de T-06, e não o botão com borda que a disciplina usa. */
 	.menu-button {
 		width: var(--size-control-md);
 		padding: 0;

@@ -352,6 +352,13 @@ func TestAnswerQuizQuestion(t *testing.T) {
 		checkProblem(t, "a body that is not json",
 			h.send(t, "POST", "/api/quiz_questions/"+questions[0]+"/answer", "{", ana, nil),
 			400, MalformedRequest)
+		// A body that is valid JSON but carries no option is answered by the contract's
+		// own validation, before the handler runs. Which is why the handler's
+		// `req.Body == nil` guard - the convention items 0011 and 0017 also follow - is
+		// unreachable over HTTP and is not claimed by any check.
+		checkProblem(t, "a body that decodes to null",
+			h.send(t, "POST", "/api/quiz_questions/"+questions[0]+"/answer", "null", ana, nil),
+			422, ValidationFailed)
 	})
 
 	t.Run("carries the quiz status", func(t *testing.T) {

@@ -99,7 +99,7 @@ it('T-09 is arranged as the design draws it', async () => {
 	// contador, a barra, o enunciado, as quatro alternativas e só "Confirmar" preenchido.
 	expect(arrangement(container.ownerDocument.body)).toEqual([
 		'a Gestão e Qualidade de Software (progresso salvo) [chevron-left]',
-		'button-secondary ⋯',
+		'button-ghost ⋯',
 		'p Questão 1 de 2',
 		'progress',
 		'h1 Pergunta 1?',
@@ -233,16 +233,22 @@ it('T-09 shows a correct answer as the design draws it', async () => {
 	await screen.findByRole('heading', { name: 'Pergunta 1?' });
 
 	await fireEvent.click(screen.getByRole('button', { name: /Usabilidade/ }));
-	await fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
 
 	// Frame 10:896: a marca com "Você acertou", nenhuma explicação, e "Próxima".
+	const bar = container.querySelector('progress') as HTMLProgressElement;
+	const before = bar.value;
+	await fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+
 	await screen.findByRole('button', { name: /Próxima/ });
+	// Frames 10:791 e 10:896 desenham o mesmo preenchimento de 10:709: responder não
+	// anda a barra, que acompanha o contador e só anda em "Próxima" (AC 7).
+	expect(bar.value).toBe(before);
 	expect(container.querySelector('.why')).toBeNull();
 	// Frame 10:896 em ordem de documento: a marca na alternativa certa, as outras sem
 	// marca, e "Próxima" no lugar de "Confirmar".
 	expect(arrangement(container.ownerDocument.body)).toEqual([
 		'a Gestão e Qualidade de Software (progresso salvo) [chevron-left]',
-		'button-secondary ⋯',
+		'button-ghost ⋯',
 		'p Questão 1 de 2',
 		'progress',
 		'h1 Pergunta 1?',
@@ -284,7 +290,7 @@ it('T-09 shows a wrong answer as the design draws it', async () => {
 	// Frame 10:791: as duas marcas, o bloco da explicação com a fonte, e "Próxima".
 	expect(arrangement(screen.getByRole('heading', { level: 1 }).ownerDocument.body)).toEqual([
 		'a Gestão e Qualidade de Software (progresso salvo) [chevron-left]',
-		'button-secondary ⋯',
+		'button-ghost ⋯',
 		'p Questão 1 de 2',
 		'progress',
 		'h1 Pergunta 1?',

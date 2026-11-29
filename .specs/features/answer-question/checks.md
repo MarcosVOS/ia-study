@@ -5,6 +5,21 @@ Plan: `.specs/features/answer-question/plan.md`
 
 45 checks in 3 slices · 5 one-way doors · 0 open
 
+A rodada 2 também falhou, em trê pontos mais finos, e isto foi corrigido:
+
+- O "⋯" era um botão secundário com caixa, e as três frames desenham os pontos soltos. A
+  comparação foi feita contra um controle: a própria frame de T-06 desenha os dois tipos -
+  com caixa no menu da disciplina, sem caixa nas linhas de PDF -, e T-09 ficou com o segundo.
+  Virou `button-ghost`, como a linha de PDF.
+- A barra de progresso andava ao confirmar, e as frames a desenham no mesmo lugar antes e
+  depois. É o mesmo raciocínio do contador, do lado dele: a barra conta as questões atrás
+  da que está na tela. Nenhum check conseguia ver isso, porque o `arrangement()` imprime
+  `progress` sem valor - a prova lê a barra dos dois lados da confirmação.
+- O mutante que sobrou no C44 mostrou que o `req.Body == nil` dos handlers é inalcançável
+  por HTTP: um corpo `null` é recusado com 422 pela validação do próprio contrato, antes do
+  handler. A prova afirma o 422, que é o que o cliente recebe, e a linha defensiva fica
+  declarada como não coberta - os itens 0011 e 0017 têm a mesma linha, pela mesma razão.
+
 A rodada 1 da verificação falhou, e isto foi corrigido com os seus achados:
 
 - T-09 não tinha o menu "⋯" que as três frames desenham, e o arranjo do C10 fixava a
@@ -185,7 +200,7 @@ Proof: `go -C api test ./internal/adapters/in/http -run 'TestGetSubject/with_a_s
 **C43** - Com uma alternativa escolhida pelo teclado, Enter confirma a resposta sem passar pelo botão (AC 10)
 Proof: `npm --prefix web test -- -t "T-09 confirms with Enter"`
 
-**C44** - As duas rotas respondem `400 malformed_request` para um id que não é uuid e para um corpo que não é JSON
+**C44** - As duas rotas respondem `400 malformed_request` para um id que não é uuid e para um corpo que não é JSON, e `422` para um corpo sem alternativa
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestAnswerQuizQuestion/malformed' -count=1`
 
 **C45** - Na sua própria camada, responder fora de ordem e responder com uma alternativa de outra questão são recusados sem escrever nada, e a primeira questão continua aceita (RF-26, invariante 15)
@@ -203,7 +218,7 @@ Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestQuizInProgress
 | `POST /api/quiz_questions/{quiz_question_id}/answer` statuses (5) | 201 C17 · 401 C9 · 404 C8 · 409 C20, C21 e C22 · 422 C23 | - |
 | os três `409` da rota de responder (3) | `answer_exists` C20 · `question_out_of_order` C21 · `quiz_not_in_progress` C22 | - |
 | estados do `AnswerOption` que as telas usam (5) | neutra C10 · escolhida C15 · gabarito C26 · sua resposta C27 · as que sobram C26 e C27 | - |
-| `400 malformed_request` das duas rotas (3 formas) | quiz id não-uuid C44 · quiz_question id não-uuid C44 · corpo não-JSON C44 | - |
+| corpo e id recusados nas duas rotas (4 formas) | quiz id não-uuid C44 · quiz_question id não-uuid C44 · corpo não-JSON C44 · corpo sem alternativa C44 | - |
 | one-way doors (5) | door 1 C1 e C25 · door 2 C2 · door 3 C3 · door 4 C6 · door 5 C7 e C18 | - |
 | new entities (1) | `answers` C1, C2 e C3 | - |
 | transições de `quizzes.status` (2) | `in_progress` para `completed` C31 · segue `in_progress` C31 | - |
