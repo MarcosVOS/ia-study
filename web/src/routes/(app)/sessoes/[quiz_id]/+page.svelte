@@ -9,7 +9,6 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { api } from '#lib/api/client.js';
-	import { toUserError } from '#lib/api/errors.js';
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
 	import chevronLeft from '#lib/assets/icons/chevron-left.svg';
 	import fileText from '#lib/assets/icons/file-text.svg';
@@ -25,17 +24,25 @@
 	/** O que a gravação respondeu, quando não gravou a resposta. */
 	let failure = $state<string>();
 	let nextButton = $state<HTMLElement>();
+	/** O menu "⋯", longe de "Confirmar" para não ser clicado no ritmo das respostas. */
+	let menuOpen = $state(false);
 
 	/** As questões que o aluno ainda vê: uma reportada sai da sessão (invariante 18). */
 	const shown = $derived((quiz?.questions ?? []).filter((q) => !q.reported));
 	/** A questão aberta é a primeira sem resposta; respondidas todas, não há nenhuma. */
 	const current = $derived<QuizQuestion | undefined>(shown.find((q) => !q.answer));
-	/** "Questão 3 de 10" conta entre as não reportadas (docs/api-map.md). */
-	const position = $derived(current ? shown.indexOf(current) + 1 : shown.length);
 	const answered = $derived(shown.filter((q) => q.answer).length);
 	/** Depois de responder, a questão respondida continua na tela até "Próxima". */
 	let showing = $state<QuizQuestion>();
 	const open = $derived(showing ?? current);
+	/**
+	 * "Questão 3 de 10" conta entre as não reportadas (docs/api-map.md), e conta a
+	 * questão que está na tela: responder não adianta o contador, que só anda quando o
+	 * aluno segue para a próxima (frames 10:791 e 10:896).
+	 */
+	const position = $derived(
+		open ? shown.findIndex((q) => q.id === open.id) + 1 : shown.length
+	);
 	const locked = $derived(Boolean(showing?.answer));
 	const last = $derived(Boolean(showing) && !current);
 
@@ -64,7 +71,9 @@
 		});
 		writing = false;
 		if (answer.error) {
-			failure = toUserError(answer.error).message;
+			// A alternativa escolhida fica: "Tentar de novo" é a mesma confirmação, e o
+			// aluno não escolhe de novo o que já escolheu (AC 22).
+			failure = 'Não foi possível gravar a resposta';
 			return;
 		}
 		// A resposta vem da confirmação e a sessão não é relida (docs/api-map.md).
@@ -109,18 +118,44 @@
 <svelte:window onkeydown={onkey} />
 
 <div class="question-screen">
-	{#if quiz}
-		<a class="back" href={resolve('/(app)/disciplinas/[subject_id]', { subject_id: quiz.subject.id })}>
-			<img src={chevronLeft} data-icon="chevron-left" alt="" width="16" height="16" aria-hidden="true" />{quiz
-				.subject.name}
-			<span class="body-s secondary saved">(progresso salvo)</span>
-		</a>
-	{:else}
-		<a class="back" href={resolve('/(app)')}>
-			<img src={chevronLeft} data-icon="chevron-left" alt="" width="16" height="16" aria-hidden="true" />Disciplina
-			<span class="body-s secondary saved">(progresso salvo)</span>
-		</a>
-	{/if}
+	<div class="back-row">
+		{#if quiz}
+			<a class="back" href={resolve('/(app)/disciplinas/[subject_id]', { subject_id: quiz.subject.id })}>
+				<img src={chevronLeft} data-icon="chevron-left" alt="" width="16" height="16" aria-hidden="true" />{quiz
+					.subject.name}
+				<span class="body-s secondary saved">(progresso salvo)</span>
+			</a>
+		{:else}
+			<a class="back" href={resolve('/(app)')}>
+				<img src={chevronLeft} data-icon="chevron-left" alt="" width="16" height="16" aria-hidden="true" />Disciplina
+				<span class="body-s secondary saved">(progresso salvo)</span>
+			</a>
+		{/if}
+		<!-- Frames 10:709, 10:791 e 10:896 desenham o "⋯" no fim desta linha. As duas
+		     entradas chegam com os itens 0020 (M-06) e 0019 (M-05); até lá o aluno vê
+		     que a saída existe, desabilitada. -->
+		<div class="menu">
+			<button
+				class="button button-secondary menu-button"
+				type="button"
+				aria-label="Ações da sessão"
+				aria-expanded={menuOpen}
+				onclick={() => (menuOpen = !menuOpen)}
+			>
+				⋯
+			</button>
+			{#if menuOpen}
+				<ul class="menu-items" aria-label="Ações da sessão">
+					<li>
+						<button class="menu-item label-m" type="button" disabled>Questão com problema</button>
+					</li>
+					<li>
+						<button class="menu-item label-m" type="button" disabled>Encerrar sessão</button>
+					</li>
+				</ul>
+			{/if}
+		</div>
+	</div>
 
 	{#if view === 'loading'}
 		<!-- As linhas de espera da T-07 enquanto a sessão é lida (AC 5). -->
@@ -191,6 +226,11 @@
 			<p class="alert alert-danger" role="alert">
 				<img src={alertCircle} alt="" width="18" height="18" aria-hidden="true" /><span>{failure}</span>
 			</p>
+			<p class="retry">
+				<button class="button button-secondary" type="button" disabled={writing} onclick={confirm}>
+					Tentar de novo
+				</button>
+			</p>
 		{/if}
 
 		<footer class="actions">
@@ -219,8 +259,54 @@
 		gap: var(--space-4);
 	}
 
+	.back-row {
+		display: flex;
+		align-items: center;
+		gap: var(--space-4);
+	}
+
+	.back-row .back {
+		flex: 1 1 auto;
+	}
+
 	.saved {
 		margin-left: var(--space-2);
+	}
+
+	.menu {
+		position: relative;
+		flex: none;
+	}
+
+	/* O mesmo botão quadrado de T-06, com os pontos no token mudo. */
+	.menu-button {
+		width: var(--size-control-md);
+		padding: 0;
+		color: var(--color-text-muted);
+	}
+
+	.menu-items {
+		position: absolute;
+		right: 0;
+		z-index: 1;
+		margin: var(--space-1) 0 0;
+		padding: var(--space-1);
+		list-style: none;
+		border: 1px solid var(--color-border-default);
+		border-radius: var(--radius-md);
+		background: var(--color-bg-surface);
+	}
+
+	.menu-item {
+		display: block;
+		width: 100%;
+		padding: var(--space-2) var(--space-3);
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: transparent;
+		color: var(--color-text-primary);
+		text-align: left;
+		white-space: nowrap;
 	}
 
 	.counter,
@@ -351,6 +437,10 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
+		margin: 0;
+	}
+
+	.retry {
 		margin: 0;
 	}
 

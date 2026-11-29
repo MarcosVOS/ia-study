@@ -3,7 +3,29 @@
 Profile: ui
 Plan: `.specs/features/answer-question/plan.md`
 
-41 checks in 3 slices · 5 one-way doors · 0 open
+45 checks in 3 slices · 5 one-way doors · 0 open
+
+A rodada 1 da verificação falhou, e isto foi corrigido com os seus achados:
+
+- T-09 não tinha o menu "⋯" que as três frames desenham, e o arranjo do C10 fixava a
+  composição sem ele. O menu está lá, com as duas entradas desabilitadas até os itens 0019
+  e 0020, e o arranjo passou a exigi-lo.
+- O estado de falha ao gravar não era o do AC 22: a tela mostrava a mensagem genérica e não
+  tinha "Tentar de novo". Agora diz "Não foi possível gravar a resposta" e oferece a mesma
+  confirmação, com a alternativa escolhida mantida.
+- A linha de contagens de T-10 levava ✓ e ✗, que a frame `10:980` não desenha. Saíram do
+  código e do `docs/wireframes.md`, que é corrigido na mesma mudança (`CLAUDE.md`).
+- Dois mutantes sobreviviam: `remaining_count` voltando a ser a contagem de questões, e o
+  Enter deixando de confirmar. C42 e C43 são os checks que os matam, e eu injetei os dois de
+  novo para conferir.
+- O `400 malformed_request` das duas rotas não tinha prova (C44), e `ErrQuestionOutOfOrder` e
+  `ErrInvalidOption` não tinham caso na própria camada (C45), o que deixava duas linhas de
+  Test policy sem cumprir.
+- O arranjo dos estados de acerto e de erro agora é afirmado, com os cinco estados do
+  `AnswerOption`, e não só os textos.
+- Achado pelo próprio arranjo novo: depois de responder, o contador pulava para a questão
+  seguinte enquanto a tela ainda mostrava a respondida. As frames mostram o mesmo número
+  antes e depois, e o código passou a contar a questão que está na tela.
 
 C41 was written after the plan was approved, with what the code said: the SQL of
 `UnseenQuestions` carries a comment from item 0017 saying that the answered half of
@@ -157,6 +179,19 @@ Proof: `npx --yes @redocly/cli@2.71.0 lint openapi.yaml`
 **C41** - Uma questão já respondida deixa de ser inédita, então a preparação seguinte não a devolve, mesmo com a sessão que a continha já concluída (RF-21, conceito derivado "questão inédita", item 0017)
 Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestUnseenQuestionsLeavesOutTheAnswered' -count=1`
 
+**C42** - Com duas de três questões respondidas, `Subject.quiz_in_progress` responde `remaining_count` 1, e não a contagem de questões (Impact, M-05)
+Proof: `go -C api test ./internal/adapters/in/http -run 'TestGetSubject/with_a_session' -count=1`
+
+**C43** - Com uma alternativa escolhida pelo teclado, Enter confirma a resposta sem passar pelo botão (AC 10)
+Proof: `npm --prefix web test -- -t "T-09 confirms with Enter"`
+
+**C44** - As duas rotas respondem `400 malformed_request` para um id que não é uuid e para um corpo que não é JSON
+Proof: `go -C api test ./internal/adapters/in/http -run 'TestAnswerQuizQuestion/malformed' -count=1`
+
+**C45** - Na sua própria camada, responder fora de ordem e responder com uma alternativa de outra questão são recusados sem escrever nada, e a primeira questão continua aceita (RF-26, invariante 15)
+Proof: `go -C api test ./internal/app/quiz -run 'TestAnswer/refuses_a_question_out_of_order' -count=1`
+Proof: `go -C api test ./internal/app/quiz -run 'TestAnswer/refuses_an_option_of_another_question' -count=1`
+
 **C40** - Com respostas gravadas, `Subject.quiz_in_progress` responde `answered_count` e `remaining_count` com os números das linhas, e não mais zero (Impact, T-06 e M-04)
 Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestQuizInProgressCountsTheAnswers' -count=1`
 
@@ -167,6 +202,8 @@ Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestQuizInProgress
 | `GET /api/quizzes/{quiz_id}` statuses (3) | 200 C5 · 401 C9 · 404 C8 | - |
 | `POST /api/quiz_questions/{quiz_question_id}/answer` statuses (5) | 201 C17 · 401 C9 · 404 C8 · 409 C20, C21 e C22 · 422 C23 | - |
 | os três `409` da rota de responder (3) | `answer_exists` C20 · `question_out_of_order` C21 · `quiz_not_in_progress` C22 | - |
+| estados do `AnswerOption` que as telas usam (5) | neutra C10 · escolhida C15 · gabarito C26 · sua resposta C27 · as que sobram C26 e C27 | - |
+| `400 malformed_request` das duas rotas (3 formas) | quiz id não-uuid C44 · quiz_question id não-uuid C44 · corpo não-JSON C44 | - |
 | one-way doors (5) | door 1 C1 e C25 · door 2 C2 · door 3 C3 · door 4 C6 · door 5 C7 e C18 | - |
 | new entities (1) | `answers` C1, C2 e C3 | - |
 | transições de `quizzes.status` (2) | `in_progress` para `completed` C31 · segue `in_progress` C31 | - |

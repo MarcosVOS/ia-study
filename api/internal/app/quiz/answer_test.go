@@ -94,6 +94,43 @@ func TestAnswer(t *testing.T) {
 		}
 	})
 
+	// RF-26 at its own layer: of the questions with no answer, only the first may be
+	// answered, and the refusal is told apart from the one for a question that has one.
+	t.Run("refuses a question out of order", func(t *testing.T) {
+		e := newEnv(t)
+		_, questions := e.session(t, 3)
+		ctx := context.Background()
+
+		_, err := e.svc.Answer(ctx, e.userID, questions[2], e.option(t, questions[2], "A"))
+		if !errors.Is(err, domain.ErrQuestionOutOfOrder) {
+			t.Fatalf("answering the third of three: %v, want ErrQuestionOutOfOrder", err)
+		}
+		if n := e.count(t, `SELECT count(*) FROM answers`); n != 0 {
+			t.Errorf("%d answer(s) written out of order, want none", n)
+		}
+
+		// E a primeira é aceita, o que prova que a recusa é da ordem e não da questão.
+		if _, err := e.svc.Answer(ctx, e.userID, questions[0], e.option(t, questions[0], "A")); err != nil {
+			t.Fatalf("answering the first of three: %v", err)
+		}
+	})
+
+	// Invariant 15 at its own layer: an option of another question is refused before
+	// anything is written, which is the 422 the student reads.
+	t.Run("refuses an option of another question", func(t *testing.T) {
+		e := newEnv(t)
+		_, questions := e.session(t, 2)
+
+		other := e.option(t, questions[1], "A")
+		_, err := e.svc.Answer(context.Background(), e.userID, questions[0], other)
+		if !errors.Is(err, domain.ErrInvalidOption) {
+			t.Fatalf("answering with an option of another question: %v, want ErrInvalidOption", err)
+		}
+		if n := e.count(t, `SELECT count(*) FROM answers`); n != 0 {
+			t.Errorf("%d answer(s) written with an option of another question, want none", n)
+		}
+	})
+
 	// Invariant 16: the status the write is refused against is the one the lock holds.
 	// A session completed by somebody else between the read and the write would
 	// otherwise take an answer.

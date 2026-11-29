@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"uuid"
 )
 
 // The two routes of answering (item 0018): what the session answers before an answer
@@ -337,6 +338,20 @@ func TestAnswerQuizQuestion(t *testing.T) {
 		if n := h.count(t, `SELECT count(*) FROM answers WHERE quiz_question_id = $1`, questions[0]); n != 0 {
 			t.Errorf("answers written with an option of another question: %d, want none", n)
 		}
+	})
+
+	// The 400 the contract declares on both routes: an id that is not a uuid, and a body
+	// that is not what the route asks for.
+	t.Run("malformed", func(t *testing.T) {
+		_, questions := answerable(t, "Engenharia de Usabilidade", 1)
+		checkProblem(t, "a quiz id that is not a uuid",
+			h.send(t, "GET", "/api/quizzes/not-a-uuid", "", ana, nil), 400, MalformedRequest)
+		checkProblem(t, "a quiz_question id that is not a uuid",
+			h.send(t, "POST", "/api/quiz_questions/not-a-uuid/answer", answerBody(uuid.NewV7().String()), ana, nil),
+			400, MalformedRequest)
+		checkProblem(t, "a body that is not json",
+			h.send(t, "POST", "/api/quiz_questions/"+questions[0]+"/answer", "{", ana, nil),
+			400, MalformedRequest)
 	})
 
 	t.Run("carries the quiz status", func(t *testing.T) {

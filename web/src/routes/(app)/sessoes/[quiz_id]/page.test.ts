@@ -99,6 +99,7 @@ it('T-09 is arranged as the design draws it', async () => {
 	// contador, a barra, o enunciado, as quatro alternativas e só "Confirmar" preenchido.
 	expect(arrangement(container.ownerDocument.body)).toEqual([
 		'a Gestão e Qualidade de Software (progresso salvo) [chevron-left]',
+		'button-secondary ⋯',
 		'p Questão 1 de 2',
 		'progress',
 		'h1 Pergunta 1?',
@@ -177,16 +178,44 @@ it('T-09 answers from the keyboard', async () => {
 	await open();
 	const confirm = screen.getByRole('button', { name: 'Confirmar' }) as HTMLButtonElement;
 
-	// 1 a 4 e A a D escolhem a alternativa daquela posição (AC 10).
-	await fireEvent.keyDown(window, { key: '2' });
-	await waitFor(() =>
-		expect(screen.getByRole('button', { name: /Manutenibilidade/ }).getAttribute('aria-pressed')).toBe('true')
-	);
-	await fireEvent.keyDown(window, { key: 'c' });
-	await waitFor(() =>
-		expect(screen.getByRole('button', { name: /Portabilidade/ }).getAttribute('aria-pressed')).toBe('true')
-	);
+	// As oito teclas das duas famílias, uma por alternativa (AC 10).
+	const texts = ['Usabilidade', 'Manutenibilidade', 'Portabilidade', 'Confiabilidade'];
+	for (const [key, text] of [
+		['1', texts[0]],
+		['2', texts[1]],
+		['3', texts[2]],
+		['4', texts[3]],
+		['a', texts[0]],
+		['b', texts[1]],
+		['C', texts[2]],
+		['D', texts[3]]
+	]) {
+		await fireEvent.keyDown(window, { key });
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', { name: new RegExp(text) }).getAttribute('aria-pressed'),
+				`a tecla ${key}`
+			).toBe('true')
+		);
+	}
 	expect(confirm.disabled).toBe(false);
+});
+
+it('T-09 confirms with Enter', async () => {
+	const key = '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4f11';
+	const sent = stubFetch(
+		json(200, quiz()),
+		json(201, { option_id: key, is_correct: true, answer_key_option_id: key, quiz_status: 'in_progress' })
+	);
+	render(Page);
+	await screen.findByRole('heading', { name: 'Pergunta 1?' });
+
+	// Escolhida pelo teclado, Enter confirma sem passar pelo botão (AC 10).
+	await fireEvent.keyDown(window, { key: '1' });
+	await fireEvent.keyDown(window, { key: 'Enter' });
+	await screen.findByRole('button', { name: /Próxima/ });
+	await waitFor(() => expect(sent).toHaveLength(2));
+	expect(sent[1].method).toBe('POST');
 });
 
 it('T-09 shows a correct answer as the design draws it', async () => {
@@ -208,9 +237,26 @@ it('T-09 shows a correct answer as the design draws it', async () => {
 
 	// Frame 10:896: a marca com "Você acertou", nenhuma explicação, e "Próxima".
 	await screen.findByRole('button', { name: /Próxima/ });
-	expect(screen.getByText(/Você acertou/)).toBeTruthy();
 	expect(container.querySelector('.why')).toBeNull();
+	// Frame 10:896 em ordem de documento: a marca na alternativa certa, as outras sem
+	// marca, e "Próxima" no lugar de "Confirmar".
+	expect(arrangement(container.ownerDocument.body)).toEqual([
+		'a Gestão e Qualidade de Software (progresso salvo) [chevron-left]',
+		'button-secondary ⋯',
+		'p Questão 1 de 2',
+		'progress',
+		'h1 Pergunta 1?',
+		'button A Usabilidade Você acertou ✓',
+		'button B Manutenibilidade',
+		'button C Portabilidade',
+		'button D Confiabilidade',
+		'button-primary Próxima →'
+	]);
+	// Os cinco estados do AnswerOption: a certa, e as que sobraram em "other".
 	expect(screen.getByRole('button', { name: /Usabilidade/ }).dataset.state).toBe('key');
+	for (const text of ['Manutenibilidade', 'Portabilidade', 'Confiabilidade']) {
+		expect(screen.getByRole('button', { name: new RegExp(text) }).dataset.state).toBe('other');
+	}
 });
 
 it('T-09 shows a wrong answer as the design draws it', async () => {
@@ -235,12 +281,25 @@ it('T-09 shows a wrong answer as the design draws it', async () => {
 
 	// Frame 10:791: a escolhida como erro, a certa marcada, e a explicação com a fonte.
 	await screen.findByRole('button', { name: /Próxima/ });
-	expect(screen.getByText(/Sua resposta/)).toBeTruthy();
-	expect(screen.getByText(/Resposta certa/)).toBeTruthy();
-	expect(screen.getByText(/A manutenibilidade reúne/)).toBeTruthy();
-	expect(screen.getByText(/aula-02-qualidade\.pdf · página 14/)).toBeTruthy();
+	// Frame 10:791: as duas marcas, o bloco da explicação com a fonte, e "Próxima".
+	expect(arrangement(screen.getByRole('heading', { level: 1 }).ownerDocument.body)).toEqual([
+		'a Gestão e Qualidade de Software (progresso salvo) [chevron-left]',
+		'button-secondary ⋯',
+		'p Questão 1 de 2',
+		'progress',
+		'h1 Pergunta 1?',
+		'button A Usabilidade Resposta certa ✓',
+		'button B Manutenibilidade Sua resposta ✗',
+		'button C Portabilidade',
+		'button D Confiabilidade',
+		'h2 Por que é A',
+		'p A manutenibilidade reúne modificabilidade e testabilidade.',
+		'p Fonte: aula-02-qualidade.pdf · página 14 [file-text]',
+		'button-primary Próxima →'
+	]);
 	expect(screen.getByRole('button', { name: /Manutenibilidade/ }).dataset.state).toBe('wrong');
 	expect(screen.getByRole('button', { name: /Usabilidade/ }).dataset.state).toBe('key');
+	expect(screen.getByRole('button', { name: /Portabilidade/ }).dataset.state).toBe('other');
 });
 
 it('T-09 holds the confirmation while it is written', async () => {
@@ -269,10 +328,37 @@ it('T-09 reports an answer it could not write', async () => {
 	await fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
 
 	const alert = await screen.findByRole('alert');
-	expect(alert.textContent).toBeTruthy();
-	// A alternativa escolhida fica, para o aluno só confirmar de novo (AC 22).
+	expect(alert.textContent).toContain('Não foi possível gravar a resposta');
+	// A alternativa escolhida fica, e "Tentar de novo" é a mesma confirmação (AC 22).
 	expect(screen.getByRole('button', { name: /Manutenibilidade/ }).getAttribute('aria-pressed')).toBe('true');
-	expect(screen.getByRole('button', { name: 'Confirmar' })).toBeTruthy();
+	const retry = screen.getByRole('button', { name: 'Tentar de novo' });
+	stubFetch(
+		json(201, {
+			option_id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4f12',
+			is_correct: false,
+			answer_key_option_id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4f11',
+			explanation: 'Porque sim.',
+			citation: { document_name: 'aula-01.pdf', page_number: 1 },
+			quiz_status: 'in_progress'
+		})
+	);
+	await fireEvent.click(retry);
+	await screen.findByRole('button', { name: /Próxima/ });
+});
+
+it('T-09 says nothing is here when the session does not exist', async () => {
+	stubFetch(problem(404, 'not_found'));
+	render(Page);
+	await screen.findByRole('heading', { name: 'Não encontrado' });
+	expect(screen.queryByRole('button', { name: 'Confirmar' })).toBeNull();
+});
+
+it('T-09 sends a session already completed to the result', async () => {
+	// Abrir pelo endereço uma sessão que já acabou não mostra questão nenhuma: o lugar
+	// dela é T-10.
+	stubFetch(json(200, quiz({ status: 'completed', questions: [] })));
+	render(Page);
+	await waitFor(() => expect(vi.mocked(goto)).toHaveBeenCalledWith(`/sessoes/${quizId}/resultado`));
 });
 
 it('T-09 locks the options once they are answered', async () => {

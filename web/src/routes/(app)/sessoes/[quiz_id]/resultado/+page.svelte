@@ -89,8 +89,8 @@
 			{/if}
 
 			<p class="body-s counts">
-				<span class="right">✓ {correct} {correct === 1 ? 'acerto' : 'acertos'}</span>
-				<span class="miss">✗ {wrong} {wrong === 1 ? 'erro' : 'erros'}</span>
+				<span class="right">{correct} {correct === 1 ? 'acerto' : 'acertos'}</span>
+				<span class="miss">{wrong} {wrong === 1 ? 'erro' : 'erros'}</span>
 				{#if reported > 0}
 					<span class="secondary">{reported} reportada{reported === 1 ? '' : 's'} (não conta)</span>
 				{/if}

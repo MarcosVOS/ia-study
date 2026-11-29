@@ -97,7 +97,7 @@ O aluno chega em T-09 e vê a questão que falta responder, com o enunciado e as
 4. WHEN T-09 abre THEN a tela SHALL mostrar a primeira questão sem resposta, com o enunciado e as quatro alternativas, composta como a frame `10:709` desenha.
 5. WHILE a sessão está sendo lida T-09 SHALL mostrar linhas de espera no lugar da questão, com a forma que a frame `78:1083` dá ao mesmo estado em T-07 (item 0027).
 6. IF a leitura da sessão falha THEN T-09 SHALL mostrar "não foi possível carregar" e "Tentar de novo", com a forma que a frame `80:1168` dá ao mesmo estado em T-07 (item 0027).
-7. The screen T-09 SHALL mostrar "Questão N de M", com N a posição entre as não reportadas e M quantas são, e a barra de progresso na mesma proporção.
+7. The screen T-09 SHALL mostrar "Questão N de M", com N a posição entre as não reportadas e M quantas são, e a barra de progresso nas respondidas sobre essas mesmas M, que é o que a frame `10:709` desenha - curta do contador, porque a questão aberta ainda não foi respondida.
 8. The screen T-09 SHALL mostrar "< `nome da disciplina` (progresso salvo)", que volta a T-06 sem encerrar a sessão.
 9. WHILE nenhuma alternativa está escolhida T-09 SHALL manter "Confirmar" desabilitado.
 10. WHEN o aluno aperta 1 a 4 ou A a D THEN T-09 SHALL escolher a alternativa daquela posição, e Enter SHALL confirmar.

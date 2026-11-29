@@ -68,7 +68,7 @@ it('T-10 is arranged as the design draws it', async () => {
 		'p Sessão concluída',
 		'h1 2 de 3',
 		'p acertos nas questões respondidas',
-		'p ✓ 2 acertos ✗ 1 erro 1 reportada (não conta)',
+		'p 2 acertos 1 erro 1 reportada (não conta)',
 		'button-primary Refazer as que errei [rotate-ccw]',
 		'button-secondary Ver respostas',
 		'button-ghost Voltar à disciplina'
