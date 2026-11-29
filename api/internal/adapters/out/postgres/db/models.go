@@ -59,6 +59,15 @@ func (ns NullRiverJobState) Value() (driver.Value, error) {
 	return string(ns.RiverJobState), nil
 }
 
+type Answer struct {
+	ID             pgtype.UUID
+	QuizQuestionID pgtype.UUID
+	QuestionID     pgtype.UUID
+	OptionID       pgtype.UUID
+	IsCorrect      bool
+	AnsweredAt     pgtype.Timestamptz
+}
+
 type Document struct {
 	ID              pgtype.UUID
 	SubjectID       pgtype.UUID

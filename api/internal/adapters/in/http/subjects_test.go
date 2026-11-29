@@ -679,10 +679,25 @@ func TestGetSubject(t *testing.T) {
 		if p.Id.String() != quizID || p.Kind != "new" {
 			t.Errorf("session %+v, want %s of kind new", p, quizID)
 		}
-		// Nothing can be answered or reported until items 0018 and 0020 create those
-		// tables, so every question of the session is still to answer.
+		// With nothing answered yet, every question of the session is still to answer.
 		if p.QuestionCount != 3 || p.AnsweredCount != 0 || p.RemainingCount != 3 {
 			t.Errorf("counts %d/%d/%d, want 3 questions, 0 answered and 3 left",
+				p.QuestionCount, p.AnsweredCount, p.RemainingCount)
+		}
+
+		// Answered, the counts follow the rows: what is left is what has no answer
+		// (item 0018), and neither number is the question count any more.
+		h.exec(t, `INSERT INTO options (id, question_id, label, text, is_answer_key)
+			SELECT uuidv7(), q.id, 'A', 'alternativa', true
+			FROM questions q WHERE q.document_id = $1::uuid`, doc)
+		h.exec(t, `INSERT INTO answers (id, quiz_question_id, question_id, option_id, is_correct, answered_at)
+			SELECT uuidv7(), qq.id, qq.question_id, o.id, true, now()
+			FROM quiz_questions qq JOIN options o ON o.question_id = qq.question_id
+			WHERE qq.quiz_id = $1::uuid AND qq.position <= 2`, quizID)
+
+		p = *h.getSubject(t, token, id).QuizInProgress
+		if p.QuestionCount != 3 || p.AnsweredCount != 2 || p.RemainingCount != 1 {
+			t.Errorf("counts %d/%d/%d after two answers, want 3 questions, 2 answered and 1 left",
 				p.QuestionCount, p.AnsweredCount, p.RemainingCount)
 		}
 		if got.QuizCount != 1 {
@@ -824,15 +839,22 @@ func TestContractIsolation(t *testing.T) {
 	hisSubject := h.createSubject(t, bob, "Redes de Computadores")
 	hisDocument := checkDocumentBody(t, "bob's PDF", h.upload(t, bob, hisSubject, "aula-01.pdf", pdf(1)))
 	hisPreparation := h.insertQuizPreparation(t, hisSubject, "failed", 10)
+	h.markReady(t, hisDocument.ID, 1)
+	hisQuiz, hisQuizQuestions := h.insertQuizWithQuestions(t, hisSubject, hisDocument.ID, 1)
 	owned := map[string]string{
 		"subject_id":          hisSubject,
 		"document_id":         hisDocument.ID,
 		"quiz_preparation_id": hisPreparation,
+		"quiz_id":             hisQuiz,
+		"quiz_question_id":    hisQuizQuestions[0],
 	}
 	// The body each writing operation needs; a read needs none.
 	bodies := map[string]string{
 		"PATCH /subjects/{subject_id}":                  subjectBody("Minha disciplina"),
 		"POST /subjects/{subject_id}/quiz_preparations": preparationBody(10, hisDocument.ID),
+		// An option of his own question: the answer is refused for being his, never for
+		// the option being unknown.
+		"POST /quiz_questions/{quiz_question_id}/answer": answerBody(h.optionID(t, hisQuizQuestions[0], "A")),
 	}
 	// An operation whose body is not JSON says how to send it, because the body of a
 	// JSON string cannot stand for a multipart upload.
@@ -873,7 +895,7 @@ func TestContractIsolation(t *testing.T) {
 		r := h.send(t, op.method, "/api"+path, body, ana, nil)
 		checkProblem(t, key+" with another student's id", r, 404, NotFound)
 	}
-	if found < 7 {
-		t.Fatalf("the contract walk found %d operations with an id, want at least the two of item 0009, the three of 0011 and the two of 0017", found)
+	if found < 9 {
+		t.Fatalf("the contract walk found %d operations with an id, want at least the two of item 0009, the three of 0011, the two of 0017 and the two of 0018", found)
 	}
 }

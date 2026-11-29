@@ -604,6 +604,95 @@ paths:
           $ref: "#/components/responses/Problem"
         "409":
           $ref: "#/components/responses/Problem"
+  /quizzes/{quiz_id}:
+    parameters:
+      - name: quiz_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getQuiz
+      summary: Read a session with its questions
+      description: |
+        What T-09 opens on, and what T-10 and T-12 read: the session with every one of
+        its questions, in position order, all at once and with no cursor - a session
+        holds at most 20 (ADR-0014, invariant 10).
+
+        The answer key never leaves before the answer: an option carries id, label and
+        text and never is_answer_key, and explanation and citation come only on a
+        question that already has one. A student reading this route before answering
+        does not learn the key. On an answered question they come whatever the answer
+        was, because T-12 shows the explanation of a correct one too.
+
+        A session of another student answers 404 not_found (RF-39, RNF-18).
+      responses:
+        "200":
+          description: The session and its questions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quiz"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+  /quiz_questions/{quiz_question_id}/answer:
+    parameters:
+      - name: quiz_question_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: answerQuizQuestion
+      summary: Answer one question of a session
+      description: |
+        What "Confirmar" of T-09 calls. The answer is written at that moment and does
+        not change afterwards (RF-27), and it is corrected against the key with no AI
+        (RF-28): is_correct is options.is_answer_key of the chosen option, read when the
+        answer is written.
+
+        A wrong answer comes back with the key, the explanation and the citation; a
+        correct one with the key alone, because the student who got it right is not
+        reading an explanation (RF-29).
+
+        Answering the last question without one completes the session in the same
+        transaction, and quiz_status says so (RF-30).
+
+        Refused with 409: a session that is not in progress answers
+        quiz_not_in_progress (invariant 16), a question that already has an answer
+        answers answer_exists (invariant 14), and one that is not the first without an
+        answer answers question_out_of_order, because the questions are answered in
+        order with no skipping (RF-26). An option that is not one of the answered
+        question's own is refused with 422 invalid_option (invariant 15).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerRequest"
+      responses:
+        "201":
+          description: The answer was written, with its correction.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnswerResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
   /events:
     get:
       operationId: getEvents
@@ -823,6 +912,157 @@ components:
           items:
             type: string
             format: uuid
+    AnswerRequest:
+      type: object
+      required: [option_id]
+      properties:
+        option_id:
+          type: string
+          format: uuid
+          description: |
+            The option the student chose, which has to be one of the answered question's
+            own (invariant 15).
+    Quiz:
+      type: object
+      description: |
+        One session with its questions, which T-09, T-10 and T-12 all read
+        (docs/api-map.md#recursos).
+      required:
+        [id, kind, status, created_at, answered_count, correct_count, subject,
+         requested_count, questions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [new, retry]
+        status:
+          type: string
+          enum: [in_progress, completed]
+        created_at:
+          type: string
+          format: date-time
+        answered_count:
+          type: integer
+          description: The questions already answered.
+        correct_count:
+          type: integer
+          description: The answers that were right, the reported questions left out.
+        subject:
+          type: object
+          description: The subject the session belongs to, for the way back of T-09.
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        requested_count:
+          type: integer
+          enum: [5, 10, 20]
+          description: |
+            How many questions were asked for. Fewer questions than this is the session
+            the material did not fill (RF-23).
+        questions:
+          type: array
+          description: The questions of the session, in position order.
+          items:
+            $ref: "#/components/schemas/QuizQuestion"
+    QuizQuestion:
+      type: object
+      required: [id, position, statement, options, reported, answer]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The id of this question inside the session, which the answer names.
+        position:
+          type: integer
+          description: Its place in the session, from 1 (invariant 11).
+        statement:
+          type: string
+        options:
+          type: array
+          description: |
+            The four options in label order. They never carry is_answer_key: the key
+            reaches the student through the answer and not before it.
+          items:
+            $ref: "#/components/schemas/QuizOption"
+        reported:
+          type: boolean
+          description: |
+            Whether the question was reported and left the session (invariant 18). It is
+            always false until item 0020 writes a report; the screens already leave a
+            reported question out of the count and out of the result.
+        answer:
+          type: object
+          nullable: true
+          description: The answer, or null while the question has none.
+          allOf:
+            - $ref: "#/components/schemas/Answer"
+    QuizOption:
+      type: object
+      required: [id, label, text]
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+          enum: [A, B, C, D]
+        text:
+          type: string
+    Answer:
+      type: object
+      description: |
+        The answer of one question of the session, with the correction it was given
+        (docs/api-map.md#recursos).
+      required: [option_id, is_correct, answer_key_option_id]
+      properties:
+        option_id:
+          type: string
+          format: uuid
+          description: The option the student chose.
+        is_correct:
+          type: boolean
+          description: |
+            Whether the chosen option was the key, read when the answer was written and
+            never recomputed (RF-28).
+        answer_key_option_id:
+          type: string
+          format: uuid
+          description: The option that was the key.
+        explanation:
+          type: string
+          description: |
+            Why the key is the key. On this route it comes only with a wrong answer
+            (RF-29); inside Quiz it comes on every answered question, because T-12 shows
+            it for a correct one too.
+        citation:
+          $ref: "#/components/schemas/Citation"
+    Citation:
+      type: object
+      description: Where in the material the explanation comes from (US-15).
+      required: [document_name, page_number]
+      properties:
+        document_name:
+          type: string
+        page_number:
+          type: integer
+    AnswerResult:
+      allOf:
+        - $ref: "#/components/schemas/Answer"
+        - type: object
+          required: [quiz_status]
+          properties:
+            quiz_status:
+              type: string
+              enum: [in_progress, completed]
+              description: |
+                The state of the session after this answer, so T-09 knows whether the
+                next step is the following question or the result (RF-30).
     SubjectList:
       type: object
       required: [items, next_cursor]

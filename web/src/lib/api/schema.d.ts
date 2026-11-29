@@ -391,6 +391,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quizzes/{quiz_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quiz_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a session with its questions
+         * @description What T-09 opens on, and what T-10 and T-12 read: the session with every one of
+         *     its questions, in position order, all at once and with no cursor - a session
+         *     holds at most 20 (ADR-0014, invariant 10).
+         *
+         *     The answer key never leaves before the answer: an option carries id, label and
+         *     text and never is_answer_key, and explanation and citation come only on a
+         *     question that already has one. A student reading this route before answering
+         *     does not learn the key. On an answered question they come whatever the answer
+         *     was, because T-12 shows the explanation of a correct one too.
+         *
+         *     A session of another student answers 404 not_found (RF-39, RNF-18).
+         */
+        get: operations["getQuiz"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quiz_questions/{quiz_question_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quiz_question_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer one question of a session
+         * @description What "Confirmar" of T-09 calls. The answer is written at that moment and does
+         *     not change afterwards (RF-27), and it is corrected against the key with no AI
+         *     (RF-28): is_correct is options.is_answer_key of the chosen option, read when the
+         *     answer is written.
+         *
+         *     A wrong answer comes back with the key, the explanation and the citation; a
+         *     correct one with the key alone, because the student who got it right is not
+         *     reading an explanation (RF-29).
+         *
+         *     Answering the last question without one completes the session in the same
+         *     transaction, and quiz_status says so (RF-30).
+         *
+         *     Refused with 409: a session that is not in progress answers
+         *     quiz_not_in_progress (invariant 16), a question that already has an answer
+         *     answers answer_exists (invariant 14), and one that is not the first without an
+         *     answer answers question_out_of_order, because the questions are answered in
+         *     order with no skipping (RF-26). An option that is not one of the answered
+         *     question's own is refused with 422 invalid_option (invariant 15).
+         */
+        post: operations["answerQuizQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -515,6 +586,117 @@ export interface components {
              *     preparation ran is no longer here (US-12).
              */
             document_ids: string[];
+        };
+        AnswerRequest: {
+            /**
+             * Format: uuid
+             * @description The option the student chose, which has to be one of the answered question's
+             *     own (invariant 15).
+             */
+            option_id: string;
+        };
+        /**
+         * @description One session with its questions, which T-09, T-10 and T-12 all read
+         *     (docs/api-map.md#recursos).
+         */
+        Quiz: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "new" | "retry";
+            /** @enum {string} */
+            status: "in_progress" | "completed";
+            /** Format: date-time */
+            created_at: string;
+            /** @description The questions already answered. */
+            answered_count: number;
+            /** @description The answers that were right, the reported questions left out. */
+            correct_count: number;
+            /** @description The subject the session belongs to, for the way back of T-09. */
+            subject: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /**
+             * @description How many questions were asked for. Fewer questions than this is the session
+             *     the material did not fill (RF-23).
+             * @enum {integer}
+             */
+            requested_count: 5 | 10 | 20;
+            /** @description The questions of the session, in position order. */
+            questions: components["schemas"]["QuizQuestion"][];
+        };
+        QuizQuestion: {
+            /**
+             * Format: uuid
+             * @description The id of this question inside the session, which the answer names.
+             */
+            id: string;
+            /** @description Its place in the session, from 1 (invariant 11). */
+            position: number;
+            statement: string;
+            /**
+             * @description The four options in label order. They never carry is_answer_key: the key
+             *     reaches the student through the answer and not before it.
+             */
+            options: components["schemas"]["QuizOption"][];
+            /**
+             * @description Whether the question was reported and left the session (invariant 18). It is
+             *     always false until item 0020 writes a report; the screens already leave a
+             *     reported question out of the count and out of the result.
+             */
+            reported: boolean;
+            /** @description The answer, or null while the question has none. */
+            answer: components["schemas"]["Answer"] | null;
+        };
+        QuizOption: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            label: "A" | "B" | "C" | "D";
+            text: string;
+        };
+        /**
+         * @description The answer of one question of the session, with the correction it was given
+         *     (docs/api-map.md#recursos).
+         */
+        Answer: {
+            /**
+             * Format: uuid
+             * @description The option the student chose.
+             */
+            option_id: string;
+            /**
+             * @description Whether the chosen option was the key, read when the answer was written and
+             *     never recomputed (RF-28).
+             */
+            is_correct: boolean;
+            /**
+             * Format: uuid
+             * @description The option that was the key.
+             */
+            answer_key_option_id: string;
+            /**
+             * @description Why the key is the key. On this route it comes only with a wrong answer
+             *     (RF-29); inside Quiz it comes on every answered question, because T-12 shows
+             *     it for a correct one too.
+             */
+            explanation?: string;
+            citation?: components["schemas"]["Citation"];
+        };
+        /** @description Where in the material the explanation comes from (US-15). */
+        Citation: {
+            document_name: string;
+            page_number: number;
+        };
+        AnswerResult: components["schemas"]["Answer"] & {
+            /**
+             * @description The state of the session after this answer, so T-09 knows whether the
+             *     next step is the following question or the result (RF-30).
+             * @enum {string}
+             */
+            quiz_status: "in_progress" | "completed";
         };
         SubjectList: {
             items: components["schemas"]["SubjectSummary"][];
@@ -1192,6 +1374,62 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    getQuiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quiz_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session and its questions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quiz"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    answerQuizQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quiz_question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description The answer was written, with its correction. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
         };
     };
     getEvents: {

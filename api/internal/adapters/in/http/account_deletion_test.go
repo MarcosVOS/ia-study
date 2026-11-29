@@ -238,6 +238,13 @@ func (h accountHarness) fillAccount(t *testing.T, email, password string) {
 		VALUES (uuidv7(), $1::uuid, 'failed', 10)`, subjectID)
 	h.exec(t, `INSERT INTO quiz_preparation_documents (quiz_preparation_id, document_id)
 		SELECT p.id, $2::uuid FROM quiz_preparations p WHERE p.subject_id = $1::uuid`, subjectID, doc.ID)
+	// The answers row of item 0018: the question of that session, answered with its key.
+	h.exec(t, `INSERT INTO answers (id, quiz_question_id, question_id, option_id, is_correct, answered_at)
+		SELECT uuidv7(), qq.id, qq.question_id, o.id, true, now()
+		FROM quiz_questions qq
+		  JOIN quizzes z ON z.id = qq.quiz_id
+		  JOIN options o ON o.question_id = qq.question_id AND o.is_answer_key
+		WHERE z.subject_id = $1::uuid`, subjectID)
 	// Last: a login succeeded clears the attempts of the email, so the refused one has
 	// to come after every login this fixture makes.
 	h.send(t, "POST", "/api/sessions", credentials(email, "x"), "", nil) // a login_attempts row

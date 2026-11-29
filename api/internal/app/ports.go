@@ -161,6 +161,8 @@ type SubjectDetailRow struct {
 type QuizInProgressRow struct {
 	Quiz          quiz.Quiz
 	QuestionCount int
+	// AnsweredCount is how many of them already have an answer (item 0018).
+	AnsweredCount int
 }
 
 // Documents is the repository of the Document aggregate: documents and pages.
@@ -279,6 +281,68 @@ type Quizzes interface {
 	// preparation ended. It runs in the transaction that wrote the state, so one that
 	// does not commit notifies nobody (ADR-0018).
 	NotifyPreparationUpdated(ctx context.Context, subjectID uuid.UUID) error
+
+	// The reads and writes of answering (item 0018).
+
+	// QuizDetail answers the student's session with every one of its questions in
+	// position order, their options without the key, and the answer of each question
+	// that has one. found is false for a session of another student (RF-39).
+	QuizDetail(ctx context.Context, userID, quizID uuid.UUID) (d QuizDetailRow, found bool, err error)
+	// LockQuizOfQuestion finds the student's question of a session and locks the row of
+	// its session until the transaction ends, which is what serialises invariant 16:
+	// the status read is the one the write is refused or accepted against. found is
+	// false for a question of another student's session (RF-39).
+	LockQuizOfQuestion(ctx context.Context, userID, quizQuestionID uuid.UUID) (t AnswerTargetRow, found bool, err error)
+	// AnswerExists says whether that question of the session already has an answer,
+	// which is what tells quiz.ErrAnswerExists from quiz.ErrQuestionOutOfOrder.
+	AnswerExists(ctx context.Context, quizQuestionID uuid.UUID) (bool, error)
+	// FirstUnansweredQuizQuestion answers the first question of the session without an
+	// answer, by position, which is the only one that may be answered (RF-26). found is
+	// false when every question already has one.
+	FirstUnansweredQuizQuestion(ctx context.Context, quizID uuid.UUID) (id uuid.UUID, found bool, err error)
+	// FindOption answers whether the option is the key of that question; found is false
+	// when the option is not one of the question's own (invariant 15).
+	FindOption(ctx context.Context, questionID, optionID uuid.UUID) (isAnswerKey bool, found bool, err error)
+	// CreateAnswer writes the answer. A second one for the same question of the session
+	// is quiz.ErrAnswerExists, which the unique column decides, so two confirmations
+	// racing each other answer the same as a second request (invariant 14, door 1).
+	CreateAnswer(ctx context.Context, a quiz.Answer) error
+	// CompleteQuizIfAnswered leaves the session completed when no question of it is
+	// without an answer, and answers whether it did (RF-30). It runs in the transaction
+	// that wrote the answer, so the session never ends half-way.
+	CompleteQuizIfAnswered(ctx context.Context, quizID uuid.UUID) (completed bool, err error)
+	// Correction answers the key of the question, its explanation and the PDF and page
+	// the explanation came from, which is what a wrong answer is shown (RF-29, US-15).
+	Correction(ctx context.Context, questionID uuid.UUID) (quiz.Correction, error)
+}
+
+// QuizDetailRow is one session as T-09, T-10 and T-12 read it.
+type QuizDetailRow struct {
+	Quiz quiz.Quiz
+	// SubjectName is the name T-09 puts on the way back.
+	SubjectName string
+	Questions   []QuizQuestionRow
+}
+
+// QuizQuestionRow is one question of a session, with the answer it has or none.
+type QuizQuestionRow struct {
+	ID       uuid.UUID
+	Position int
+	Question quiz.Question
+	// Reported stays false until item 0020 writes a report (invariant 18).
+	Reported bool
+	// Answer is nil while the question has none; with one, Correction carries the key
+	// and the explanation, which only an answered question is shown (door 4).
+	Answer     *quiz.Answer
+	Correction quiz.Correction
+}
+
+// AnswerTargetRow is the question of a session an answer is being written for, with the
+// state of the session it belongs to.
+type AnswerTargetRow struct {
+	QuizID     uuid.UUID
+	QuestionID uuid.UUID
+	QuizStatus quiz.Status
 }
 
 // DocumentMaterial is the text of one chosen PDF, which one call to the provider carries

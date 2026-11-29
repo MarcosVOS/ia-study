@@ -15,6 +15,11 @@ export type Document = components['schemas']['Document'];
 export type DocumentList = components['schemas']['DocumentList'];
 export type QuizPreparation = components['schemas']['QuizPreparation'];
 export type QuizProgress = components['schemas']['QuizProgress'];
+export type Quiz = components['schemas']['Quiz'];
+export type QuizQuestion = components['schemas']['QuizQuestion'];
+export type QuizOption = components['schemas']['QuizOption'];
+export type Answer = components['schemas']['Answer'];
+export type AnswerResult = components['schemas']['AnswerResult'];
 
 type Fetch = (input: Request) => Promise<Response>;
 
