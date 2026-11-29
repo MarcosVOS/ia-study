@@ -25,6 +25,28 @@ func (s *server) GetQuiz(ctx context.Context, req GetQuizRequestObject) (GetQuiz
 	return GetQuiz200JSONResponse(toQuiz(row)), nil
 }
 
+// UpdateQuiz ends a session in progress, which is what "Encerrar sessão" of M-05 calls
+// (RF-32). The only status a student sends is completed: the contract's enum holds one
+// value, and a body carrying anything else is refused here, because this API validates
+// the body in the handler that owns it.
+func (s *server) UpdateQuiz(ctx context.Context, req UpdateQuizRequestObject) (UpdateQuizResponseObject, error) {
+	if req.Body == nil || !req.Body.Status.Valid() {
+		return UpdateQuiz422ApplicationProblemPlusJSONResponse(newProblem(ctx, ValidationFailed, "",
+			[]FieldError{{Field: "status", Code: InvalidFormat}})), nil
+	}
+	err := s.quizzes.End(ctx, currentUserID(ctx), uuid.UUID(req.QuizId))
+	if errors.Is(err, quiz.ErrQuizNotInProgress) {
+		return UpdateQuiz409ApplicationProblemPlusJSONResponse(newProblem(ctx, QuizNotInProgress, "", nil)), nil
+	}
+	if errors.Is(err, quiz.ErrQuizNotFound) {
+		return UpdateQuiz404ApplicationProblemPlusJSONResponse(newProblem(ctx, NotFound, "", nil)), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return UpdateQuiz204Response{}, nil
+}
+
 // AnswerQuizQuestion writes the answer of one question and corrects it against the key
 // (RF-28). A wrong answer carries the explanation and the citation; a correct one does
 // not, because the student who got it right is not reading an explanation (RF-29).

@@ -67,7 +67,7 @@ Proof: `go -C api test ./internal/adapters/in/http -run 'TestUpdateQuiz/malforme
 
 **C13** - Na sua própria camada, o encerramento recusa uma sessão fora de `in_progress` e uma de outro aluno sem escrever nem apagar nada (AC 7, AC 8, Test policy)
 Proof: `go -C api test ./internal/app/quiz -run 'TestEndQuiz/refuses_a_session_that_is_not_in_progress' -count=1`
-Proof: `go -C api test ./internal/app/quiz -run 'TestEndQuiz/refuses_another_students_session' -count=1`
+Proof: `go -C api test ./internal/app/quiz -run 'TestEndQuiz/refuses_a_session_of_another_student' -count=1`
 
 **C14** - Na camada do Postgres, a remoção tira só as questões da sessão que não têm resposta, e deixa de pé as respondidas e as de outra sessão (door 2, Test policy)
 Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestDeleteUnansweredQuizQuestions' -count=1`

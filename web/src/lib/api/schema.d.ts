@@ -420,7 +420,22 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * End a session in progress
+         * @description What "Encerrar sessão" of M-05 calls, from T-06, from T-09 or from M-04
+         *     (RF-32). The session becomes completed and the questions it still had without
+         *     an answer are taken out of it, which is what makes them unseen again - nothing
+         *     holds them any more. A session with no answer at all is deleted instead, and
+         *     the answer is the same 204.
+         *
+         *     status is an enum of one value because ending is the only change a student
+         *     makes to a session: in_progress is where it is born, and completed is reached
+         *     by answering the last question (RF-30) or by this route.
+         *
+         *     A session that is not in progress answers 409 quiz_not_in_progress, and one of
+         *     another student answers 404 not_found (RF-39, RNF-18).
+         */
+        patch: operations["updateQuiz"];
         trace?: never;
     };
     "/quiz_questions/{quiz_question_id}/answer": {
@@ -556,6 +571,15 @@ export interface components {
              *     come back to the student (invariant 18).
              */
             remaining_count: number;
+        };
+        /**
+         * @description The only change a student makes to a session: ending it (RF-32). The enum
+         *     holds one value because in_progress is where a session is born and nothing
+         *     sends it back there.
+         */
+        QuizUpdate: {
+            /** @enum {string} */
+            status: "completed";
         };
         QuizPreparationRequest: {
             /** @description The chosen PDFs, every one of them ready and of this subject (invariant 2). */
@@ -1399,6 +1423,35 @@ export interface operations {
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    updateQuiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quiz_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizUpdate"];
+            };
+        };
+        responses: {
+            /** @description Ended, and deleted when it had no answer. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
         };
     };
     answerQuizQuestion: {
