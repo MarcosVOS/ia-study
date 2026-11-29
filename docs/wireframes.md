@@ -378,8 +378,8 @@ O centro do estudo de uma disciplina: a sessão em andamento, as ações de prat
 |                                                              |
 | +----------------------------------------------------------+ |
 | | Sessão em andamento · nova                               | |
-| | ████████░░░░░░░░  4 de 10 respondidas, faltam 6          | |
-| | [[Retomar]]                            Encerrar sessão   | |
+| | 4 de 10 respondidas, faltam 6                            | |
+| | ████████░░░░░░░░           Encerrar sessão  [[Retomar]]  | |
 | +----------------------------------------------------------+ |
 |                                                              |
 | Praticar                                                     |
@@ -404,7 +404,7 @@ O centro do estudo de uma disciplina: a sessão em andamento, as ações de prat
 +--------------------------------------------------------------+
 ```
 
-Sem sessão em andamento, "Nova sessão" passa a ser a ação principal (`[[Nova sessão]]`). Com sessão em andamento, a principal é "Retomar", e "Nova sessão" continua visível (abre M-04).
+Com sessão em andamento, a ação principal é "Retomar", dentro do bloco da sessão, e "Encerrar sessão" fica ao lado dela como ação fantasma. "Nova sessão" continua visível em "Praticar" e abre M-04. A frame `9:334` desenha "Nova sessão" como ação secundária nos dois casos, com ou sem sessão: a ação principal da tela é enviar PDFs.
 
 Cada linha tem a marca do arquivo, o nome e, embaixo, o que o PDF está esperando: o número de páginas quando está pronto, "Enviando…" com a barra de progresso, "Extraindo o texto do PDF" com a marca _processando_, ou o motivo com a marca _recusado_. Envios em curso e PDFs recusados ficam no topo da lista, fora da ordem alfabética, para o aluno ver o que precisa da atenção dele sem rolar.
 
