@@ -161,6 +161,8 @@ type SubjectDetailRow struct {
 type QuizInProgressRow struct {
 	Quiz          quiz.Quiz
 	QuestionCount int
+	// AnsweredCount is how many of them already have an answer (item 0018).
+	AnsweredCount int
 }
 
 // Documents is the repository of the Document aggregate: documents and pages.

@@ -50,6 +50,7 @@ func (r quizzes) QuizInProgress(ctx context.Context, subjectID uuid.UUID) (app.Q
 			CreatedAt:      row.CreatedAt.Time,
 		},
 		QuestionCount: int(row.QuestionCount),
+		AnsweredCount: int(row.AnsweredCount),
 	}, true, nil
 }
 

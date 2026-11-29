@@ -3,7 +3,14 @@
 Profile: ui
 Plan: `.specs/features/answer-question/plan.md`
 
-40 checks in 3 slices · 5 one-way doors · 0 open
+41 checks in 3 slices · 5 one-way doors · 0 open
+
+C41 was written after the plan was approved, with what the code said: the SQL of
+`UnseenQuestions` carries a comment from item 0017 saying that the answered half of
+"questão inédita" joins its exclusion **here**, and without it the first preparation after
+a session would hand back a question the student has already answered. It is an obligation
+this item creates by creating answers, not a capability nobody asked for, so it is a check
+and not an `Out of scope` row.
 
 Seis estados de tela não têm frame: T-09 carregando, falha ao carregar e falha ao gravar, e
 T-10 carregando, falha ao carregar e "sem erro". `CLAUDE.md` pede um critério EARS nomeando a
@@ -16,18 +23,18 @@ T-09: `10:791` é **depois de um erro** e `10:896` é **depois de um acerto**.
 
 ### S1 - a sessão abre na questão certa · 9 files · 90 KB · ~23k
 
-**C1** [x] - A migração cria `answers` com índice único em `quiz_question_id`, e o banco recusa uma segunda resposta para a mesma questão da sessão (door 1, invariante 14, RF-27)
+**C1** - A migração cria `answers` com índice único em `quiz_question_id`, e o banco recusa uma segunda resposta para a mesma questão da sessão (door 1, invariante 14, RF-27)
 Proof: `go -C api test ./migrations -run 'TestAnswersMigrationIndexes/one_answer_per_quiz_question' -count=1`
 
-**C2** [x] - O banco recusa uma resposta cuja alternativa é de outra questão, e uma cuja questão não é a da `quiz_questions` apontada, pelas chaves compostas (door 2, invariante 15)
+**C2** - O banco recusa uma resposta cuja alternativa é de outra questão, e uma cuja questão não é a da `quiz_questions` apontada, pelas chaves compostas (door 2, invariante 15)
 Proof: `go -C api test ./migrations -run 'TestAnswersMigrationConstraints/option_of_another_question' -count=1`
 Proof: `go -C api test ./migrations -run 'TestAnswersMigrationConstraints/question_mismatch' -count=1`
 
-**C3** [x] - `answers.is_correct` e `answers.answered_at` são `NOT NULL`, e apagar o PDF da questão apaga a resposta em cascata (door 3, `docs/data-model.md#answers`)
+**C3** - `answers.is_correct` e `answers.answered_at` são `NOT NULL`, e apagar o PDF da questão apaga a resposta em cascata (door 3, `docs/data-model.md#answers`)
 Proof: `go -C api test ./migrations -run 'TestAnswersMigrationSchema' -count=1`
 Proof: `go -C api test ./migrations -run 'TestAnswersMigrationConstraints/cascade' -count=1`
 
-**C4** [x] - Desfazer e refazer a última migração apaga e recria `answers`, deixando as tabelas do item 0017 de pé
+**C4** - Desfazer e refazer a última migração apaga e recria `answers`, deixando as tabelas do item 0017 de pé
 Proof: `go -C api test ./migrations -run 'TestDownOneThenUp' -count=1`
 
 **C5** - `GET /api/quizzes/{quiz_id}` responde `200` com as questões da sessão em ordem de `position`, todas de uma vez, sem cursor nem paginação (AC 1, ADR-0014)
@@ -142,6 +149,9 @@ Proof: `npm --prefix web test -- -t "T-10 says the student got them all right"`
 **C39** - O código Go e os tipos TypeScript gerados batem com o `openapi.yaml` deste item, e o contrato passa no lint do Redocly
 Proof: `make check-generated`
 Proof: `npx --yes @redocly/cli@2.71.0 lint openapi.yaml`
+
+**C41** - Uma questão já respondida deixa de ser inédita, então a preparação seguinte não a devolve, mesmo com a sessão que a continha já concluída (RF-21, conceito derivado "questão inédita", item 0017)
+Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestUnseenQuestionsLeavesOutTheAnswered' -count=1`
 
 **C40** - Com respostas gravadas, `Subject.quiz_in_progress` responde `answered_count` e `remaining_count` com os números das linhas, e não mais zero (Impact, T-06 e M-04)
 Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestQuizInProgressCountsTheAnswers' -count=1`

@@ -13,7 +13,9 @@ SELECT id FROM subjects WHERE user_id = $1 AND id = $2 FOR UPDATE;
 -- service answers 0 answered, in one place.
 -- name: FindSubjectQuizInProgress :one
 SELECT z.id, z.kind, z.requested_count, z.created_at,
-  (SELECT count(*) FROM quiz_questions qq WHERE qq.quiz_id = z.id)::int AS question_count
+  (SELECT count(*) FROM quiz_questions qq WHERE qq.quiz_id = z.id)::int AS question_count,
+  (SELECT count(*) FROM quiz_questions qq JOIN answers a ON a.quiz_question_id = qq.id
+   WHERE qq.quiz_id = z.id)::int AS answered_count
 FROM quizzes z WHERE z.subject_id = $1 AND z.status = 'in_progress';
 
 -- name: FindSubjectQuizPreparation :one
@@ -138,9 +140,11 @@ WHERE z.id = $1 AND s.user_id = $2;
 -- name: QuizQuestionsOfQuiz :many
 SELECT qq.id, qq.position, q.id AS question_id, q.statement,
   a.option_id, a.is_correct, a.answered_at,
-  (CASE WHEN a.id IS NULL THEN NULL ELSE q.explanation END)::text AS explanation,
-  (CASE WHEN a.id IS NULL THEN NULL ELSE d.name END)::text AS document_name,
-  (CASE WHEN a.id IS NULL THEN NULL ELSE q.cited_page_number END)::integer AS page_number,
+  -- Empty rather than null while the question has no answer: a.is_correct says which
+  -- of the two it is, and the scan stays a plain string.
+  (CASE WHEN a.id IS NULL THEN '' ELSE q.explanation END)::text AS explanation,
+  (CASE WHEN a.id IS NULL THEN '' ELSE d.name END)::text AS document_name,
+  (CASE WHEN a.id IS NULL THEN 0 ELSE q.cited_page_number END)::integer AS page_number,
   (CASE WHEN a.id IS NULL THEN NULL ELSE
     (SELECT o.id FROM options o WHERE o.question_id = q.id AND o.is_answer_key) END)::uuid AS answer_key_option_id
 FROM quiz_questions qq

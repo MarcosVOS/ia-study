@@ -824,15 +824,22 @@ func TestContractIsolation(t *testing.T) {
 	hisSubject := h.createSubject(t, bob, "Redes de Computadores")
 	hisDocument := checkDocumentBody(t, "bob's PDF", h.upload(t, bob, hisSubject, "aula-01.pdf", pdf(1)))
 	hisPreparation := h.insertQuizPreparation(t, hisSubject, "failed", 10)
+	h.markReady(t, hisDocument.ID, 1)
+	hisQuiz, hisQuizQuestions := h.insertQuizWithQuestions(t, hisSubject, hisDocument.ID, 1)
 	owned := map[string]string{
 		"subject_id":          hisSubject,
 		"document_id":         hisDocument.ID,
 		"quiz_preparation_id": hisPreparation,
+		"quiz_id":             hisQuiz,
+		"quiz_question_id":    hisQuizQuestions[0],
 	}
 	// The body each writing operation needs; a read needs none.
 	bodies := map[string]string{
 		"PATCH /subjects/{subject_id}":                  subjectBody("Minha disciplina"),
 		"POST /subjects/{subject_id}/quiz_preparations": preparationBody(10, hisDocument.ID),
+		// An option of his own question: the answer is refused for being his, never for
+		// the option being unknown.
+		"POST /quiz_questions/{quiz_question_id}/answer": answerBody(h.optionID(t, hisQuizQuestions[0], "A")),
 	}
 	// An operation whose body is not JSON says how to send it, because the body of a
 	// JSON string cannot stand for a multipart upload.
