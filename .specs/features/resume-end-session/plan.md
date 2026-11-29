@@ -65,7 +65,7 @@ Only routes this adds or whose signature changes.
 
 | Route | In | Out | Status |
 | --- | --- | --- | --- |
-| `PATCH /api/quizzes/{quiz_id}` | `status` (enum de um valor: `completed`) | — (sem corpo) | `204`, `400`, `401`, `404`, `409` |
+| `PATCH /api/quizzes/{quiz_id}` | `status` (enum de um valor: `completed`) | — (sem corpo) | `204`, `400`, `401`, `404`, `409`, `422` |
 
 ## Landing
 
@@ -94,7 +94,8 @@ resposta voltam a ser inéditas e a disciplina destranca.
 6. WHEN uma sessão é encerrada THEN a disciplina SHALL aceitar uma sessão nova, sem `409 quiz_in_progress`.
 7. IF a sessão não está em andamento THEN a API SHALL responder `409 quiz_not_in_progress`.
 8. IF o `quiz_id` é de outro aluno ou não existe THEN a API SHALL responder `404 not_found`.
-9. IF o corpo não traz `status`, ou traz um valor fora do enum `completed` THEN a API SHALL responder `400 malformed_request`.
+9. IF o corpo não traz `status`, ou traz um valor fora do enum `completed` THEN a API SHALL responder `422 validation_failed` com `field: status`.
+10. IF o `quiz_id` não é um uuid, ou o corpo não é JSON THEN a API SHALL responder `400 malformed_request`.
 
 **Independent test:** encerrar pela rota uma sessão de 10 questões com 4 respostas e ler o banco: a sessão `completed`, 4 `quiz_questions` de pé, e as 6 questões de volta em `UnseenQuestions`.
 
@@ -104,13 +105,13 @@ O aluno está respondendo, desiste, e sai pela porta que o menu "⋯" oferece.
 
 **Acceptance Criteria**
 
-10. WHEN o aluno abre o menu "⋯" de T-09 THEN a tela SHALL oferecer "Encerrar sessão" habilitada, na composição que a frame `10:709` desenha.
-11. WHEN o aluno escolhe "Encerrar sessão" THEN M-05 SHALL abrir composta como a frame `16:890` desenha: o título "Encerrar a sessão?", a frase com quantas questões foram respondidas e quantas voltam a ser inéditas, a linha "Para parar e continuar depois, não precisa encerrar: só saia da tela." e as ações numa linha, "Cancelar" secundário e "Encerrar sessão" primário.
-12. WHILE a sessão não tem nenhuma resposta M-05 SHALL dizer que a sessão vai ser apagada, no lugar da frase sobre o histórico.
-13. WHEN o aluno confirma em M-05 aberta por T-09 THEN a tela SHALL chamar a rota e, com `204`, levar a T-06 da disciplina da sessão com o aviso "Sessão encerrada".
-14. WHILE a chamada de encerramento está em curso M-05 SHALL manter "Encerrar sessão" desabilitado, com a forma que M-02 dá ao mesmo estado (item 0027).
-15. IF o encerramento falha THEN M-05 SHALL mostrar "não foi possível encerrar" e SHALL manter "Encerrar sessão" para tentar de novo, com a forma que M-02 dá ao mesmo estado (item 0027).
-16. WHEN o aluno escolhe "Cancelar" ou aperta Esc THEN M-05 SHALL fechar sem chamar a rota, e "Cancelar" SHALL ter o foco inicial.
+11. WHEN o aluno abre o menu "⋯" de T-09 THEN a tela SHALL oferecer "Encerrar sessão" habilitada, na composição que a frame `10:709` desenha.
+12. WHEN o aluno escolhe "Encerrar sessão" THEN M-05 SHALL abrir composta como a frame `16:890` desenha: o título "Encerrar a sessão?", a frase com quantas questões foram respondidas e quantas voltam a ser inéditas, a linha "Para parar e continuar depois, não precisa encerrar: só saia da tela." e as ações numa linha, "Cancelar" secundário e "Encerrar sessão" primário.
+13. WHILE a sessão não tem nenhuma resposta M-05 SHALL dizer que a sessão vai ser apagada, no lugar da frase sobre o histórico.
+14. WHEN o aluno confirma em M-05 aberta por T-09 THEN a tela SHALL chamar a rota e, com `204`, levar a T-06 da disciplina da sessão com o aviso "Sessão encerrada".
+15. WHILE a chamada de encerramento está em curso M-05 SHALL manter "Encerrar sessão" desabilitado, com a forma que M-02 dá ao mesmo estado (item 0027).
+16. IF o encerramento falha THEN M-05 SHALL mostrar "não foi possível encerrar" e SHALL manter "Encerrar sessão" para tentar de novo, com a forma que M-02 dá ao mesmo estado (item 0027).
+17. WHEN o aluno escolhe "Cancelar" ou aperta Esc THEN M-05 SHALL fechar sem chamar a rota, e "Cancelar" SHALL ter o foco inicial.
 
 **Independent test:** abrir T-09 de uma sessão com 4 de 10 respondidas, encerrar pelo menu e cair em T-06 com o aviso e sem o bloco da sessão.
 
@@ -120,11 +121,11 @@ O aluno volta à disciplina e vê a sessão que deixou pela metade, com as duas 
 
 **Acceptance Criteria**
 
-17. WHILE a disciplina tem uma sessão em andamento T-06 SHALL mostrar o bloco da sessão na variante `Status=In progress` do set `SessionCard`, composto como a frame `9:334` desenha na instância `9:388`: o título "Sessão em andamento · `tipo`", a linha "`respondidas` de `questões` respondidas, faltam `faltam`", a barra de progresso abaixo dela e, à direita, "Encerrar sessão" como ação fantasma e "Retomar" como primária.
-18. The screen T-06 SHALL desenhar a barra do bloco em `answered_count` sobre `question_count`, na mesma proporção da linha de contagem ao lado. A frame não decide o preenchimento - o que ela desenha é o default do componente -, e quem fixa a regra é a linha de contagem que ela desenha junto.
-19. WHEN o aluno escolhe "Retomar" THEN T-06 SHALL levar a T-09, que abre na primeira questão sem resposta.
-20. WHEN o aluno escolhe "Encerrar sessão" no bloco THEN M-05 SHALL abrir, e o encerramento confirmado SHALL deixar o aluno em T-06, sem o bloco da sessão, com o aviso "Sessão encerrada".
-21. WHILE a disciplina não tem sessão em andamento T-06 SHALL não mostrar o bloco da sessão em andamento.
+18. WHILE a disciplina tem uma sessão em andamento T-06 SHALL mostrar o bloco da sessão na variante `Status=In progress` do set `SessionCard`, composto como a frame `9:334` desenha na instância `9:388`: o título "Sessão em andamento · `tipo`", a linha "`respondidas` de `questões` respondidas, faltam `faltam`", a barra de progresso abaixo dela e, à direita, "Encerrar sessão" como ação fantasma e "Retomar" como primária.
+19. The screen T-06 SHALL desenhar a barra do bloco em `answered_count` sobre `question_count`, na mesma proporção da linha de contagem ao lado. A frame não decide o preenchimento - o que ela desenha é o default do componente -, e quem fixa a regra é a linha de contagem que ela desenha junto.
+20. WHEN o aluno escolhe "Retomar" THEN T-06 SHALL levar a T-09, que abre na primeira questão sem resposta.
+21. WHEN o aluno escolhe "Encerrar sessão" no bloco THEN M-05 SHALL abrir, e o encerramento confirmado SHALL deixar o aluno em T-06, sem o bloco da sessão, com o aviso "Sessão encerrada".
+22. WHILE a disciplina não tem sessão em andamento T-06 SHALL não mostrar o bloco da sessão em andamento.
 
 **Independent test:** abrir T-06 de uma disciplina com sessão de 4 de 10 respondidas e ler o bloco, retomar, voltar e encerrar.
 
@@ -135,9 +136,9 @@ a algum lugar.
 
 **Acceptance Criteria**
 
-22. WHEN o aluno escolhe "Nova sessão" com uma sessão em andamento THEN M-04 SHALL abrir com "Retomar sessão" e "Encerrar e criar outra" habilitadas, na composição que a frame `16:908` desenha.
-23. WHEN o aluno escolhe "Retomar sessão" em M-04 THEN a tela SHALL levar a T-09, na primeira questão sem resposta.
-24. WHEN o aluno escolhe "Encerrar e criar outra" THEN M-05 SHALL abrir no lugar de M-04 e, confirmado o encerramento, o aluno SHALL seguir para T-07 sem passar de novo por T-06.
+23. WHEN o aluno escolhe "Nova sessão" com uma sessão em andamento THEN M-04 SHALL abrir com "Retomar sessão" e "Encerrar e criar outra" habilitadas, na composição que a frame `16:908` desenha.
+24. WHEN o aluno escolhe "Retomar sessão" em M-04 THEN a tela SHALL levar a T-09, na primeira questão sem resposta.
+25. WHEN o aluno escolhe "Encerrar e criar outra" THEN M-05 SHALL abrir no lugar de M-04 e, confirmado o encerramento, o aluno SHALL seguir para T-07 sem passar de novo por T-06.
 
 **Independent test:** com uma sessão em andamento, abrir "Nova sessão", encerrar por M-04 e cair em T-07.
 
@@ -166,21 +167,21 @@ a algum lugar.
 
 | Surface | Decision | Landing |
 | --- | --- | --- |
-| screen `T-06` | estado vazio | AC 21 - sem sessão em andamento o bloco não aparece |
+| screen `T-06` | estado vazio | AC 22 - sem sessão em andamento o bloco não aparece |
 | screen `T-06` | estado de carregamento | existente - as linhas de espera do bloco e da lista, que o item 0017 já desenhou |
-| screen `T-06` | estado de erro | AC 20 - a falha do encerramento fica em M-05, que é onde o aluno a pode repetir |
+| screen `T-06` | estado de erro | AC 21 - a falha do encerramento fica em M-05, que é onde o aluno a pode repetir |
 | screen `T-06` | estado não autorizado | existente - o grupo `(app)` manda para o login |
-| screen `T-06` | densidade e ordenação | AC 17 - um bloco por sessão, acima de "Praticar", como a frame desenha |
-| screen `T-06` | ação destrutiva confirma | AC 20 - "Encerrar sessão" abre M-05 antes de qualquer chamada |
-| screen `T-09` | ação destrutiva confirma | AC 11 - a entrada do menu abre M-05 |
+| screen `T-06` | densidade e ordenação | AC 18 - um bloco por sessão, acima de "Praticar", como a frame desenha |
+| screen `T-06` | ação destrutiva confirma | AC 21 - "Encerrar sessão" abre M-05 antes de qualquer chamada |
+| screen `T-09` | ação destrutiva confirma | AC 12 - a entrada do menu abre M-05 |
 | screen `T-09` | carregamento, vazio, erro e não autorizado | existentes - são do item 0018, e nada aqui os toca |
-| modal `M-05` | estado de carregamento | AC 14 |
-| modal `M-05` | estado de erro | AC 15 |
-| modal `M-05` | estado vazio | AC 12 - a sessão sem nenhuma resposta é o caso que muda o texto |
-| modal `M-05` | foco inicial e saída sem agir | AC 16 |
-| modal `M-04` | sucesso, com as duas saídas | AC 22, AC 23, AC 24 |
+| modal `M-05` | estado de carregamento | AC 15 |
+| modal `M-05` | estado de erro | AC 16 |
+| modal `M-05` | estado vazio | AC 13 - a sessão sem nenhuma resposta é o caso que muda o texto |
+| modal `M-05` | foco inicial e saída sem agir | AC 17 |
+| modal `M-04` | sucesso, com as duas saídas | AC 23, AC 24, AC 25 |
 | API `PATCH /api/quizzes/{quiz_id}` | forma da resposta | AC 1 - `204` sem corpo |
-| API `PATCH /api/quizzes/{quiz_id}` | forma do erro e seus códigos | AC 7, AC 8, AC 9 |
+| API `PATCH /api/quizzes/{quiz_id}` | forma do erro e seus códigos | AC 7, AC 8, AC 9, AC 10 |
 | API `PATCH /api/quizzes/{quiz_id}` | quem pode chamar | AC 8 - o dono, pelo caminho de posse que as outras rotas usam |
 | API `PATCH /api/quizzes/{quiz_id}` | versionamento, limite de requisições | n/a - o contrato não é versionado (ADR-0010) e não há limite por rota no MVP |
 
