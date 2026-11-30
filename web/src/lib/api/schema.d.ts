@@ -477,6 +477,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quiz_questions/{quiz_question_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quiz_question_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report one question of a session as having a problem
+         * @description What "Reportar e pular" of M-06 calls, with the question answered or not. The
+         *     reason is one of three, the report cannot be undone, and from then on the
+         *     question never appears again: it leaves the session, the answer to it stops
+         *     counting in the history and in the right answers, and no later session reuses it
+         *     (RF-33, RF-36, invariant 18).
+         *
+         *     The report that leaves no question without an answer and without a report
+         *     completes the session in the same transaction, and quiz_status says so (RF-30).
+         *
+         *     Refused with 409: a session that is not in progress answers
+         *     quiz_not_in_progress (invariant 16), and a question that already carries a
+         *     report answers report_exists (invariant 17). A reason outside the three is
+         *     refused with 422 invalid_format.
+         */
+        post: operations["reportQuizQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -564,7 +598,10 @@ export interface components {
             kind: "new" | "retry";
             /** @description The questions of the session, reported ones included. */
             question_count: number;
-            /** @description The questions already answered. */
+            /**
+             * @description The questions already answered, leaving out the reported ones: the
+             *     answer to a reported question does not count (RF-36).
+             */
             answered_count: number;
             /**
              * @description The questions still to answer, leaving out the reported ones, which never
@@ -632,7 +669,10 @@ export interface components {
             status: "in_progress" | "completed";
             /** Format: date-time */
             created_at: string;
-            /** @description The questions already answered. */
+            /**
+             * @description The questions already answered, leaving out the reported ones: the
+             *     answer to a reported question does not count (RF-36).
+             */
             answered_count: number;
             /** @description The answers that were right, the reported questions left out. */
             correct_count: number;
@@ -666,9 +706,9 @@ export interface components {
              */
             options: components["schemas"]["QuizOption"][];
             /**
-             * @description Whether the question was reported and left the session (invariant 18). It is
-             *     always false until item 0020 writes a report; the screens already leave a
-             *     reported question out of the count and out of the result.
+             * @description Whether the question was reported and left the session (invariant 18). A
+             *     reported question is out of the count, out of the result and out of every
+             *     later session, and the answer to it, if there is one, counts for nothing.
              */
             reported: boolean;
             /** @description The answer, or null while the question has none. */
@@ -718,6 +758,22 @@ export interface components {
             /**
              * @description The state of the session after this answer, so T-09 knows whether the
              *     next step is the following question or the result (RF-30).
+             * @enum {string}
+             */
+            quiz_status: "in_progress" | "completed";
+        };
+        ReportRequest: {
+            /**
+             * @description What the student found wrong with the question: the key, the material it
+             *     came from, or the way it is written (RF-33).
+             * @enum {string}
+             */
+            reason: "wrong_answer_key" | "out_of_material" | "confusing";
+        };
+        ReportResult: {
+            /**
+             * @description The state of the session after this report, so T-09 knows whether the next
+             *     step is the following question or the result (RF-30).
              * @enum {string}
              */
             quiz_status: "in_progress" | "completed";
@@ -1476,6 +1532,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnswerResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    reportQuizQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quiz_question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description The report was written. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResult"];
                 };
             };
             400: components["responses"]["Problem"];

@@ -728,6 +728,54 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
+  /quiz_questions/{quiz_question_id}/report:
+    parameters:
+      - name: quiz_question_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: reportQuizQuestion
+      summary: Report one question of a session as having a problem
+      description: |
+        What "Reportar e pular" of M-06 calls, with the question answered or not. The
+        reason is one of three, the report cannot be undone, and from then on the
+        question never appears again: it leaves the session, the answer to it stops
+        counting in the history and in the right answers, and no later session reuses it
+        (RF-33, RF-36, invariant 18).
+
+        The report that leaves no question without an answer and without a report
+        completes the session in the same transaction, and quiz_status says so (RF-30).
+
+        Refused with 409: a session that is not in progress answers
+        quiz_not_in_progress (invariant 16), and a question that already carries a
+        report answers report_exists (invariant 17). A reason outside the three is
+        refused with 422 invalid_format.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportRequest"
+      responses:
+        "201":
+          description: The report was written.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
   /events:
     get:
       operationId: getEvents
@@ -898,7 +946,9 @@ components:
           description: The questions of the session, reported ones included.
         answered_count:
           type: integer
-          description: The questions already answered.
+          description: |
+            The questions already answered, leaving out the reported ones: the
+            answer to a reported question does not count (RF-36).
         remaining_count:
           type: integer
           description: |
@@ -991,7 +1041,9 @@ components:
           format: date-time
         answered_count:
           type: integer
-          description: The questions already answered.
+          description: |
+            The questions already answered, leaving out the reported ones: the
+            answer to a reported question does not count (RF-36).
         correct_count:
           type: integer
           description: The answers that were right, the reported questions left out.
@@ -1039,9 +1091,9 @@ components:
         reported:
           type: boolean
           description: |
-            Whether the question was reported and left the session (invariant 18). It is
-            always false until item 0020 writes a report; the screens already leave a
-            reported question out of the count and out of the result.
+            Whether the question was reported and left the session (invariant 18). A
+            reported question is out of the count, out of the result and out of every
+            later session, and the answer to it, if there is one, counts for nothing.
         answer:
           type: object
           nullable: true
@@ -1109,6 +1161,26 @@ components:
               description: |
                 The state of the session after this answer, so T-09 knows whether the
                 next step is the following question or the result (RF-30).
+    ReportRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          enum: [wrong_answer_key, out_of_material, confusing]
+          description: |
+            What the student found wrong with the question: the key, the material it
+            came from, or the way it is written (RF-33).
+    ReportResult:
+      type: object
+      required: [quiz_status]
+      properties:
+        quiz_status:
+          type: string
+          enum: [in_progress, completed]
+          description: |
+            The state of the session after this report, so T-09 knows whether the next
+            step is the following question or the result (RF-30).
     SubjectList:
       type: object
       required: [items, next_cursor]
