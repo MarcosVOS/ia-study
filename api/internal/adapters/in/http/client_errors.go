@@ -7,6 +7,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"go.opentelemetry.io/otel/metric"
+
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
 	appdocument "github.com/MarcosVOS/ia-study/api/internal/app/document"
 	"github.com/MarcosVOS/ia-study/api/internal/app/events"
@@ -27,6 +29,9 @@ type server struct {
 	insecureCookie bool
 	// keepalive is how often an idle event connection receives a comment line.
 	keepalive time.Duration
+	// reportsByReason counts the questions the student reports, by motive: the early
+	// signal of the PRD on the panel (ADR-0015).
+	reportsByReason metric.Int64Counter
 }
 
 var _ StrictServerInterface = (*server)(nil)

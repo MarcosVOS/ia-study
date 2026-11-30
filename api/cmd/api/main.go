@@ -98,6 +98,7 @@ func handlers(tel *telemetry.Telemetry, o httpin.Options, checks health.Checks) 
 		return nil, nil, err
 	}
 	o.Logger = tel.Logger()
+	o.Meters = tel.Meters()
 	return tel.Middleware(httpin.NewPublicHandler(o)), health.NewHandler(checks), nil
 }
 

@@ -1,27 +1,21 @@
 package quiz_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"testing"
 	"time"
 	"uuid"
 
-	"go.opentelemetry.io/otel/attribute"
-	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
-	"go.opentelemetry.io/otel/sdk/metric/metricdata"
-
-	appquiz "github.com/MarcosVOS/ia-study/api/internal/app/quiz"
 	domain "github.com/MarcosVOS/ia-study/api/internal/domain/quiz"
-	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
 )
 
 // Reporting a question against a real PostgreSQL (ADR-0017). What the route already
 // asserts at the boundary is not repeated here; what is asserted here is what only this
 // layer decides: the motive checked before anything is read, the lock that serialises
-// two reports of the same question, the conclusion written in the transaction that wrote
-// the report, and the metric the early signal of the PRD is read from.
+// two reports of the same question, and the conclusion written in the transaction that
+// wrote the report. The metric lives with the route that serves the request (ADR-0021),
+// and so does its test.
 
 func TestReport(t *testing.T) {
 	// RF-30: the report that leaves no question of the session to answer concludes it,
@@ -164,36 +158,6 @@ func TestReport(t *testing.T) {
 		}
 	})
 
-	// ADR-0015: the early signal of the PRD on the panel is this counter, by reason, so
-	// one motive never lands on another's point.
-	t.Run("counts the report by reason", func(t *testing.T) {
-		reader := sdkmetric.NewManualReader()
-		tel, err := telemetry.New(context.Background(), telemetry.Options{
-			Service: "api", Stdout: &bytes.Buffer{}, MetricReader: reader,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = tel.Shutdown() })
-
-		e := newEnv(t)
-		_, questions := e.session(t, 3)
-		ctx := context.Background()
-		if _, err := e.svc.Report(ctx, e.userID, questions[0], domain.WrongAnswerKey); err != nil {
-			t.Fatalf("the first report: %v", err)
-		}
-		if _, err := e.svc.Report(ctx, e.userID, questions[1], domain.Confusing); err != nil {
-			t.Fatalf("the second report: %v", err)
-		}
-
-		got := counter(t, reader, appquiz.ReportMetric, "reason")
-		if got["wrong_answer_key"] != 1 || got["confusing"] != 1 {
-			t.Errorf("reports by reason: %v, want one wrong_answer_key and one confusing", got)
-		}
-		if got["out_of_material"] != 0 {
-			t.Errorf("a motive nobody chose was counted: %v", got)
-		}
-	})
 }
 
 // TestReportRaces is door 1 from the use case: the unique column is what decides, so two
@@ -233,34 +197,4 @@ func TestReportRaces(t *testing.T) {
 			t.Errorf("reports of the question: %d, want 1 (invariant 17)", n)
 		}
 	})
-}
-
-// counter answers the sum of one integer counter, by the value of attr.
-func counter(t *testing.T, reader sdkmetric.Reader, name, attr string) map[string]int64 {
-	t.Helper()
-	var data metricdata.ResourceMetrics
-	if err := reader.Collect(context.Background(), &data); err != nil {
-		t.Fatal(err)
-	}
-	out := map[string]int64{}
-	for _, scope := range data.ScopeMetrics {
-		for _, m := range scope.Metrics {
-			if m.Name != name {
-				continue
-			}
-			sum, ok := m.Data.(metricdata.Sum[int64])
-			if !ok {
-				t.Fatalf("%s is %T, want an integer counter", name, m.Data)
-			}
-			for _, point := range sum.DataPoints {
-				v, ok := point.Attributes.Value(attribute.Key(attr))
-				if !ok {
-					t.Errorf("a data point of %s carries no %s attribute", name, attr)
-					continue
-				}
-				out[v.String()] += point.Value
-			}
-		}
-	}
-	return out
 }

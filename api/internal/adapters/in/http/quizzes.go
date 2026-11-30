@@ -6,10 +6,17 @@ import (
 	"uuid"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/quiz"
 )
+
+// ReportMetric is the early signal of the PRD on the panel: how many questions are
+// reported, by motive (ADR-0015). The proportion itself is read from the database, by
+// scripts/early-signal.sql.
+const ReportMetric = "quiz.question.report"
 
 // GetQuiz answers the session with its questions, which T-09 opens on and T-10 and T-12
 // read. The key and the explanation of a question with no answer never leave here, so a
@@ -114,6 +121,9 @@ func (s *server) ReportQuizQuestion(ctx context.Context, req ReportQuizQuestionR
 	if err != nil {
 		return nil, err
 	}
+	// Counted only once the report is written, so a refused request is not a report on
+	// the panel (ADR-0015).
+	s.reportsByReason.Add(ctx, 1, metric.WithAttributes(attribute.String("reason", string(req.Body.Reason))))
 	return ReportQuizQuestion201JSONResponse{QuizStatus: ReportResultQuizStatus(status)}, nil
 }
 

@@ -5,24 +5,9 @@ import (
 	"time"
 	"uuid"
 
-	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/metric"
-
 	"github.com/MarcosVOS/ia-study/api/internal/app"
 	domain "github.com/MarcosVOS/ia-study/api/internal/domain/quiz"
 )
-
-// ReportMetric is the early signal of the PRD on the panel: how many questions are
-// reported, by motive (ADR-0015). The proportion itself is read from the database.
-const ReportMetric = "quiz.question.report"
-
-// reportsByReason is created at import time. The global meter provider hands out a
-// delegate until telemetry starts and swaps the real one in afterwards, and an instrument
-// it refuses to create comes back as a no-op rather than as nil, so measuring never
-// decides whether a report is written.
-var reportsByReason, _ = otel.Meter("api").Int64Counter(ReportMetric,
-	metric.WithDescription("Questions reported by the student, by reason (early signal of the PRD)."))
 
 // Report writes the report of one question of a session, with the motive the student
 // chose, and concludes the session when nothing is left to answer, in one transaction
@@ -89,8 +74,8 @@ func (s *Service) Report(ctx context.Context, userID, quizQuestionID uuid.UUID, 
 	if err != nil {
 		return "", err
 	}
-	// Counted after the transaction commits, so a report that was rolled back is not a
-	// report on the panel.
-	reportsByReason.Add(ctx, 1, metric.WithAttributes(attribute.String("reason", string(reason))))
+	// The report is counted by the caller, after this returns: measuring is the
+	// adapter's (ADR-0015, ADR-0021), and a report that was rolled back answers an
+	// error here and is never counted.
 	return status, nil
 }

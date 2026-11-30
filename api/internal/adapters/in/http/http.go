@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
@@ -23,6 +25,9 @@ import (
 // Options configures the public handler.
 type Options struct {
 	Logger *slog.Logger
+	// Meters is where the routes' metrics go. Empty means the global provider, which is
+	// what the api does in production; a test passes its own so it reads what it served.
+	Meters metric.MeterProvider
 	// DocsEnabled serves /api/openapi.json and the Scalar page at /api/docs (DEV only).
 	DocsEnabled bool
 	Accounts    *account.Service
@@ -75,10 +80,22 @@ func newServer(o Options) *server {
 	if keepalive == 0 {
 		keepalive = KeepaliveInterval
 	}
+	// Created here and not at import time: an instrument made before the process
+	// installs its meter provider is bound to whichever provider comes first, and in a
+	// test binary that is another test's. The error comes back with a no-op counter, so
+	// measuring never decides whether a request is served (ADR-0015).
+	//
+	meters := o.Meters
+	if meters == nil {
+		meters = otel.GetMeterProvider()
+	}
+	reports, _ := meters.Meter("api").Int64Counter(ReportMetric,
+		metric.WithDescription("Questions reported by the student, by reason (early signal of the PRD)."))
 	return &server{
 		logger: o.Logger, accounts: o.Accounts, subjects: o.Subjects, documents: o.Documents,
 		quizzes: o.Quizzes,
 		events:  o.Events, insecureCookie: o.InsecureCookie, keepalive: keepalive,
+		reportsByReason: reports,
 	}
 }
 

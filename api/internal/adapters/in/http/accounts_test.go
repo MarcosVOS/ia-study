@@ -19,6 +19,8 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/argon2"
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/app/account"
@@ -60,7 +62,13 @@ func newAccountHarness(t *testing.T, insecureCookie bool) accountHarness {
 		t.Fatal(err)
 	}
 	h := newHarness(t, false, nil)
-	tel, err := telemetry.New(context.Background(), telemetry.Options{Service: "api", Stdout: h.stdout, SpanExporter: h.spans})
+	// This harness builds a second telemetry over the first one's buffers, and a reader
+	// belongs to one provider only: registering the first one's again leaves it reading
+	// nothing. So this telemetry gets its own, and it is the one the tests collect from.
+	h.metrics = sdkmetric.NewManualReader()
+	tel, err := telemetry.New(context.Background(), telemetry.Options{
+		Service: "api", Stdout: h.stdout, SpanExporter: h.spans, MetricReader: h.metrics,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +78,7 @@ func newAccountHarness(t *testing.T, insecureCookie bool) accountHarness {
 	// The routes of this package never extract text: the worker does, and its own tests
 	// run the real pdftotext over the real storage (ADR-0017).
 	h.h = tel.Middleware(NewPublicHandler(Options{
-		Logger: tel.Logger(), Accounts: accounts, Subjects: subject.New(uow),
+		Logger: tel.Logger(), Meters: tel.Meters(), Accounts: accounts, Subjects: subject.New(uow),
 		Documents: document.New(uow, store, nil), Quizzes: quiz.New(uow),
 		Events: hub, InsecureCookie: insecureCookie,
 		Keepalive: testKeepalive,

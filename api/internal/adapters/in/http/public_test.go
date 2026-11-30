@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/MarcosVOS/ia-study/api/internal/telemetry"
@@ -25,19 +26,24 @@ type harness struct {
 	h      nethttp.Handler
 	stdout *bytes.Buffer
 	spans  *tracetest.InMemoryExporter
+	// metrics collects what the routes measure, the same way spans collects what they
+	// trace (ADR-0015).
+	metrics *sdkmetric.ManualReader
 }
 
 // newHarness builds the public handler as the api serves it, inside the telemetry
-// middleware, with in-memory spans and the log in a buffer.
+// middleware, with in-memory spans and metrics and the log in a buffer.
 func newHarness(t *testing.T, docs bool, ssi StrictServerInterface) harness {
 	t.Helper()
-	h := harness{stdout: &bytes.Buffer{}, spans: tracetest.NewInMemoryExporter()}
-	tel, err := telemetry.New(context.Background(), telemetry.Options{Service: "api", Stdout: h.stdout, SpanExporter: h.spans})
+	h := harness{stdout: &bytes.Buffer{}, spans: tracetest.NewInMemoryExporter(), metrics: sdkmetric.NewManualReader()}
+	tel, err := telemetry.New(context.Background(), telemetry.Options{
+		Service: "api", Stdout: h.stdout, SpanExporter: h.spans, MetricReader: h.metrics,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tel.Shutdown() })
-	opts := Options{Logger: tel.Logger(), DocsEnabled: docs}
+	opts := Options{Logger: tel.Logger(), Meters: tel.Meters(), DocsEnabled: docs}
 	if ssi == nil {
 		h.h = tel.Middleware(NewPublicHandler(opts))
 	} else {

@@ -5,6 +5,12 @@ Plan: `.specs/features/report-question/plan.md`
 
 37 checks in 3 slices · 4 one-way doors · 0 open
 
+O proof de C35 mudou de camada depois da verificação: o contador estava em
+`app/quiz/report.go` e o `depguard` do `.golangci.yml` recusa `go.opentelemetry.io/otel`
+na camada `app` (ADR-0021), o que quebrou o job "Go" da CI. O contador passou para o
+adaptador HTTP, onde a métrica do worker também vive, e o proof passou a nomear o teste de
+lá. A claim não mudou.
+
 A frame de M-06, `16:955`, foi aberta nesta sessão pelo navegador, porque o MCP do Figma
 esgotou o limite de chamadas do plano Starter (L-019 pede abrir todas numa sessão só; aqui
 foi uma frame e uma sessão). O que ela fixa está no AC 2: título, os três motivos nessa
@@ -134,7 +140,7 @@ Proof: `npx --yes @redocly/cli@2.71.0 lint openapi.yaml`
 ### S3 - o sinal precoce fica medido · 4 files · 100 KB · ~25k
 
 **C35** - Um reporte gravado soma 1 na métrica de reportes, com o motivo no atributo `reason`, e dois motivos diferentes somam em pontos diferentes (AC 26, ADR-0015)
-Proof: `go -C api test ./internal/app/quiz -run 'TestReport/counts_the_report_by_reason' -count=1`
+Proof: `go -C api test ./internal/adapters/in/http -run 'TestReportQuizQuestion/counts_the_report_by_reason' -count=1`
 
 **C36** - A consulta guardada no repositório responde, para as 10 primeiras sessões, quantas questões elas apresentaram, quantas têm reporte e a proporção entre as duas, e responde uma linha com o banco sem nenhuma sessão (AC 27)
 Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestEarlySignalQuery' -count=1`
@@ -174,8 +180,8 @@ Proof: `tests/dev/dev_env_test.sh early_signal`
 
 Evidence:
 
-- `api/internal/app/quiz/report.go` (new): decide sobre o motivo, sobre a sessão fora de `in_progress`, sobre o reporte que já existe e sobre concluir ou não a sessão - 4 pontos de ramificação -> decide, alcançado pela borda HTTP (C5 a C8 na borda, C14, C15 e C26 na própria camada)
-- `api/internal/adapters/in/http/quizzes.go`: ganha o mapeamento de dois erros de domínio para `409` e de um para `422` - 3 linhas de tabela -> decide, na borda (C6, C7, C8)
+- `api/internal/app/quiz/report.go` (new): decide sobre o motivo, sobre a sessão fora de `in_progress`, sobre o reporte que já existe e sobre concluir ou não a sessão - 4 pontos de ramificação -> decide, alcançado pela borda HTTP (C5 a C8 na borda, C14, C15 e C26 na própria camada). A métrica não vive aqui: observabilidade é do adaptador (ADR-0021), e o `depguard` do `.golangci.yml` recusa o import de `otel` nesta camada
+- `api/internal/adapters/in/http/quizzes.go`: ganha o mapeamento de dois erros de domínio para `409` e de um para `422` - 3 linhas de tabela -> decide, na borda (C6, C7, C8); e a métrica de reportes, que mede só o `201` (C35)
 - `api/internal/adapters/out/postgres/queries/quizzes.sql`: as consultas que passam a excluir a reportada decidem a contagem, a ordem e o fim da sessão -> decide, alcançado pela borda (C24 a C29)
 - `web/src/lib/components/report-question-modal.svelte` (new): decide entre quatro estados do modal e entre três motivos -> decide, na sua própria camada (C17 a C20, C23)
 - `web/src/routes/(app)/sessoes/[quiz_id]/+page.svelte`: ganha o reporte e decide entre seguir para a próxima e ir para T-10 -> decide, na sua própria camada (C21, C22), e é a mesma classificação do item 0018 (L-018)

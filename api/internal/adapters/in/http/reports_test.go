@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"testing"
 	"uuid"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 )
 
 // The route of reporting a question (item 0020): what it writes, how the session is left
@@ -132,6 +135,41 @@ func TestReportQuizQuestion(t *testing.T) {
 		}
 	})
 
+	// ADR-0015: the early signal of the PRD on the panel is this counter, by reason, so
+	// one motive never lands on another's point, and a refused report lands on none.
+	t.Run("counts the report by reason", func(t *testing.T) {
+		_, questions := reportable(t, "Sinal Precoce", 3)
+		before := h.counter(t, ReportMetric, "reason")
+
+		for i, reason := range []string{"wrong_answer_key", "confusing"} {
+			if r := h.send(t, "POST", "/api/quiz_questions/"+questions[i]+"/report",
+				reportBody(reason), ana, nil); r.code != 201 {
+				t.Fatalf("%s: status %d body %s, want 201", reason, r.code, r.body)
+			}
+		}
+		// Refused: it is not a report, so it is not counted.
+		if r := h.send(t, "POST", "/api/quiz_questions/"+questions[2]+"/report",
+			reportBody("too_hard"), ana, nil); r.code != 422 {
+			t.Fatalf("the refused one: status %d body %s, want 422", r.code, r.body)
+		}
+
+		got := h.counter(t, ReportMetric, "reason")
+		if got["wrong_answer_key"]-before["wrong_answer_key"] != 1 {
+			t.Errorf("wrong_answer_key counted %d time(s), want 1 (%v)",
+				got["wrong_answer_key"]-before["wrong_answer_key"], got)
+		}
+		if got["confusing"]-before["confusing"] != 1 {
+			t.Errorf("confusing counted %d time(s), want 1 (%v)",
+				got["confusing"]-before["confusing"], got)
+		}
+		if got["out_of_material"] != before["out_of_material"] {
+			t.Errorf("a motive nobody chose was counted: %v", got)
+		}
+		if got["too_hard"] != 0 {
+			t.Errorf("a refused report was counted: %v", got)
+		}
+	})
+
 	// The 400 the contract declares on the route, and the 422 its own validation answers
 	// before the handler runs - the same shape as the route of answering.
 	t.Run("malformed", func(t *testing.T) {
@@ -149,4 +187,35 @@ func TestReportQuizQuestion(t *testing.T) {
 			h.send(t, "POST", "/api/quiz_questions/"+uuid.NewV7().String()+"/report", reportBody("confusing"), ana, nil),
 			404, NotFound)
 	})
+}
+
+// counter answers the sum of one integer counter of the harness's reader, by the value
+// of attr.
+func (h accountHarness) counter(t *testing.T, name, attr string) map[string]int64 {
+	t.Helper()
+	var data metricdata.ResourceMetrics
+	if err := h.metrics.Collect(context.Background(), &data); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]int64{}
+	for _, scope := range data.ScopeMetrics {
+		for _, m := range scope.Metrics {
+			if m.Name != name {
+				continue
+			}
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if !ok {
+				t.Fatalf("%s is %T, want an integer counter", name, m.Data)
+			}
+			for _, point := range sum.DataPoints {
+				v, ok := point.Attributes.Value(attribute.Key(attr))
+				if !ok {
+					t.Errorf("a data point of %s carries no %s attribute", name, attr)
+					continue
+				}
+				out[v.String()] += point.Value
+			}
+		}
+	}
+	return out
 }
