@@ -314,6 +314,27 @@ type Quizzes interface {
 	// Correction answers the key of the question, its explanation and the PDF and page
 	// the explanation came from, which is what a wrong answer is shown (RF-29, US-15).
 	Correction(ctx context.Context, questionID uuid.UUID) (quiz.Correction, error)
+
+	// The reads and writes of ending a session (item 0019).
+
+	// LockQuiz finds the student's session and locks its row until the transaction
+	// ends, which is invariant 16 seen from the end: the status read is the one the end
+	// is refused or accepted against. found is false for a session of another student,
+	// which is the same answer as one that does not exist (RF-39).
+	LockQuiz(ctx context.Context, userID, quizID uuid.UUID) (status quiz.Status, found bool, err error)
+	// QuizHasAnswers says whether any question of the session carries an answer, which
+	// is what tells a session that is completed from one that is deleted (RF-32).
+	QuizHasAnswers(ctx context.Context, quizID uuid.UUID) (bool, error)
+	// DeleteUnansweredQuizQuestions takes the questions with no answer out of the
+	// session, which is what makes them unseen again: nothing holds them any more and
+	// they carry no answer (RF-32, door 2).
+	DeleteUnansweredQuizQuestions(ctx context.Context, quizID uuid.UUID) (int64, error)
+	// CompleteQuiz leaves the session completed, with the moment it ended. The caller
+	// has the row locked and has already read the status.
+	CompleteQuiz(ctx context.Context, quizID uuid.UUID) error
+	// DeleteQuiz removes the session, and its questions go with it in cascade. It is
+	// what ending a session nobody answered does (RF-32, door 2).
+	DeleteQuiz(ctx context.Context, quizID uuid.UUID) error
 }
 
 // QuizDetailRow is one session as T-09, T-10 and T-12 read it.

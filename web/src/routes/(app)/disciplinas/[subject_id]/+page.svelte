@@ -23,6 +23,7 @@
 	import { channel, type DocumentUpdated } from '#lib/events.svelte.js';
 	import PaginatedList from '#lib/components/paginated-list.svelte';
 	import PdfRow from '#lib/components/pdf-row.svelte';
+	import EndSessionModal from '#lib/components/end-session-modal.svelte';
 	import QuizInProgressModal from '#lib/components/quiz-in-progress-modal.svelte';
 	import SessionCard from '#lib/components/session-card.svelte';
 	import SubjectNameModal from '#lib/components/subject-name-modal.svelte';
@@ -87,6 +88,10 @@
 	let deleting = $state<Document>();
 	/** Whether M-04 is open: "Nova sessão" with the subject already occupied (RF-25). */
 	let gateOpen = $state(false);
+	/** Whether M-05 is open, from the session block or from M-04 (US-17). */
+	let endOpen = $state(false);
+	/** Whether M-04 asked for the end, which is what sends the student on to T-07. */
+	let endThenNewSession = $state(false);
 
 	onMount(() => {
 		void load();
@@ -181,6 +186,28 @@
 			params: { path: { quiz_preparation_id: preparation.id } }
 		});
 		if (!response.ok) return { ok: false };
+		await readSubject();
+		return { ok: true };
+	}
+
+	/**
+	 * M-05 confirmed (US-17, RF-32): the session ends, the subject is read again so the
+	 * block goes with it, and the student follows what they had asked for - T-07 when
+	 * M-04 opened the modal, and T-06 itself otherwise.
+	 */
+	async function endSession(): Promise<{ ok: boolean }> {
+		const session = subject?.quiz_in_progress;
+		if (!session) return { ok: false };
+		const { response } = await api.PATCH('/quizzes/{quiz_id}', {
+			params: { path: { quiz_id: session.id } },
+			body: { status: 'completed' }
+		});
+		if (!response.ok) return { ok: false };
+		notice.show('Sessão encerrada');
+		if (endThenNewSession) {
+			await goto(resolve('/(app)/disciplinas/[subject_id]/nova-sessao', { subject_id: id }));
+			return { ok: true };
+		}
 		await readSubject();
 		return { ok: true };
 	}
@@ -466,13 +493,22 @@
 
 		{#if subject.quiz_preparation}
 			<!-- The three notice states of the preparation (RF-22, RF-23), in the place
-			     frame 9:334 draws the session block. The session in progress itself is
-			     item 0019's. -->
+			     frame 9:334 draws the session block. -->
 			<SessionCard
 				subjectId={id}
 				preparation={subject.quiz_preparation}
 				retry={retryPreparation}
 				close={closePreparation}
+			/>
+		{/if}
+
+		{#if subject.quiz_in_progress}
+			<!-- The session the student left half way, in the In progress variant frame
+			     9:334 draws: how much is left, and the two ways out of it (US-16, US-17). -->
+			<SessionCard
+				subjectId={id}
+				session={subject.quiz_in_progress}
+				end={() => (endOpen = true)}
 			/>
 		{/if}
 
@@ -642,7 +678,26 @@
 	<QuizInProgressModal
 		subjectId={id}
 		session={subject.quiz_in_progress ?? undefined}
+		end={() => {
+			gateOpen = false;
+			endThenNewSession = true;
+			endOpen = true;
+		}}
 		onclose={() => (gateOpen = false)}
+	/>
+{/if}
+
+{#if endOpen && subject?.quiz_in_progress}
+	<!-- M-05, from the session block or from M-04. Confirmed, the student goes on to what
+	     they had asked for, which is T-07 when M-04 opened it (docs/wireframes.md). -->
+	<EndSessionModal
+		answeredCount={subject.quiz_in_progress.answered_count}
+		remainingCount={subject.quiz_in_progress.remaining_count}
+		confirm={endSession}
+		onclose={() => {
+			endOpen = false;
+			endThenNewSession = false;
+		}}
 	/>
 {/if}
 

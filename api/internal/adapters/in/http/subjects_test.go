@@ -855,6 +855,9 @@ func TestContractIsolation(t *testing.T) {
 		// An option of his own question: the answer is refused for being his, never for
 		// the option being unknown.
 		"POST /quiz_questions/{quiz_question_id}/answer": answerBody(h.optionID(t, hisQuizQuestions[0], "A")),
+		// Ending his session: refused for being his, never for the status being one the
+		// route does not implement.
+		"PATCH /quizzes/{quiz_id}": quizUpdateBody("completed"),
 	}
 	// An operation whose body is not JSON says how to send it, because the body of a
 	// JSON string cannot stand for a multipart upload.

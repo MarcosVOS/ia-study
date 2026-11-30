@@ -4,7 +4,7 @@
 | ---------- | ----- |
 | Fase       | 2. Sessão de questões |
 | Stories    | — |
-| Depende de | 0018 |
+| Depende de | 0018, 0019 |
 
 ## Objetivo
 
@@ -19,7 +19,8 @@ isso desenhando no navegador as cinco frames que faltavam, porque o plano Starte
 não dá chamadas de escrita no MCP. O item 0018 chegou com mais seis estados sem frame, e a
 decisão foi construí-los a partir dos análogos que já existem — o carregamento e a falha de
 leitura de T-07 e T-08 — e registrar o desenho como dívida, em vez de repetir o trabalho
-manual no meio da entrega.
+manual no meio da entrega. O item 0019 trouxe mais dois, os de M-05, pela mesma decisão e
+com o mesmo análogo à mão: os estados de M-02.
 
 Enquanto a dívida existe, esses estados têm composição definida pelo código e pelo estado
 análogo citado, e não pelo Figma. Uma mudança no design system que os atinja não aparece
@@ -30,17 +31,23 @@ numa comparação com frame, porque não há frame.
 - As frames dos seis estados de T-09 e T-10, na página "Telas":
   - T-09 carregando, falha ao carregar e falha ao gravar a resposta;
   - T-10 carregando, falha ao carregar e "sem erro" (o aluno acertou todas).
+- As frames dos dois estados de M-05, na página "Modais": encerrando e falha ao encerrar.
 - A lista de frames do `CLAUDE.md` atualizada com os node ids.
 - Os critérios 5, 6, 22, 29, 30 e 31 de `.specs/features/answer-question/plan.md` e as
-  checks C11, C12, C29, C36, C37 e C38 passando a nomear a frame pelo node id.
+  checks C11, C12, C29, C36, C37 e C38 passando a nomear a frame pelo node id, e os
+  critérios 15 e 16 de `.specs/features/resume-end-session/plan.md` com as checks C19 e
+  C20.
 
 ## Pronto quando
 
-- [ ] Cada um dos seis estados tem frame própria, e o `CLAUDE.md` traz o node id.
-- [ ] As telas construídas no item 0018 são comparadas com as frames novas, e qualquer
-      diferença de composição é corrigida no mesmo item — a frame decide (`CLAUDE.md`).
+- [ ] Cada um dos oito estados tem frame própria, e o `CLAUDE.md` traz o node id.
+- [ ] As telas construídas nos itens 0018 e 0019 são comparadas com as frames novas, e
+      qualquer diferença de composição é corrigida no mesmo item — a frame decide
+      (`CLAUDE.md`).
 
 ## Referências
 
-`docs/wireframes.md` (T-09, T-10); `.specs/features/answer-question/plan.md`;
-frames análogas do item 0017: `78:1083` (carregando), `80:1168` (falha ao carregar).
+`docs/wireframes.md` (T-09, T-10, M-05); `.specs/features/answer-question/plan.md`;
+`.specs/features/resume-end-session/plan.md`; frames análogas do item 0017: `78:1083`
+(carregando) e `80:1168` (falha ao carregar); M-02, na página "Modais", é o análogo dos
+dois estados de M-05.

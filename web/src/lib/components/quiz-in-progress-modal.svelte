@@ -12,6 +12,9 @@
 	// outra" beneath it and "Cancelar" as a link. The variant for a session being prepared
 	// is not drawn and follows docs/wireframes.md M-04, which gives it "Acompanhar" and
 	// "Cancelar" only.
+	//
+	// Item 0019 gave the two actions of the in-progress variant their destinations: the
+	// session screen, and M-05, which the screen opens in this modal's place.
 	import { onMount, tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import type { QuizProgress } from '#lib/api/client.js';
@@ -23,10 +26,12 @@
 		 * preparation: the two are the two variants of this modal.
 		 */
 		session?: QuizProgress;
+		/** Closes this modal and opens M-05, which is where the session is ended. */
+		end?: () => void;
 		onclose: () => void;
 	}
 
-	let { subjectId, session, onclose }: Props = $props();
+	let { subjectId, session, end, onclose }: Props = $props();
 
 	const id = $props.id();
 	let dialog = $state<HTMLDialogElement>();
@@ -48,11 +53,23 @@
 				de criar outra.
 			</p>
 			<footer class="modal-actions stacked">
-				<!-- "Retomar" leads to T-09 and "Encerrar" opens M-05, which items 0018 and
-				     0019 create; until then they are drawn and disabled, so the gate of
-				     RF-25 is here and neither action leads nowhere. -->
-				<button class="button button-primary" type="button" disabled>Retomar sessão</button>
-				<button class="button button-secondary" type="button" disabled>
+				<!-- "Retomar" leads to T-09, which opens on the first question with no
+				     answer, and "Encerrar e criar outra" hands over to M-05 (US-16, US-17). -->
+				<a
+					class="button button-primary"
+					href={resolve('/(app)/sessoes/[quiz_id]', { quiz_id: session.id })}
+					>Retomar sessão</a
+				>
+				<button
+					class="button button-secondary"
+					type="button"
+					onclick={() => {
+						// Fecha antes de passar a vez: duas modais abertas de uma vez
+						// deixariam o foco preso na que o aluno já deixou para trás.
+						dialog?.close();
+						end?.();
+					}}
+				>
 					Encerrar e criar outra
 				</button>
 				<button class="button button-ghost" type="button" bind:this={cancelButton} onclick={() => dialog?.close()}>

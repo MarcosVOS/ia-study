@@ -212,3 +212,37 @@ FROM questions q
   JOIN documents d ON d.id = q.document_id
   JOIN options o ON o.question_id = q.id AND o.is_answer_key
 WHERE q.id = $1;
+
+-- The reads and writes of ending a session (item 0019).
+
+-- Invariant 16 seen from the end: the status the end is refused or accepted against is
+-- the one this lock holds until the transaction ends, so an answer arriving at the same
+-- time waits and then reads what the end left.
+-- name: LockQuiz :one
+SELECT z.status
+FROM quizzes z JOIN subjects s ON s.id = z.subject_id
+WHERE z.id = $1 AND s.user_id = $2
+FOR UPDATE OF z;
+
+-- Whether the session has any answer, which is what tells a session that is completed
+-- from one that is deleted (RF-32).
+-- name: QuizHasAnswers :one
+SELECT EXISTS (
+  SELECT 1 FROM quiz_questions qq JOIN answers a ON a.quiz_question_id = qq.id
+  WHERE qq.quiz_id = $1
+);
+
+-- RF-32: ending takes the questions with no answer out of the session, which is what
+-- makes them unseen again - no session in progress holds them and they carry no answer.
+-- name: DeleteUnansweredQuizQuestions :execrows
+DELETE FROM quiz_questions qq
+WHERE qq.quiz_id = $1
+  AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id);
+
+-- name: CompleteQuiz :exec
+UPDATE quizzes SET status = 'completed', completed_at = now() WHERE id = $1;
+
+-- RF-32: a session ended with no answer at all is deleted, and its questions go with it
+-- (docs/domain-model.md#exclusões).
+-- name: DeleteQuiz :exec
+DELETE FROM quizzes WHERE id = $1;

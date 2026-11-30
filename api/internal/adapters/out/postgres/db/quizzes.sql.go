@@ -39,6 +39,15 @@ func (q *Queries) AnswerExists(ctx context.Context, quizQuestionID pgtype.UUID) 
 	return exists, err
 }
 
+const completeQuiz = `-- name: CompleteQuiz :exec
+UPDATE quizzes SET status = 'completed', completed_at = now() WHERE id = $1
+`
+
+func (q *Queries) CompleteQuiz(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, completeQuiz, id)
+	return err
+}
+
 const completeQuizIfAnswered = `-- name: CompleteQuizIfAnswered :execrows
 UPDATE quizzes z SET status = 'completed', completed_at = now()
 WHERE z.id = $1 AND z.status = 'in_progress'
@@ -208,12 +217,39 @@ func (q *Queries) DeleteFinishedQuizPreparations(ctx context.Context, subjectID 
 	return result.RowsAffected(), nil
 }
 
+const deleteQuiz = `-- name: DeleteQuiz :exec
+DELETE FROM quizzes WHERE id = $1
+`
+
+// RF-32: a session ended with no answer at all is deleted, and its questions go with it
+// (docs/domain-model.md#exclusões).
+func (q *Queries) DeleteQuiz(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteQuiz, id)
+	return err
+}
+
 const deleteQuizPreparation = `-- name: DeleteQuizPreparation :execrows
 DELETE FROM quiz_preparations WHERE id = $1
 `
 
 func (q *Queries) DeleteQuizPreparation(ctx context.Context, id pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteQuizPreparation, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteUnansweredQuizQuestions = `-- name: DeleteUnansweredQuizQuestions :execrows
+DELETE FROM quiz_questions qq
+WHERE qq.quiz_id = $1
+  AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+`
+
+// RF-32: ending takes the questions with no answer out of the session, which is what
+// makes them unseen again - no session in progress holds them and they carry no answer.
+func (q *Queries) DeleteUnansweredQuizQuestions(ctx context.Context, quizID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUnansweredQuizQuestions, quizID)
 	if err != nil {
 		return 0, err
 	}
@@ -345,6 +381,30 @@ func (q *Queries) FirstUnansweredQuizQuestion(ctx context.Context, quizID pgtype
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const lockQuiz = `-- name: LockQuiz :one
+
+SELECT z.status
+FROM quizzes z JOIN subjects s ON s.id = z.subject_id
+WHERE z.id = $1 AND s.user_id = $2
+FOR UPDATE OF z
+`
+
+type LockQuizParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+// The reads and writes of ending a session (item 0019).
+// Invariant 16 seen from the end: the status the end is refused or accepted against is
+// the one this lock holds until the transaction ends, so an answer arriving at the same
+// time waits and then reads what the end left.
+func (q *Queries) LockQuiz(ctx context.Context, arg LockQuizParams) (string, error) {
+	row := q.db.QueryRow(ctx, lockQuiz, arg.ID, arg.UserID)
+	var status string
+	err := row.Scan(&status)
+	return status, err
 }
 
 const lockQuizOfQuizQuestion = `-- name: LockQuizOfQuizQuestion :one
@@ -557,6 +617,22 @@ func (q *Queries) QuizDetail(ctx context.Context, arg QuizDetailParams) (QuizDet
 		&i.SubjectName,
 	)
 	return i, err
+}
+
+const quizHasAnswers = `-- name: QuizHasAnswers :one
+SELECT EXISTS (
+  SELECT 1 FROM quiz_questions qq JOIN answers a ON a.quiz_question_id = qq.id
+  WHERE qq.quiz_id = $1
+)
+`
+
+// Whether the session has any answer, which is what tells a session that is completed
+// from one that is deleted (RF-32).
+func (q *Queries) QuizHasAnswers(ctx context.Context, quizID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, quizHasAnswers, quizID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const quizPreparationDocumentIDs = `-- name: QuizPreparationDocumentIDs :many

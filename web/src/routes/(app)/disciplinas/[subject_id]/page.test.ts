@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { arrangement } from '#lib/testing/arrangement.js';
+import { arrangement, regions } from '#lib/testing/arrangement.js';
 import { modals, stubDialog } from '#lib/testing/dialog.js';
 import { connectChannel, openChannel, stubEventSource } from '#lib/testing/events.js';
 import { deferred, description, json, problem, stubFetch } from '#lib/testing/http.js';
@@ -1535,5 +1535,165 @@ describe('T-06 Disciplina', () => {
 		expect(button.className).toContain('button-secondary');
 		expect(button.className).not.toContain('button-ghost');
 		expect(button.textContent?.trim()).toBe('⋯');
+	});
+
+	// ---- retomar e encerrar a sessão (item 0019, US-16 e US-17) -----------------
+
+	/** A disciplina com a sessão de 4 de 10 respondidas em andamento. */
+	const withSession = { ...subject, document_count: 1, quiz_in_progress: inProgress };
+
+	/** Abre a tela com a sessão em andamento e espera o bloco dela. */
+	async function openWithSession(...answers: (Response | Promise<Response>)[]): Promise<Request[]> {
+		const requests = stubFetch(...screenAnswers(onePdf, withSession), ...answers);
+		render(Page);
+		await screen.findByRole('region', { name: 'Sessão da disciplina' });
+		return requests;
+	}
+
+	/** Abre M-05 pelo bloco da sessão. */
+	async function endFromBlock(): Promise<HTMLDialogElement> {
+		const before = modals.length;
+		await fireEvent.click(screen.getByRole('button', { name: 'Encerrar sessão' }));
+		await waitFor(() => expect(modals.length).toBe(before + 1));
+		return modals[modals.length - 1];
+	}
+
+	it('T-06 shows the session in progress', async () => {
+		await openWithSession();
+
+		// A variante In progress do set SessionCard, com o tipo da sessão no título e as
+		// contagens que a API responde (AC 18).
+		const block = screen.getByRole('region', { name: 'Sessão da disciplina' });
+		expect(block.dataset.status).toBe('in_progress');
+		expect(block.textContent?.replace(/\s+/g, ' ')).toContain('Sessão em andamento · nova');
+		expect(block.textContent?.replace(/\s+/g, ' ')).toContain('4 de 10 respondidas, faltam 6');
+		// Frame 9:334 põe o bloco entre o título da disciplina e "Praticar": é a sessão
+		// que o aluno tem, antes das ações que criam outra.
+		const screenRegions = [...(document.querySelector('.subject') as HTMLElement).children].map(
+			(el) => el.className.split(' ')[0]
+		);
+		expect(screenRegions.slice(0, 4)).toEqual(['back', 'title-row', 'session-card', 'practice']);
+	});
+
+	it('T-06 arranges the session block as the design draws it', async () => {
+		await openWithSession();
+
+		// Frame 9:334, instância 9:388: o título, a linha de contagem, a barra, e as
+		// ações à direita com a fantasma antes da primária (AC 18, L-001).
+		const block = screen.getByRole('region', { name: 'Sessão da disciplina' });
+		expect(arrangement(block)).toEqual([
+			'h2 Sessão em andamento · nova',
+			'p 4 de 10 respondidas, faltam 6',
+			'progress',
+			'button-ghost Encerrar sessão',
+			'button-primary Retomar [play]'
+		]);
+	});
+
+	it('T-06 draws the session bar on what is answered', async () => {
+		await openWithSession();
+
+		// A barra marca as respondidas sobre as questões da sessão, que é a mesma
+		// proporção da linha ao lado (AC 19).
+		const bar = document.querySelector('progress') as HTMLProgressElement;
+		expect(bar.max).toBe(10);
+		expect(bar.value).toBe(4);
+	});
+
+	it('T-06 resumes the session', async () => {
+		await openWithSession();
+
+		// "Retomar" leva a T-09, que abre na primeira questão sem resposta (AC 20).
+		const resume = screen.getByRole('link', { name: 'Retomar' });
+		expect(resume.getAttribute('href')).toBe(`/sessoes/${inProgress.id}`);
+		expect(resume.className).toContain('button-primary');
+	});
+
+	it('T-06 ends the session from the block', async () => {
+		const requests = await openWithSession(
+			new Response(null, { status: 204 }),
+			json(200, { ...subject, document_count: 1 })
+		);
+
+		const dialog = await endFromBlock();
+		expect(dialog.textContent?.replace(/\s+/g, ' ')).toContain('Você respondeu 4 de 10');
+		await fireEvent.click(within(dialog).getByRole('button', { name: 'Encerrar sessão' }));
+
+		// Encerrada, a sessão sai da tela e o aviso diz o que aconteceu (AC 21).
+		await waitFor(() =>
+			expect(screen.queryByRole('region', { name: 'Sessão da disciplina' })).toBeNull()
+		);
+		const ending = requests.find((r) => r.method === 'PATCH');
+		expect(new URL(ending!.url).pathname).toBe(`/api/quizzes/${inProgress.id}`);
+		expect(await ending!.clone().json()).toEqual({ status: 'completed' });
+		expect(notice.text).toBe('Sessão encerrada');
+		// O aluno fica em T-06: encerrar pelo bloco não leva a lugar nenhum.
+		expect(vi.mocked(goto)).not.toHaveBeenCalled();
+	});
+
+	it('T-06 shows no session block without a session', async () => {
+		stubFetch(...screenAnswers(onePdf, { ...subject, document_count: 1 }));
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+
+		// Sem sessão em andamento nem preparação, o bloco não aparece (AC 22).
+		expect(screen.queryByRole('region', { name: 'Sessão da disciplina' })).toBeNull();
+		expect(screen.getByRole('link', { name: 'Nova sessão' }).getAttribute('href')).toBe(
+			`/disciplinas/${subject.id}/nova-sessao`
+		);
+	});
+
+	it('M-04 offers both ways out of the session', async () => {
+		await openWithSession();
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Nova sessão' }));
+		await waitFor(() => expect(modals.length).toBeGreaterThan(0));
+		const dialog = modals[modals.length - 1];
+
+		// Frame 16:908, agora com as duas saídas habilitadas (AC 23).
+		expect(arrangement(dialog)).toEqual([
+			'h2 Já existe uma sessão em andamento',
+			'p Faltam 6 de 10 questões. Retome ou encerre antes de criar outra.',
+			'button-primary Retomar sessão',
+			'button-secondary Encerrar e criar outra',
+			'button-ghost Cancelar'
+		]);
+		// A frame empilha as três ações, a mais larga primeiro, em vez da linha de duas
+		// que M-05 e as confirmações desenham: não é uma escolha entre duas.
+		const actions = dialog.querySelector('.modal-actions') as HTMLElement;
+		expect(actions.className).toContain('stacked');
+		expect(regions(actions)).toEqual(['button', 'button', 'button']);
+	});
+
+	it('M-04 resumes the session', async () => {
+		await openWithSession();
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Nova sessão' }));
+		await waitFor(() => expect(modals.length).toBeGreaterThan(0));
+
+		// "Retomar sessão" leva à mesma tela que o bloco (AC 24).
+		const resume = within(modals[modals.length - 1]).getByRole('link', { name: 'Retomar sessão' });
+		expect(resume.getAttribute('href')).toBe(`/sessoes/${inProgress.id}`);
+	});
+
+	it('M-04 ends the session and goes on to T-07', async () => {
+		const requests = await openWithSession(new Response(null, { status: 204 }));
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Nova sessão' }));
+		await waitFor(() => expect(modals.length).toBeGreaterThan(0));
+		const gate = modals[modals.length - 1];
+		await fireEvent.click(within(gate).getByRole('button', { name: 'Encerrar e criar outra' }));
+
+		// M-05 abre no lugar de M-04, e o encerramento confirmado segue para T-07, sem
+		// passar de novo por T-06 (AC 25).
+		await waitFor(() => expect(gate.open).toBe(false));
+		const dialog = modals[modals.length - 1];
+		await fireEvent.click(within(dialog).getByRole('button', { name: 'Encerrar sessão' }));
+
+		await waitFor(() =>
+			expect(vi.mocked(goto)).toHaveBeenCalledWith(`/disciplinas/${subject.id}/nova-sessao`)
+		);
+		expect(requests.some((r) => r.method === 'PATCH')).toBe(true);
+		expect(notice.text).toBe('Sessão encerrada');
 	});
 });

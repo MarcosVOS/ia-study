@@ -640,6 +640,41 @@ paths:
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateQuiz
+      summary: End a session in progress
+      description: |
+        What "Encerrar sessão" of M-05 calls, from T-06, from T-09 or from M-04
+        (RF-32). The session becomes completed and the questions it still had without
+        an answer are taken out of it, which is what makes them unseen again - nothing
+        holds them any more. A session with no answer at all is deleted instead, and
+        the answer is the same 204.
+
+        status is an enum of one value because ending is the only change a student
+        makes to a session: in_progress is where it is born, and completed is reached
+        by answering the last question (RF-30) or by this route.
+
+        A session that is not in progress answers 409 quiz_not_in_progress, and one of
+        another student answers 404 not_found (RF-39, RNF-18).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuizUpdate"
+      responses:
+        "204":
+          description: Ended, and deleted when it had no answer.
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
   /quiz_questions/{quiz_question_id}/answer:
     parameters:
       - name: quiz_question_id
@@ -869,6 +904,17 @@ components:
           description: |
             The questions still to answer, leaving out the reported ones, which never
             come back to the student (invariant 18).
+    QuizUpdate:
+      type: object
+      description: |
+        The only change a student makes to a session: ending it (RF-32). The enum
+        holds one value because in_progress is where a session is born and nothing
+        sends it back there.
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [completed]
     QuizPreparationRequest:
       type: object
       required: [document_ids, requested_count]

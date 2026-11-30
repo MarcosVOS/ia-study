@@ -382,3 +382,141 @@ func TestAnswerQuizQuestion(t *testing.T) {
 		}
 	})
 }
+
+// The route of ending a session (item 0019): what it leaves behind, what it takes out of
+// the session, and the refusals of a session that is not the student's to end.
+
+func quizUpdateBody(status string) string { return `{"status":"` + status + `"}` }
+
+func TestUpdateQuiz(t *testing.T) {
+	h := newAccountHarness(t, false)
+	_, ana := h.signUp(t, "ana@x.com", subjectPassword)
+
+	// answered writes a session of n questions of its own subject and answers the first
+	// `answers` of them, which is where every case below starts.
+	answered := func(t *testing.T, name string, n, answers int) (subjectID, quizID string, questions []string) {
+		t.Helper()
+		subjectID, documentID := h.readySubject(t, ana, name)
+		quizID, questions = h.insertQuizWithQuestions(t, subjectID, documentID, n)
+		for i := 0; i < answers; i++ {
+			r := h.send(t, "POST", "/api/quiz_questions/"+questions[i]+"/answer",
+				answerBody(h.optionID(t, questions[i], "A")), ana, nil)
+			if r.code != 201 {
+				t.Fatalf("answering question %d: status %d body %s, want 201", i+1, r.code, r.body)
+			}
+		}
+		return subjectID, quizID, questions
+	}
+
+	t.Run("ends a session with answers", func(t *testing.T) {
+		_, quizID, _ := answered(t, "Gestão e Qualidade de Software", 10, 4)
+
+		r := h.send(t, "PATCH", "/api/quizzes/"+quizID, quizUpdateBody("completed"), ana, nil)
+		if r.code != 204 {
+			t.Fatalf("status %d body %s, want 204", r.code, r.body)
+		}
+		if len(r.body) != 0 {
+			t.Errorf("body %s, want none", r.body)
+		}
+		if n := h.count(t, `SELECT count(*) FROM quizzes WHERE id = $1 AND status = 'completed'
+			AND completed_at IS NOT NULL`, quizID); n != 1 {
+			t.Error("the session was not left completed with the moment it ended")
+		}
+	})
+
+	t.Run("removes the questions with no answer", func(t *testing.T) {
+		_, quizID, questions := answered(t, "Engenharia de Requisitos", 10, 4)
+
+		if r := h.send(t, "PATCH", "/api/quizzes/"+quizID, quizUpdateBody("completed"), ana, nil); r.code != 204 {
+			t.Fatalf("status %d body %s, want 204", r.code, r.body)
+		}
+
+		// The four that were answered stay, with their answers; the six that were not
+		// are out of the session (RF-32, door 2).
+		if n := h.count(t, `SELECT count(*) FROM quiz_questions WHERE quiz_id = $1`, quizID); n != 4 {
+			t.Errorf("questions left in the session: %d, want the 4 that were answered", n)
+		}
+		for i, id := range questions[:4] {
+			if n := h.count(t, `SELECT count(*) FROM answers WHERE quiz_question_id = $1`, id); n != 1 {
+				t.Errorf("answer of question %d: %d, want it kept", i+1, n)
+			}
+		}
+		for i, id := range questions[4:] {
+			if n := h.count(t, `SELECT count(*) FROM quiz_questions WHERE id = $1`, id); n != 0 {
+				t.Errorf("question %d with no answer is still in the session", i+5)
+			}
+		}
+	})
+
+	t.Run("deletes a session with no answers", func(t *testing.T) {
+		_, quizID, _ := answered(t, "Arquitetura de Software", 5, 0)
+
+		if r := h.send(t, "PATCH", "/api/quizzes/"+quizID, quizUpdateBody("completed"), ana, nil); r.code != 204 {
+			t.Fatalf("status %d body %s, want 204", r.code, r.body)
+		}
+		if n := h.count(t, `SELECT count(*) FROM quizzes WHERE id = $1`, quizID); n != 0 {
+			t.Error("the session nobody answered was kept, want it deleted (RF-32)")
+		}
+		if n := h.count(t, `SELECT count(*) FROM quiz_questions WHERE quiz_id = $1`, quizID); n != 0 {
+			t.Error("the questions of the deleted session were kept")
+		}
+	})
+
+	t.Run("frees the subject for a new session", func(t *testing.T) {
+		subjectID, quizID, _ := answered(t, "Testes de Software", 10, 1)
+		var documentID string
+		if err := h.pool.QueryRow(context.Background(),
+			`SELECT id::text FROM documents WHERE subject_id = $1`, subjectID).Scan(&documentID); err != nil {
+			t.Fatal(err)
+		}
+
+		// While the session is in progress the subject is occupied (invariant 8).
+		checkProblem(t, "before ending", h.send(t, "POST",
+			"/api/subjects/"+subjectID+"/quiz_preparations", preparationBody(10, documentID), ana, nil),
+			409, QuizInProgress)
+
+		if r := h.send(t, "PATCH", "/api/quizzes/"+quizID, quizUpdateBody("completed"), ana, nil); r.code != 204 {
+			t.Fatalf("ending: status %d body %s, want 204", r.code, r.body)
+		}
+		if r := h.send(t, "POST", "/api/subjects/"+subjectID+"/quiz_preparations",
+			preparationBody(10, documentID), ana, nil); r.code != 202 {
+			t.Fatalf("after ending: status %d body %s, want 202", r.code, r.body)
+		}
+	})
+
+	t.Run("quiz not in progress", func(t *testing.T) {
+		_, quizID, _ := answered(t, "Processos de Software", 2, 2)
+
+		// Answering the last question completed it (RF-30), so ending has nothing left
+		// to end.
+		checkProblem(t, "a session already completed",
+			h.send(t, "PATCH", "/api/quizzes/"+quizID, quizUpdateBody("completed"), ana, nil),
+			409, QuizNotInProgress)
+	})
+
+	t.Run("refuses a status it does not implement", func(t *testing.T) {
+		_, quizID, _ := answered(t, "Modelagem de Sistemas", 3, 1)
+
+		for _, body := range []string{`{}`, quizUpdateBody("in_progress"), `null`} {
+			r := h.send(t, "PATCH", "/api/quizzes/"+quizID, body, ana, nil)
+			checkProblem(t, "body "+body, r, 422, ValidationFailed)
+			if !strings.Contains(string(r.body), `"status"`) {
+				t.Errorf("body %s: problem %s, want the field status named", body, r.body)
+			}
+		}
+		// Refused means refused: the session is still in progress.
+		if n := h.count(t, `SELECT count(*) FROM quizzes WHERE id = $1 AND status = 'in_progress'`, quizID); n != 1 {
+			t.Error("a refused end left the session out of in_progress")
+		}
+	})
+
+	t.Run("malformed", func(t *testing.T) {
+		_, quizID, _ := answered(t, "Segurança de Software", 2, 1)
+		checkProblem(t, "a quiz id that is not a uuid",
+			h.send(t, "PATCH", "/api/quizzes/not-a-uuid", quizUpdateBody("completed"), ana, nil),
+			400, MalformedRequest)
+		checkProblem(t, "a body that is not json",
+			h.send(t, "PATCH", "/api/quizzes/"+quizID, "{", ana, nil),
+			400, MalformedRequest)
+	})
+}
