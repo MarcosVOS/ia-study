@@ -66,9 +66,10 @@ type QuizProgress struct {
 	ID            uuid.UUID
 	Kind          quiz.Kind
 	QuestionCount int
-	// AnsweredCount and RemainingCount are how far the student is. What is left leaves
-	// out the reported questions, which never come back (invariant 18); until item 0020
-	// creates reports, nothing is reported, so what is left is what has no answer.
+	// AnsweredCount and RemainingCount are how far the student is. Both leave out the
+	// reported questions, which never come back (invariant 18) and whose answers count
+	// for nothing (RF-36), so the two do not add up to QuestionCount once one is
+	// reported: a reported question is neither answered nor left.
 	AnsweredCount  int
 	RemainingCount int
 }
@@ -86,7 +87,7 @@ func session(ctx context.Context, tx app.Tx, subjectID uuid.UUID) (*QuizProgress
 		progress = &QuizProgress{
 			ID: row.Quiz.ID, Kind: row.Quiz.Kind, QuestionCount: row.QuestionCount,
 			AnsweredCount:  row.AnsweredCount,
-			RemainingCount: row.QuestionCount - row.AnsweredCount,
+			RemainingCount: row.RemainingCount,
 		}
 	}
 	prep, found, err := quizzes.FindPreparation(ctx, subjectID)

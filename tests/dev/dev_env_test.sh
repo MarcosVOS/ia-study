@@ -1963,6 +1963,68 @@ test_maintenance_keeps_the_objects_it_must() {
 		fail "the PDF row went away with the cleanup"
 }
 
+# ---- early signal of the PRD (feature report-question) -----------------------
+
+SIGNAL_DB=iastudy_early_signal_test
+
+# early_signal_on reads the stored query on the database given, in the unaligned form, so
+# the four columns come back as one line.
+early_signal_on() {
+	docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$1" -tAf - < scripts/early-signal.sql
+}
+
+# The query the pilot review reads (docs/prd.md#sucesso) runs against the DEV PostgreSQL
+# and answers the proportion of the reports that were written. The numbers are asserted
+# on a database of its own, so the developer's own sessions neither fill the window of
+# the first ten nor are touched.
+test_early_signal() {
+	load_env
+	stack_up
+	make --no-print-directory migrate >/dev/null 2>&1 || fail "make migrate"
+
+	# Against the developer's own database, which is what `make early-signal` reads: it
+	# runs, and it answers exactly one row.
+	local out rows
+	out="$(make --no-print-directory early-signal 2>&1)" || { echo "$out" >&2; fail "make early-signal exited non-zero"; }
+	echo "$out" | grep -q reported_percent || fail "make early-signal printed no reported_percent column: $out"
+	rows="$(echo "$out" | grep -cE '^ *[0-9]+ \|')"
+	[ "$rows" = 1 ] || fail "make early-signal printed $rows rows, want exactly 1"
+
+	# And the proportion itself, on rows this test wrote: one session of four questions
+	# with one report is 25%.
+	psql_dev "DROP DATABASE IF EXISTS $SIGNAL_DB" >/dev/null 2>&1
+	psql_dev "CREATE DATABASE $SIGNAL_DB" >/dev/null || fail "create $SIGNAL_DB"
+	trap 'cleanup; psql_dev "DROP DATABASE IF EXISTS $SIGNAL_DB" >/dev/null 2>&1 || true' EXIT
+	local signal_url="${DATABASE_URL/\/${POSTGRES_DB}\?//${SIGNAL_DB}?}"
+	[ "$signal_url" != "$DATABASE_URL" ] || fail "could not derive the test database URL from DATABASE_URL"
+	make --no-print-directory migrate DATABASE_URL="$signal_url" >/dev/null 2>&1 || fail "make migrate on $SIGNAL_DB"
+
+	local got
+	got="$(early_signal_on "$SIGNAL_DB")"
+	[ "$got" = "0|0|0|" ] || fail "with no session the query answered '$got', want 0|0|0| and no proportion"
+
+	psql_dev "INSERT INTO users (id, email, password_hash) VALUES (uuidv7(), 'sinal@x.com', 'h');
+		INSERT INTO subjects (id, user_id, name)
+		SELECT uuidv7(), u.id, 'Gestao e Qualidade de Software' FROM users u WHERE u.email = 'sinal@x.com';
+		INSERT INTO documents (id, subject_id, name, status, page_count)
+		SELECT uuidv7(), s.id, 'aula-01.pdf', 'ready', 1 FROM subjects s;
+		INSERT INTO pages (id, document_id, number, text) SELECT uuidv7(), d.id, 1, 'texto' FROM documents d;
+		INSERT INTO questions (id, document_id, statement, explanation, cited_page_number)
+		SELECT uuidv7(), d.id, 'Pergunta ' || n || '?', 'Porque sim.', 1
+		FROM documents d, generate_series(1, 4) AS n;
+		INSERT INTO quizzes (id, subject_id, kind, requested_count)
+		SELECT uuidv7(), s.id, 'new', 5 FROM subjects s;
+		INSERT INTO quiz_questions (id, quiz_id, question_id, position)
+		SELECT uuidv7(), z.id, q.id, row_number() OVER (ORDER BY q.statement)
+		FROM quizzes z, questions q;
+		INSERT INTO reports (id, question_id, reason)
+		SELECT uuidv7(), q.id, 'wrong_answer_key' FROM questions q ORDER BY q.statement LIMIT 1;" \
+		"$SIGNAL_DB" >/dev/null || fail "seeding $SIGNAL_DB"
+
+	got="$(early_signal_on "$SIGNAL_DB")"
+	[ "$got" = "1|4|1|25.0" ] || fail "the query answered '$got', want 1|4|1|25.0"
+}
+
 # ---- runner -----------------------------------------------------------------
 
 name="${1:-}"

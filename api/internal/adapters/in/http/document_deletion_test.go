@@ -67,6 +67,31 @@ func TestDeleteDocument(t *testing.T) {
 		}
 	})
 
+	// RF-17: the questions generated from the PDF go with it, and so do the answers and
+	// the reports of those questions, through the cascade and not a second statement.
+	t.Run("deletes_the_reports", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		token, subjectID, id := h.deletable(t, "ana@x.com", "aula-01.pdf")
+		_, questions := h.insertQuizWithQuestions(t, subjectID, id, 1)
+		if r := h.send(t, "POST", "/api/quiz_questions/"+questions[0]+"/report",
+			reportBody("wrong_answer_key"), token, nil); r.code != 201 {
+			t.Fatalf("reporting: status %d body %s, want 201", r.code, r.body)
+		}
+		if n := h.count(t, `SELECT count(*) FROM reports`); n != 1 {
+			t.Fatalf("reports before the deletion: %d, want 1", n)
+		}
+
+		if r := h.send(t, "DELETE", "/api/documents/"+id, "", token, nil); r.code != 204 {
+			t.Fatalf("status %d body %s, want 204", r.code, r.body)
+		}
+		if n := h.count(t, `SELECT count(*) FROM reports`); n != 0 {
+			t.Errorf("reports left after the PDF was deleted: %d, want none", n)
+		}
+		if n := h.count(t, `SELECT count(*) FROM questions WHERE document_id = $1`, id); n != 0 {
+			t.Errorf("questions rows %d, want 0", n)
+		}
+	})
+
 	t.Run("enqueues_the_object_removal", func(t *testing.T) {
 		h := newAccountHarness(t, false)
 		token, _, id := h.deletable(t, "ana@x.com", "aula-01.pdf")

@@ -53,12 +53,15 @@ UPDATE quizzes z SET status = 'completed', completed_at = now()
 WHERE z.id = $1 AND z.status = 'in_progress'
   AND NOT EXISTS (
     SELECT 1 FROM quiz_questions qq
-    WHERE qq.quiz_id = $1 AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+    WHERE qq.quiz_id = $1
+      AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+      AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.question_id = qq.question_id)
   )
 `
 
-// RF-30: the session concludes when no question of it is left without an answer. It runs
-// in the transaction that wrote the answer, so the two never disagree.
+// RF-30: the session concludes when no question of it is left without an answer, the
+// reported ones not counting, because they left the session (invariant 18). It runs in
+// the transaction that wrote the answer or the report, so the two never disagree.
 func (q *Queries) CompleteQuizIfAnswered(ctx context.Context, id pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, completeQuizIfAnswered, id)
 	if err != nil {
@@ -203,6 +206,21 @@ func (q *Queries) CreateQuizQuestions(ctx context.Context, arg CreateQuizQuestio
 	return err
 }
 
+const createReport = `-- name: CreateReport :exec
+INSERT INTO reports (id, question_id, reason) VALUES ($1, $2, $3)
+`
+
+type CreateReportParams struct {
+	ID         pgtype.UUID
+	QuestionID pgtype.UUID
+	Reason     string
+}
+
+func (q *Queries) CreateReport(ctx context.Context, arg CreateReportParams) error {
+	_, err := q.db.Exec(ctx, createReport, arg.ID, arg.QuestionID, arg.Reason)
+	return err
+}
+
 const deleteFinishedQuizPreparations = `-- name: DeleteFinishedQuizPreparations :execrows
 DELETE FROM quiz_preparations WHERE subject_id = $1 AND status <> 'running'
 `
@@ -318,7 +336,12 @@ const findSubjectQuizInProgress = `-- name: FindSubjectQuizInProgress :one
 SELECT z.id, z.kind, z.requested_count, z.created_at,
   (SELECT count(*) FROM quiz_questions qq WHERE qq.quiz_id = z.id)::int AS question_count,
   (SELECT count(*) FROM quiz_questions qq JOIN answers a ON a.quiz_question_id = qq.id
-   WHERE qq.quiz_id = z.id)::int AS answered_count
+   WHERE qq.quiz_id = z.id
+     AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.question_id = qq.question_id))::int AS answered_count,
+  (SELECT count(*) FROM quiz_questions qq
+   WHERE qq.quiz_id = z.id
+     AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+     AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.question_id = qq.question_id))::int AS remaining_count
 FROM quizzes z WHERE z.subject_id = $1 AND z.status = 'in_progress'
 `
 
@@ -329,12 +352,14 @@ type FindSubjectQuizInProgressRow struct {
 	CreatedAt      pgtype.Timestamptz
 	QuestionCount  int32
 	AnsweredCount  int32
+	RemainingCount int32
 }
 
 // The counts T-06, M-04 and M-05 show are the session's own, read from its rows and
-// never stored (docs/api-map.md#recursos). How many are answered and how many are left
-// also depend on answers and reports, which items 0018 and 0020 create; until then the
-// service answers 0 answered, in one place.
+// never stored (docs/api-map.md#recursos). A reported question is neither answered nor
+// left to answer: the answer to it does not count (RF-36) and it never comes back to the
+// student (invariant 18), so what is left is counted here and not subtracted from the
+// questions.
 func (q *Queries) FindSubjectQuizInProgress(ctx context.Context, subjectID pgtype.UUID) (FindSubjectQuizInProgressRow, error) {
 	row := q.db.QueryRow(ctx, findSubjectQuizInProgress, subjectID)
 	var i FindSubjectQuizInProgressRow
@@ -345,6 +370,7 @@ func (q *Queries) FindSubjectQuizInProgress(ctx context.Context, subjectID pgtyp
 		&i.CreatedAt,
 		&i.QuestionCount,
 		&i.AnsweredCount,
+		&i.RemainingCount,
 	)
 	return i, err
 }
@@ -369,13 +395,16 @@ func (q *Queries) FindSubjectQuizPreparation(ctx context.Context, subjectID pgty
 
 const firstUnansweredQuizQuestion = `-- name: FirstUnansweredQuizQuestion :one
 SELECT qq.id FROM quiz_questions qq
-WHERE qq.quiz_id = $1 AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+WHERE qq.quiz_id = $1
+  AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+  AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.question_id = qq.question_id)
 ORDER BY qq.position
 LIMIT 1
 `
 
 // RF-26: the questions are answered in order, so only the first without an answer may
-// be answered.
+// be answered. A reported one is never that question: it left the session, so the one
+// after it is the first (invariant 18).
 func (q *Queries) FirstUnansweredQuizQuestion(ctx context.Context, quizID pgtype.UUID) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, firstUnansweredQuizQuestion, quizID)
 	var id pgtype.UUID
@@ -704,6 +733,9 @@ func (q *Queries) QuizQuestionOptions(ctx context.Context, quizID pgtype.UUID) (
 const quizQuestionsOfQuiz = `-- name: QuizQuestionsOfQuiz :many
 SELECT qq.id, qq.position, q.id AS question_id, q.statement,
   a.option_id, a.is_correct, a.answered_at,
+  -- Invariant 18: a reported question stays in the session's rows and leaves the
+  -- student's screen, the counts and the result (RF-36).
+  EXISTS (SELECT 1 FROM reports r WHERE r.question_id = q.id) AS reported,
   -- Empty rather than null while the question has no answer: a.is_correct says which
   -- of the two it is, and the scan stays a plain string.
   (CASE WHEN a.id IS NULL THEN '' ELSE q.explanation END)::text AS explanation,
@@ -727,6 +759,7 @@ type QuizQuestionsOfQuizRow struct {
 	OptionID          pgtype.UUID
 	IsCorrect         pgtype.Bool
 	AnsweredAt        pgtype.Timestamptz
+	Reported          bool
 	Explanation       string
 	DocumentName      string
 	PageNumber        int32
@@ -753,6 +786,7 @@ func (q *Queries) QuizQuestionsOfQuiz(ctx context.Context, quizID pgtype.UUID) (
 			&i.OptionID,
 			&i.IsCorrect,
 			&i.AnsweredAt,
+			&i.Reported,
 			&i.Explanation,
 			&i.DocumentName,
 			&i.PageNumber,
@@ -766,6 +800,21 @@ func (q *Queries) QuizQuestionsOfQuiz(ctx context.Context, quizID pgtype.UUID) (
 		return nil, err
 	}
 	return items, nil
+}
+
+const reportExists = `-- name: ReportExists :one
+
+SELECT EXISTS (SELECT 1 FROM reports WHERE question_id = $1)
+`
+
+// The reads and writes of reporting a question (item 0020).
+// Invariant 17: whether the question already carries a report, which is the 409 the
+// student reads. The unique column is the second line, for two reports racing.
+func (q *Queries) ReportExists(ctx context.Context, questionID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, reportExists, questionID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const setQuizPreparationStatus = `-- name: SetQuizPreparationStatus :exec
@@ -791,6 +840,7 @@ WHERE q.document_id = ANY($1::uuid[])
     WHERE qq.question_id = q.id AND z.status = 'in_progress'
   )
   AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.id)
+  AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.question_id = q.id)
 ORDER BY q.created_at, q.id
 LIMIT $2
 `
@@ -800,10 +850,9 @@ type UnseenQuestionsParams struct {
 	QuestionLimit int32
 }
 
-// A question is unseen when no session in progress holds it and nobody has answered it
-// (derived concept "questão inédita"). The report joins this NOT EXISTS in item 0020,
-// which creates that table. Oldest first, with the id as the tie-breaker, so the reuse
-// is the same on every run.
+// A question is unseen when no session in progress holds it, nobody has answered it and
+// nobody has reported it (derived concept "questão inédita", invariant 18). Oldest
+// first, with the id as the tie-breaker, so the reuse is the same on every run.
 func (q *Queries) UnseenQuestions(ctx context.Context, arg UnseenQuestionsParams) ([]Question, error) {
 	rows, err := q.db.Query(ctx, unseenQuestions, arg.DocumentIds, arg.QuestionLimit)
 	if err != nil {

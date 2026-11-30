@@ -60,6 +60,7 @@ func (r quizzes) QuizDetail(ctx context.Context, userID, quizID uuid.UUID) (app.
 				Statement: row.Statement,
 				Options:   byQuestion[row.ID.Bytes],
 			},
+			Reported: row.Reported,
 		}
 		// The explanation and the citation come with the answer and never without it:
 		// the query leaves them null while the question has none (door 4).

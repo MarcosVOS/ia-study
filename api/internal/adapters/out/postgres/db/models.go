@@ -152,6 +152,13 @@ type QuizQuestion struct {
 	Position   int16
 }
 
+type Report struct {
+	ID         pgtype.UUID
+	QuestionID pgtype.UUID
+	Reason     string
+	CreatedAt  pgtype.Timestamptz
+}
+
 type RiverJob struct {
 	ID           int64
 	State        RiverJobState

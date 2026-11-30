@@ -49,8 +49,9 @@ func (r quizzes) QuizInProgress(ctx context.Context, subjectID uuid.UUID) (app.Q
 			RequestedCount: int(row.RequestedCount),
 			CreatedAt:      row.CreatedAt.Time,
 		},
-		QuestionCount: int(row.QuestionCount),
-		AnsweredCount: int(row.AnsweredCount),
+		QuestionCount:  int(row.QuestionCount),
+		AnsweredCount:  int(row.AnsweredCount),
+		RemainingCount: int(row.RemainingCount),
 	}, true, nil
 }
 
