@@ -167,6 +167,12 @@ func TestDeleteAccount(t *testing.T) {
 			  JOIN subjects s ON s.id = z.subject_id
 			  JOIN options o ON o.question_id = qq.question_id AND o.is_answer_key
 			WHERE s.user_id = $1::uuid`, u.ID.String())
+		e.exec(t, `INSERT INTO reports (id, question_id, reason)
+			SELECT uuidv7(), q.id, 'wrong_answer_key'
+			FROM questions q
+			  JOIN documents d ON d.id = q.document_id
+			  JOIN subjects s ON s.id = d.subject_id
+			WHERE s.user_id = $1::uuid`, u.ID.String())
 		e.failures(t, "race@x.com", 1)
 		filled := map[string]int{"login_attempts": e.count(t, `SELECT count(*) FROM login_attempts WHERE email = $1`, "race@x.com")}
 		for _, table := range testsupport.OwnedTables(t, e.pool) {
