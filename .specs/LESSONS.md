@@ -252,6 +252,18 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: web/src/lib/styles/app.css:131 (web)
 - last seen: 2026-11-28T17:39:15Z
 
+### L-041 - Assert a screen's region composition with regions(), not only its flat arrangement: a flat list in document order cannot tell one row of two regions from the same elements stacked.
+- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `web-ui` · harmful: 0
+- features: resume-end-session
+- evidence: web/src/lib/testing/arrangement.ts:21 (web-ui)
+- last seen: 2026-11-30T13:45:07Z
+
+### L-042 - Give every branch of a decision table a case in its own layer, including the branch a boundary test already exercises.
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `test-policy` · harmful: 0
+- features: resume-end-session
+- evidence: api/internal/app/quiz/end_test.go:79 (test-policy)
+- last seen: 2026-11-30T13:45:11Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

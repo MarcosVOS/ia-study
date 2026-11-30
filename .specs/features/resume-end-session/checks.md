@@ -23,10 +23,10 @@ A rodada 1 da verificação falhou, e isto foi corrigido com os achados dela:
 
 - A composição não era afirmada em nenhuma das três superfícies novas. `arrangement()` é
   uma lista plana em ordem de documento e não distingue uma linha de duas regiões dos
-  mesmos elementos empilhados - quem faz isso é `regions()`. O bloco da sessão entrou no
-  laço do set em `session-card.test.ts`, que já afirmava `['text','actions']` nas outras
-  três variantes, e M-05 e M-04 passaram a afirmar que uma desenha as ações numa linha e a
-  outra empilhadas.
+  mesmos elementos empilhados - quem faz isso é `regions()`. O bloco da sessão ganhou um
+  caso próprio em `session-card.test.ts`, ao lado do laço que já afirmava
+  `['text','actions']` nas outras três variantes e fazendo a mesma afirmação, e M-05 e M-04
+  passaram a afirmar que uma desenha as ações numa linha e a outra empilhadas.
 - Onde o bloco fica na T-06 não era afirmado: a frame o põe entre o título e "Praticar", e
   agora C22 confere isso.
 - O ramo "sem nenhuma resposta, apaga a sessão" não tinha caso na própria camada, só na
@@ -34,7 +34,8 @@ A rodada 1 da verificação falhou, e isto foi corrigido com os achados dela:
 - A citação de C15 estava errada: a frame `10:709` desenha o "⋯" fechado, então quem lista
   as duas entradas e a ordem delas é o `docs/wireframes.md`, não a frame.
 - Concordância quebrada em texto que o aluno lê: com uma questão sobrando, M-05 dizia "as 1
-  questão sem resposta voltam". Agora o singular concorda, e os dois lados têm proof.
+  questão sem resposta voltam". Agora o singular concorda, afirmado em C16; o plural fica
+  com a prova de C17, que lê a frase da sessão sem nenhuma resposta.
 - O `docs/wireframes.md` prescreve "Tentar de novo" na falha de M-05, e o código mantinha
   "Encerrar sessão". Quem estava errado era o código - e o AC 16, que o ratificou: o
   análogo que o próprio plano cita é M-02, e M-02 troca o rótulo. O critério e C20 agora
@@ -187,7 +188,7 @@ Evidence:
 - `api/internal/adapters/in/http/quizzes.go`: ganha o handler do `PATCH`, que decide entre `204`, `409`, `404` e `422` por `status` - 4 linhas de tabela -> decide, na borda (C1, C8, C9, C11)
 - `api/internal/adapters/out/postgres/quizzes.go` e `queries/quizzes.sql`: a remoção decide quais linhas saem, pelo `NOT EXISTS` da resposta -> decide, alcançado pela borda (C14)
 - `web/src/lib/components/end-session-modal.svelte` (new): decide entre quatro estados - texto com respostas, texto sem nenhuma, encerrando e falha -> decide, na sua própria camada (C16, C17, C19, C20)
-- `web/src/lib/components/session-card.svelte`: ganha a variante `In progress`, que é uma quarta linha da tabela que ele já decide -> decide, na sua própria camada, com o caso novo no laço do set em `session-card.test.ts` (C22, L-018)
+- `web/src/lib/components/session-card.svelte`: ganha a variante `In progress`, que é uma quarta linha da tabela que ele já decide -> decide, na sua própria camada, com o caso novo da variante em `session-card.test.ts` (C22, L-018)
 - `web/src/lib/components/quiz-in-progress-modal.svelte`: as duas ações deixam de ser `disabled` e passam a decidir destino -> decide, na sua própria camada (C27, C28, C29)
 - `api/internal/domain/quiz/quiz.go`: nenhum erro novo - `ErrQuizNotInProgress` e `ErrQuizNotFound` já existem -> sem código novo que decida
 - analogia mais próxima no repositório: `api/internal/app/quiz/answer.go` e `answer_test.go`, mesma forma (recusas numa transação com a linha de `quizzes` travada), já provado nessa camada com um caso por recusa

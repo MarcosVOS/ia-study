@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 41,
+  "next_id": 43,
   "lessons": [
     {
       "id": "L-001",
@@ -733,6 +733,42 @@
       ],
       "created": "2026-11-28T17:39:15Z",
       "last_seen": "2026-11-28T17:39:15Z"
+    },
+    {
+      "id": "L-041",
+      "key": "spec_deviation::assert a screen s region composition with regions not only its flat arrangement a flat list in document order cannot tell one row of two regions from the same elements stacked",
+      "text": "Assert a screen's region composition with regions(), not only its flat arrangement: a flat list in document order cannot tell one row of two regions from the same elements stacked.",
+      "signal": "spec_deviation",
+      "scope": "web-ui",
+      "status": "candidate",
+      "features": [
+        "resume-end-session"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "web/src/lib/testing/arrangement.ts:21 (web-ui)"
+      ],
+      "created": "2026-11-30T13:45:07Z",
+      "last_seen": "2026-11-30T13:45:07Z"
+    },
+    {
+      "id": "L-042",
+      "key": "ac_gap::give every branch of a decision table a case in its own layer including the branch a boundary test already exercises",
+      "text": "Give every branch of a decision table a case in its own layer, including the branch a boundary test already exercises.",
+      "signal": "ac_gap",
+      "scope": "test-policy",
+      "status": "candidate",
+      "features": [
+        "resume-end-session"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "api/internal/app/quiz/end_test.go:79 (test-policy)"
+      ],
+      "created": "2026-11-30T13:45:11Z",
+      "last_seen": "2026-11-30T13:45:11Z"
     }
   ]
 }
