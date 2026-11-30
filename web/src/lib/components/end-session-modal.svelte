@@ -39,7 +39,15 @@
 
 	/** Sem nenhuma resposta a sessão é apagada, e o texto diz isso (docs/wireframes.md). */
 	const nothingAnswered = $derived(answeredCount === 0);
-	const questions = $derived(remainingCount === 1 ? '1 questão' : `${remainingCount} questões`);
+	/**
+	 * O que volta a ser inédito, concordando: uma questão sozinha é singular, e a frase
+	 * de M-05 é lida justamente quando falta pouco.
+	 */
+	const unseenAgain = $derived(
+		remainingCount === 1
+			? 'a questão sem resposta volta a ser inédita'
+			: `as ${remainingCount} questões sem resposta voltam a ser inéditas`
+	);
 
 	onMount(async () => {
 		dialog?.showModal();
@@ -71,11 +79,10 @@
 		<h2 class="heading-h2" id="{id}-title">Encerrar a sessão?</h2>
 		<p class="body-m secondary">
 			{#if nothingAnswered}
-				Você não respondeu nenhuma questão, então a sessão vai ser apagada e as {questions} voltam
-				a ser inéditas.
+				Você não respondeu nenhuma questão, então a sessão vai ser apagada e {unseenAgain}.
 			{:else}
 				Você respondeu {answeredCount} de {answeredCount + remainingCount}. As respostas ficam no
-				histórico; as {questions} sem resposta voltam a ser inéditas.
+				histórico; {unseenAgain}.
 			{/if}
 		</p>
 		<p class="body-m secondary">

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { arrangement } from '#lib/testing/arrangement.js';
+import { arrangement, regions } from '#lib/testing/arrangement.js';
 import { modals, stubDialog } from '#lib/testing/dialog.js';
 import { connectChannel, openChannel, stubEventSource } from '#lib/testing/events.js';
 import { deferred, description, json, problem, stubFetch } from '#lib/testing/http.js';
@@ -1567,6 +1567,12 @@ describe('T-06 Disciplina', () => {
 		expect(block.dataset.status).toBe('in_progress');
 		expect(block.textContent?.replace(/\s+/g, ' ')).toContain('Sessão em andamento · nova');
 		expect(block.textContent?.replace(/\s+/g, ' ')).toContain('4 de 10 respondidas, faltam 6');
+		// Frame 9:334 põe o bloco entre o título da disciplina e "Praticar": é a sessão
+		// que o aluno tem, antes das ações que criam outra.
+		const screenRegions = [...(document.querySelector('.subject') as HTMLElement).children].map(
+			(el) => el.className.split(' ')[0]
+		);
+		expect(screenRegions.slice(0, 4)).toEqual(['back', 'title-row', 'session-card', 'practice']);
 	});
 
 	it('T-06 arranges the session block as the design draws it', async () => {
@@ -1652,6 +1658,11 @@ describe('T-06 Disciplina', () => {
 			'button-secondary Encerrar e criar outra',
 			'button-ghost Cancelar'
 		]);
+		// A frame empilha as três ações, a mais larga primeiro, em vez da linha de duas
+		// que M-05 e as confirmações desenham: não é uma escolha entre duas.
+		const actions = dialog.querySelector('.modal-actions') as HTMLElement;
+		expect(actions.className).toContain('stacked');
+		expect(regions(actions)).toEqual(['button', 'button', 'button']);
 	});
 
 	it('M-04 resumes the session', async () => {

@@ -19,6 +19,23 @@ registrada no plano é construí-los sobre o estado análogo de M-02, que já es
 implementado, e deixar o desenho como dívida no item 0027 - que este item estende, porque
 chegou com dois estados a mais do que os seis que ele já devia.
 
+A rodada 1 da verificação falhou, e isto foi corrigido com os achados dela:
+
+- A composição não era afirmada em nenhuma das três superfícies novas. `arrangement()` é
+  uma lista plana em ordem de documento e não distingue uma linha de duas regiões dos
+  mesmos elementos empilhados - quem faz isso é `regions()`. O bloco da sessão entrou no
+  laço do set em `session-card.test.ts`, que já afirmava `['text','actions']` nas outras
+  três variantes, e M-05 e M-04 passaram a afirmar que uma desenha as ações numa linha e a
+  outra empilhadas.
+- Onde o bloco fica na T-06 não era afirmado: a frame o põe entre o título e "Praticar", e
+  agora C22 confere isso.
+- O ramo "sem nenhuma resposta, apaga a sessão" não tinha caso na própria camada, só na
+  borda HTTP, o que deixava uma linha de Test policy sem cumprir. C3 ganhou esse proof.
+- A citação de C15 estava errada: a frame `10:709` desenha o "⋯" fechado, então quem lista
+  as duas entradas e a ordem delas é o `docs/wireframes.md`, não a frame.
+- Concordância quebrada em texto que o aluno lê: com uma questão sobrando, M-05 dizia "as 1
+  questão sem resposta voltam". Agora o singular concorda, e os dois lados têm proof.
+
 As quatro frames que existem foram abertas numa sessão só (L-019), pelo navegador: o MCP
 do Figma esgotou as chamadas do plano Starter na primeira leitura. A leitura trouxe o node
 id que faltava - M-05 é `16:890` - e a variante que o bloco da sessão usa: o set
@@ -35,8 +52,9 @@ Proof: `go -C api test ./internal/adapters/in/http -run 'TestUpdateQuiz/ends_a_s
 **C2** - Encerrar tira da sessão as `quiz_questions` sem resposta e mantém as respondidas com a resposta de cada uma (AC 2, door 2)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestUpdateQuiz/removes_the_questions_with_no_answer' -count=1`
 
-**C3** - Encerrar uma sessão sem nenhuma resposta apaga a sessão e responde `204`: não sobra linha em `quizzes` nem em `quiz_questions` (AC 3, door 2)
+**C3** - Encerrar uma sessão sem nenhuma resposta apaga a sessão e responde `204`: não sobra linha em `quizzes` nem em `quiz_questions`, e as questões dela voltam todas a ser inéditas (AC 3, door 2)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestUpdateQuiz/deletes_a_session_with_no_answers' -count=1`
+Proof: `go -C api test ./internal/app/quiz -run 'TestEndQuiz/deletes_a_session_nobody_answered' -count=1`
 
 **C4** - O encerramento trava a linha de `quizzes` antes de ler: com a linha segura por outra transação nada é apagado, e o estado que ela deixa é o que o encerramento lê e recusa (AC 4, invariante 16)
 Proof: `go -C api test ./internal/app/quiz -run 'TestEndQuiz/locks_the_quiz_before_reading' -count=1`
@@ -74,11 +92,12 @@ Proof: `go -C api test ./internal/adapters/out/postgres -run 'TestDeleteUnanswer
 
 ### S2 - encerrar por T-09 · 4 files · 39 KB · ~10k
 
-**C15** - O menu "⋯" de T-09 oferece "Encerrar sessão" habilitada, no arranjo que a frame `10:709` desenha, com "Questão com problema" ainda desabilitada (AC 11, L-001)
+**C15** - O menu "⋯" de T-09, que a frame `10:709` desenha fechado no fim da linha de volta, oferece "Encerrar sessão" habilitada e "Questão com problema" ainda desabilitada, nessa ordem (AC 11, `docs/wireframes.md` T-09, que é quem lista as duas entradas)
 Proof: `npm --prefix web test -- -t "T-09 offers Encerrar sessão in the menu"`
 
 **C16** - M-05 abre no arranjo da frame `16:890`: o título "Encerrar a sessão?", a frase com as respondidas e as que voltam a ser inéditas, a linha "Para parar e continuar depois, não precisa encerrar: só saia da tela." e as ações numa linha, "Cancelar" secundário e "Encerrar sessão" primário (AC 12, L-001)
 Proof: `npm --prefix web test -- -t "M-05 is arranged as the design draws it"`
+Proof: `npm --prefix web test -- -t "M-05 agrees with how many questions are left"`
 
 **C17** - Numa sessão sem nenhuma resposta, M-05 diz que a sessão vai ser apagada, no lugar da frase sobre o histórico (AC 13)
 Proof: `npm --prefix web test -- -t "M-05 says the session goes away when nothing was answered"`
@@ -100,6 +119,8 @@ Proof: `npm --prefix web test -- -t "M-05 closes without ending"`
 **C22** - Com uma sessão em andamento, T-06 mostra o bloco no arranjo da frame `9:334` (instância `9:388`, variante `Status=In progress`): o título "Sessão em andamento · `tipo`", a linha "`respondidas` de `questões` respondidas, faltam `faltam`", a barra, e à direita "Encerrar sessão" fantasma e "Retomar" primária (AC 18, L-001)
 Proof: `npm --prefix web test -- -t "T-06 shows the session in progress"`
 Proof: `npm --prefix web test -- -t "T-06 arranges the session block as the design draws it"`
+Proof: `npm --prefix web test -- -t "SessionCard draws the session in progress as the design draws it"`
+Proof: `npm --prefix web test -- -t "SessionCard names the kind of session it is"`
 
 **C23** - A barra do bloco marca `answered_count` sobre `question_count`: numa sessão de 4 de 10 respondidas, `value` 4 e `max` 10, a mesma proporção da linha de contagem (AC 19)
 Proof: `npm --prefix web test -- -t "T-06 draws the session bar on what is answered"`
@@ -140,6 +161,9 @@ Proof: `npm --prefix web test -- -t "M-04 ends the session and goes on to T-07"`
 | screens compared with a binding frame (4 frames) | `9:334` com a instância `9:388` C22 · `10:709` C15 · `16:890` C16 · `16:908` C27 | - |
 | states with no frame of their own (2) | M-05 encerrando C19 · M-05 falha ao encerrar C20, cada um comparado com o análogo de M-02 e devido no item 0027 | - |
 | recusas na própria camada (2) | sessão fora de `in_progress` C13 · sessão de outro aluno C13 | - |
+| ramos do encerramento na própria camada (2) | com resposta, conclui e tira as sem resposta C6 · sem nenhuma resposta, apaga a sessão C3 | - |
+| composição das superfícies novas (3) | bloco da T-06, uma linha de duas regiões C22 · M-05, ações numa linha C16 · M-04, ações empilhadas C27 - cada uma afirmada com `regions()`, que é o que distingue uma linha de dois blocos empilhados | - |
+| onde o bloco da sessão fica na T-06 (1) | entre o título da disciplina e "Praticar" C22 | - |
 
 - Claims naming a status code, route or response shape: C1, C2, C3, C7, C8, C9, C10, C11, C12 - cada um tem um proof que cruza a borda HTTP, e C2, C3 e C14 leem o banco depois
 - Nenhum outro check reivindica mais do que o caso que o seu proof exercita
@@ -155,16 +179,16 @@ Proof: `npm --prefix web test -- -t "M-04 ends the session and goes on to T-07"`
 
 Evidence:
 
-- `api/internal/app/quiz/end.go` (new): decide entre recusar (fora de `in_progress`, de outro aluno) e, aceitando, entre apagar a sessão e concluí-la tirando as questões sem resposta - 4 pontos de ramificação -> decide, alcançado pela borda HTTP (C13, C4, C5)
+- `api/internal/app/quiz/end.go` (new): decide entre recusar (fora de `in_progress`, de outro aluno) e, aceitando, entre apagar a sessão e concluí-la tirando as questões sem resposta - 4 pontos de ramificação -> decide, alcançado pela borda HTTP, com um caso afirmado por linha na própria camada (C13 as duas recusas, C6 o ramo com resposta, C3 o ramo sem nenhuma, C4 e C5 a trava)
 - `api/internal/adapters/in/http/quizzes.go`: ganha o handler do `PATCH`, que decide entre `204`, `409`, `404` e `422` por `status` - 4 linhas de tabela -> decide, na borda (C1, C8, C9, C11)
 - `api/internal/adapters/out/postgres/quizzes.go` e `queries/quizzes.sql`: a remoção decide quais linhas saem, pelo `NOT EXISTS` da resposta -> decide, alcançado pela borda (C14)
 - `web/src/lib/components/end-session-modal.svelte` (new): decide entre quatro estados - texto com respostas, texto sem nenhuma, encerrando e falha -> decide, na sua própria camada (C16, C17, C19, C20)
-- `web/src/lib/components/session-card.svelte`: ganha a variante `In progress`, que é uma quinta linha da tabela que ele já decide -> decide, na sua própria camada (C22, L-018)
+- `web/src/lib/components/session-card.svelte`: ganha a variante `In progress`, que é uma quarta linha da tabela que ele já decide -> decide, na sua própria camada, com o caso novo no laço do set em `session-card.test.ts` (C22, L-018)
 - `web/src/lib/components/quiz-in-progress-modal.svelte`: as duas ações deixam de ser `disabled` e passam a decidir destino -> decide, na sua própria camada (C27, C28, C29)
 - `api/internal/domain/quiz/quiz.go`: nenhum erro novo - `ErrQuizNotInProgress` e `ErrQuizNotFound` já existem -> sem código novo que decida
 - analogia mais próxima no repositório: `api/internal/app/quiz/answer.go` e `answer_test.go`, mesma forma (recusas numa transação com a linha de `quizzes` travada), já provado nessa camada com um caso por recusa
 
-Cost: 4 proofs na própria camada em 4 arquivos. Sem essas linhas, 4 tabelas de decisão ficam provadas só por um caminho que passa por elas.
+Cost: 6 proofs na própria camada em 4 arquivos. Sem essas linhas, 4 tabelas de decisão ficam provadas só por um caminho que passa por elas.
 
 ## Swept
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, expect, it, vi } from 'vitest';
-import { arrangement } from '#lib/testing/arrangement.js';
+import { arrangement, regions } from '#lib/testing/arrangement.js';
 import { modals, pressEsc, stubDialog } from '#lib/testing/dialog.js';
 import { deferred, json, problem, stubFetch } from '#lib/testing/http.js';
 import { goto } from '$app/navigation';
@@ -475,14 +475,32 @@ it('M-05 is arranged as the design draws it', async () => {
 	// numa linha, "Cancelar" primeiro.
 	expect(arrangement(dialog)).toEqual([
 		'h2 Encerrar a sessão?',
-		'p Você respondeu 1 de 2. As respostas ficam no histórico; as 1 questão sem resposta voltam a ser inéditas.',
+		'p Você respondeu 1 de 2. As respostas ficam no histórico; a questão sem resposta volta a ser inédita.',
 		'p Para parar e continuar depois, não precisa encerrar: só saia da tela.',
 		'button-secondary Cancelar',
 		'button-primary Encerrar sessão'
 	]);
 	expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancelar' }));
+	// A frame desenha as duas ações numa linha só, alinhadas à direita, e não empilhadas
+	// como as três de M-04: um arranjo plano não distingue as duas composições.
+	const body = dialog.querySelector('.modal-body') as HTMLElement;
+	expect(regions(body)).toEqual(['heading-h2', 'body-m', 'body-m', 'modal-actions']);
+	const actions = body.querySelector('.modal-actions') as HTMLElement;
+	expect(actions.className).not.toContain('stacked');
+	expect(regions(actions)).toEqual(['button', 'button']);
 	// Abrir a modal não chama rota nenhuma.
 	expect(requests).toHaveLength(1);
+});
+
+it('M-05 agrees with how many questions are left', async () => {
+	// A frase é lida justamente quando falta pouco: uma questão sozinha é singular.
+	await open(halfAnswered(), 'Pergunta 2?');
+
+	const dialog = await chooseEnd();
+
+	expect(dialog.textContent?.replace(/\s+/g, ' ')).toContain(
+		'a questão sem resposta volta a ser inédita'
+	);
 });
 
 it('M-05 says the session goes away when nothing was answered', async () => {
@@ -495,6 +513,8 @@ it('M-05 says the session goes away when nothing was answered', async () => {
 	const text = dialog.textContent?.replace(/\s+/g, ' ') ?? '';
 	expect(text).toContain('a sessão vai ser apagada');
 	expect(text).not.toContain('ficam no histórico');
+	// Duas ou mais concordam no plural, que é o outro lado da concordância acima.
+	expect(text).toContain('as 2 questões sem resposta voltam a ser inéditas');
 });
 
 it('T-09 ends the session and lands on T-06', async () => {

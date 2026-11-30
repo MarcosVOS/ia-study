@@ -76,6 +76,29 @@ func TestEndQuiz(t *testing.T) {
 		}
 	})
 
+	t.Run("deletes a session nobody answered", func(t *testing.T) {
+		e := newEnv(t)
+		quizID, questions := e.session(t, 3)
+
+		if err := e.svc.End(ctx, e.userID, quizID); err != nil {
+			t.Fatal(err)
+		}
+
+		// RF-32: with no answer there is nothing to keep in the history, so the session
+		// goes whole instead of being completed with nothing in it (door 2).
+		if n := e.count(t, `SELECT count(*) FROM quizzes WHERE id = $1`, quizID); n != 0 {
+			t.Error("the session nobody answered was kept, want it deleted")
+		}
+		if n := e.count(t, `SELECT count(*) FROM quiz_questions WHERE quiz_id = $1`, quizID); n != 0 {
+			t.Error("the questions of the deleted session were kept")
+		}
+		// And all three questions are unseen again, not only the ones a completed
+		// session would have given back.
+		if ids := e.unseen(t); len(ids) != len(questions) {
+			t.Errorf("unseen questions after ending: %d, want all %d", len(ids), len(questions))
+		}
+	})
+
 	t.Run("unanswered questions become unseen again", func(t *testing.T) {
 		e := newEnv(t)
 		quizID, questions := e.session(t, 3)

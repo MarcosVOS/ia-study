@@ -4,13 +4,28 @@ import { describe, expect, it, vi } from 'vitest';
 import { arrangement, regions } from '#lib/testing/arrangement.js';
 import SessionCard from './session-card.svelte';
 
-// The session block of T-06 (frame 9:334, instance 9:388) in the three states a
-// preparation reaches. Each state is a variant of the `SessionCard` set: Preparing, Failed
-// and the `Status=Exhausted` (node 83:1276) this item added to the set. Every variant is a
-// title, a line beneath it and the actions in one row, the ghost ones first and the primary
-// one last.
+// The session block of T-06 (frame 9:334, instance 9:388) in the four states it has: the
+// session in progress, and the three a preparation reaches. Each state is a variant of the
+// `SessionCard` set: `In progress`, `Preparing`, `Failed` and `Exhausted` (node 83:1276).
+// Every variant is a title, a line beneath it and the actions in one row, the ghost ones
+// first and the primary one last; `In progress` carries the bar under its line.
 
 const subjectId = '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c01';
+
+/** The session in progress, as the API answers it inside the Subject. */
+const inProgress = {
+	id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c55',
+	kind: 'new',
+	question_count: 10,
+	answered_count: 4,
+	remaining_count: 6
+};
+
+function openSession(over: Record<string, unknown> = {}) {
+	return render(SessionCard, {
+		props: { subjectId, session: { ...inProgress, ...over }, end: vi.fn() } as never
+	});
+}
 
 function open(status: string, requested = 10) {
 	return render(SessionCard, {
@@ -87,6 +102,45 @@ describe('SessionCard', () => {
 		);
 		expect(screen.getByRole('status').textContent).toContain(
 			'As questões estão sendo geradas'
+		);
+	});
+
+	it('SessionCard draws the session in progress as the design draws it', () => {
+		openSession();
+
+		// The `In progress` variant of the set, read from the block itself (L-001).
+		const block = screen.getByRole('region', { name: 'Sessão da disciplina' });
+		expect(block.dataset.status).toBe('in_progress');
+		expect(arrangement(block)).toEqual([
+			'h2 Sessão em andamento · nova',
+			'p 4 de 10 respondidas, faltam 6',
+			'progress',
+			'button-ghost Encerrar sessão',
+			'button-primary Retomar [play]'
+		]);
+		// Frame 9:334 draws it as one row of two regions, like every other variant: the
+		// text with the bar under it on the left, the two actions pushed to the right.
+		// Stacked, it would be the same flat arrangement and a different composition.
+		expect(regions(block)).toEqual(['text', 'actions']);
+		// The bar belongs to the text side, under the counts line, and not to the row.
+		expect(regions(block.querySelector('.text') as HTMLElement)).toEqual([
+			'heading-h3',
+			'body-s',
+			'progress'
+		]);
+	});
+
+	it('SessionCard names the kind of session it is', () => {
+		const mounted = openSession({ kind: 'retry' });
+		// The title says which kind the student is in, after the dot (frame 9:334).
+		expect(screen.getByRole('heading').textContent?.replace(/\s+/g, ' ')).toBe(
+			'Sessão em andamento · refazer'
+		);
+		mounted.unmount();
+
+		openSession();
+		expect(screen.getByRole('heading').textContent?.replace(/\s+/g, ' ')).toBe(
+			'Sessão em andamento · nova'
 		);
 	});
 

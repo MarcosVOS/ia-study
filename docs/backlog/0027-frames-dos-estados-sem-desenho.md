@@ -35,7 +35,7 @@ numa comparação com frame, porque não há frame.
 - A lista de frames do `CLAUDE.md` atualizada com os node ids.
 - Os critérios 5, 6, 22, 29, 30 e 31 de `.specs/features/answer-question/plan.md` e as
   checks C11, C12, C29, C36, C37 e C38 passando a nomear a frame pelo node id, e os
-  critérios 14 e 15 de `.specs/features/resume-end-session/plan.md` com as checks C19 e
+  critérios 15 e 16 de `.specs/features/resume-end-session/plan.md` com as checks C19 e
   C20.
 
 ## Pronto quando
