@@ -11,9 +11,9 @@
 	//
 	// Os estados "encerrando" e "falha ao encerrar" não têm frame própria: seguem a forma
 	// que M-02 dá aos mesmos estados - a ação desabilitada com o giro enquanto a chamada
-	// corre, e o alerta acima das ações quando falha -, e o desenho é dívida do item 0027.
-	// O rótulo não vira "Tentar de novo" como no M-02: aqui a ação que falhou é a mesma
-	// que a frame nomeia, e é assim que T-09 trata a falha de gravar a resposta.
+	// corre, o alerta acima das ações quando falha, e o rótulo virando "Tentar de novo",
+	// que é o que o `docs/wireframes.md` prescreve para este estado. O desenho das duas
+	// frames é dívida do item 0027.
 	import { onMount, tick } from 'svelte';
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
 	import loader from '#lib/assets/icons/loader.svg';
@@ -114,7 +114,7 @@
 				{#if pending}
 					<img class="spinner" src={loader} alt="" width="20" height="20" aria-hidden="true" />
 				{/if}
-				Encerrar sessão
+				{message ? 'Tentar de novo' : 'Encerrar sessão'}
 			</button>
 		</footer>
 	</div>

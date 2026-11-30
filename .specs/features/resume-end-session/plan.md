@@ -110,7 +110,7 @@ O aluno está respondendo, desiste, e sai pela porta que o menu "⋯" oferece.
 13. WHILE a sessão não tem nenhuma resposta M-05 SHALL dizer que a sessão vai ser apagada, no lugar da frase sobre o histórico.
 14. WHEN o aluno confirma em M-05 aberta por T-09 THEN a tela SHALL chamar a rota e, com `204`, levar a T-06 da disciplina da sessão com o aviso "Sessão encerrada".
 15. WHILE a chamada de encerramento está em curso M-05 SHALL manter "Encerrar sessão" desabilitado, com a forma que M-02 dá ao mesmo estado (item 0027).
-16. IF o encerramento falha THEN M-05 SHALL mostrar "não foi possível encerrar" e SHALL manter "Encerrar sessão" para tentar de novo, com a forma que M-02 dá ao mesmo estado (item 0027).
+16. IF o encerramento falha THEN M-05 SHALL mostrar "não foi possível encerrar" e SHALL oferecer "Tentar de novo" no lugar de "Encerrar sessão", sem fechar, com a forma que M-02 dá ao mesmo estado (`docs/wireframes.md` M-05; item 0027).
 17. WHEN o aluno escolhe "Cancelar" ou aperta Esc THEN M-05 SHALL fechar sem chamar a rota, e "Cancelar" SHALL ter o foco inicial.
 
 **Independent test:** abrir T-09 de uma sessão com 4 de 10 respondidas, encerrar pelo menu e cair em T-06 com o aviso e sem o bloco da sessão.

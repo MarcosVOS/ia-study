@@ -573,8 +573,10 @@ it('M-05 reports an end that failed', async () => {
 	expect(vi.mocked(goto)).not.toHaveBeenCalled();
 	expect(notice.text).toBe('');
 
-	// A mesma ação manda de novo, e desta vez vai.
-	const confirm = screen.getByRole('button', { name: 'Encerrar sessão' });
+	// A ação vira "Tentar de novo", como em M-02 e como o wireframe prescreve, manda de
+	// novo, e desta vez vai.
+	expect(within(dialog).queryByRole('button', { name: 'Encerrar sessão' })).toBeNull();
+	const confirm = within(dialog).getByRole('button', { name: 'Tentar de novo' });
 	expect((confirm as HTMLButtonElement).disabled).toBe(false);
 	await fireEvent.click(confirm);
 	await waitFor(() => expect(requests.filter((r) => r.method === 'PATCH')).toHaveLength(2));

@@ -35,6 +35,10 @@ A rodada 1 da verificação falhou, e isto foi corrigido com os achados dela:
   as duas entradas e a ordem delas é o `docs/wireframes.md`, não a frame.
 - Concordância quebrada em texto que o aluno lê: com uma questão sobrando, M-05 dizia "as 1
   questão sem resposta voltam". Agora o singular concorda, e os dois lados têm proof.
+- O `docs/wireframes.md` prescreve "Tentar de novo" na falha de M-05, e o código mantinha
+  "Encerrar sessão". Quem estava errado era o código - e o AC 16, que o ratificou: o
+  análogo que o próprio plano cita é M-02, e M-02 troca o rótulo. O critério e C20 agora
+  dizem o que o wireframe diz.
 
 As quatro frames que existem foram abertas numa sessão só (L-019), pelo navegador: o MCP
 do Figma esgotou as chamadas do plano Starter na primeira leitura. A leitura trouxe o node
@@ -108,7 +112,7 @@ Proof: `npm --prefix web test -- -t "T-09 ends the session and lands on T-06"`
 **C19** - Enquanto a chamada está em curso, "Encerrar sessão" fica desabilitado e um segundo clique não manda uma segunda requisição (AC 15, com a forma que M-02 dá ao mesmo estado; item 0027)
 Proof: `npm --prefix web test -- -t "M-05 disables the end while it is in flight"`
 
-**C20** - Um encerramento que falha mostra "não foi possível encerrar" e mantém "Encerrar sessão" habilitado para tentar de novo, sem fechar a modal (AC 16, com a forma que M-02 dá ao mesmo estado; item 0027)
+**C20** - Um encerramento que falha mostra "não foi possível encerrar" e troca a ação por "Tentar de novo", habilitada e sem fechar a modal, que é a forma que M-02 dá ao mesmo estado e o que `docs/wireframes.md` M-05 prescreve (AC 16; item 0027)
 Proof: `npm --prefix web test -- -t "M-05 reports an end that failed"`
 
 **C21** - "Cancelar" e Esc fecham M-05 sem chamar a rota, e "Cancelar" tem o foco inicial (AC 17)
