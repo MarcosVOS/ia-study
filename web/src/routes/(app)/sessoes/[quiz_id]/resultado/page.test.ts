@@ -132,3 +132,52 @@ it('T-10 leaves the two ways out for items 0022 and 0023', async () => {
 		`/disciplinas/${subjectId}`
 	);
 });
+
+// ---- questões reportadas (item 0020) ----------------------------------------
+
+/** Uma questão respondida e depois reportada: a resposta fica, mas não conta (RF-36). */
+function reportedAfterAnswering(n: number) {
+	return { ...question(n, 'correct'), reported: true };
+}
+
+it('T-10 leaves the reported questions out of the count', async () => {
+	// Um acerto que conta, um acerto reportado que não conta e uma reportada sem
+	// resposta: 1 de 1, com 2 reportadas na linha (AC 22, RF-36).
+	stubFetch(
+		json(200, quiz([question(1, 'correct'), reportedAfterAnswering(2), question(3, 'reported')]))
+	);
+	const { container } = render(Page);
+	await screen.findByText(/acertos nas questões respondidas/);
+
+	expect(arrangement(container.ownerDocument.body)).toEqual([
+		'a Gestão e Qualidade de Software [chevron-left]',
+		'p Sessão concluída',
+		'h1 Você acertou todas',
+		'p 1 de 1 acertos nas questões respondidas',
+		'p 1 acerto 0 erros 2 reportadas (não conta)',
+		'button-primary Nova sessão [plus]',
+		'button-secondary Ver respostas',
+		'button-ghost Voltar à disciplina'
+	]);
+});
+
+it('T-10 says nothing was answered', async () => {
+	// Reportadas todas as questões, a sessão conclui sem nenhuma resposta: dizer "Você
+	// acertou todas" a quem não respondeu nada seria falso (AC 23).
+	stubFetch(json(200, quiz([question(1, 'reported'), question(2, 'reported')])));
+	const { container } = render(Page);
+	await screen.findByRole('heading', { name: 'Nenhuma questão respondida' });
+
+	expect(arrangement(container.ownerDocument.body)).toEqual([
+		'a Gestão e Qualidade de Software [chevron-left]',
+		'p Sessão concluída',
+		'h1 Nenhuma questão respondida',
+		'p As questões desta sessão foram reportadas e não contam.',
+		'p 0 acertos 0 erros 2 reportadas (não conta)',
+		'button-primary Nova sessão [plus]',
+		'button-secondary Ver respostas',
+		'button-ghost Voltar à disciplina'
+	]);
+	// E nada de "Refazer as que errei": não há erro a refazer.
+	expect(screen.queryByRole('button', { name: /Refazer as que errei/ })).toBeNull();
+});

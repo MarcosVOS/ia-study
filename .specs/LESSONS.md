@@ -264,6 +264,12 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: api/internal/app/quiz/end_test.go:79 (test-policy)
 - last seen: 2026-11-30T13:45:11Z
 
+### L-043 - Numa check de arranjo de tela, afirme também as regiões do container com regions(), não só a ordem achatada de arrangement(): o helper só enxerga h1, h2, p, .field, button, a e progress, então um bloco de rádios, checkboxes ou itens de lista pode mudar de lugar com a check passando
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web-components` · harmful: 0
+- features: report-question
+- evidence: verification.md G1 - report-question round 1 (web-components)
+- last seen: 2026-11-30T19:34:39Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

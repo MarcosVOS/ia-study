@@ -4,8 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { arrangement, regions } from '#lib/testing/arrangement.js';
 import { modals, pressEsc, stubDialog } from '#lib/testing/dialog.js';
 import { deferred, json, problem, stubFetch } from '#lib/testing/http.js';
-import { goto } from '$app/navigation';
 import { notice } from '#lib/notice.svelte.js';
+import { goto } from '$app/navigation';
 import Page from './+page.svelte';
 
 // T-09 Questão (US-14, US-15): a questão aberta, a correção e a explicação do erro. A
@@ -63,6 +63,7 @@ afterEach(() => {
 	vi.mocked(goto).mockClear();
 	// O aviso é estado de módulo: limpo aqui, um teste não lê o que o anterior escreveu.
 	notice.clear();
+	document.querySelectorAll('dialog').forEach((d) => d.remove());
 });
 
 /** Abre a tela e espera a questão que deve abrir. */
@@ -454,14 +455,14 @@ it('T-09 offers Encerrar sessão in the menu', async () => {
 
 	await fireEvent.click(screen.getByRole('button', { name: 'Ações da sessão' }));
 
-	// As duas entradas que as frames desenham, na ordem delas: "Encerrar sessão" chega
-	// habilitada neste item, e "Questão com problema" espera o item 0020.
+	// As duas entradas que as frames desenham, na ordem delas, as duas habilitadas:
+	// "Encerrar sessão" chegou no item 0019 e "Questão com problema" no item 0020.
 	const items = [...document.querySelectorAll('.menu-items button')] as HTMLButtonElement[];
 	expect(items.map((b) => b.textContent?.trim())).toEqual([
 		'Questão com problema',
 		'Encerrar sessão'
 	]);
-	expect(items[0].disabled).toBe(true);
+	expect(items[0].disabled).toBe(false);
 	expect(items[1].disabled).toBe(false);
 });
 
@@ -598,4 +599,87 @@ it('M-05 closes without ending', async () => {
 	pressEsc(again);
 	await waitFor(() => expect(again.open).toBe(false));
 	expect(requests.some((r) => r.method === 'PATCH')).toBe(false);
+});
+
+// ---- M-06 Reportar questão (item 0020) --------------------------------------
+
+/** Abre o menu "⋯" e escolhe "Questão com problema". */
+async function openReport(): Promise<void> {
+	await fireEvent.click(screen.getByRole('button', { name: 'Ações da sessão' }));
+	await fireEvent.click(screen.getByRole('button', { name: 'Questão com problema' }));
+	await screen.findByRole('heading', { name: 'Questão com problema' });
+}
+
+it('T-09 opens the report modal from the menu', async () => {
+	// Antes de responder (AC 1).
+	await open();
+	await openReport();
+	expect(screen.getByRole('radio', { name: 'Gabarito errado' })).toBeTruthy();
+	await fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+	// E depois de responder, com a correção na tela: a entrada é a mesma.
+	const key = '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4f11';
+	stubFetch(
+		json(200, quiz()),
+		json(201, { option_id: key, is_correct: true, answer_key_option_id: key, quiz_status: 'in_progress' })
+	);
+	render(Page);
+	await screen.findAllByRole('heading', { name: 'Pergunta 1?' });
+	await fireEvent.click(screen.getAllByRole('button', { name: /Usabilidade/ })[0]);
+	await fireEvent.click(screen.getAllByRole('button', { name: 'Confirmar' })[0]);
+	await screen.findByRole('button', { name: /Próxima/ });
+	await fireEvent.click(screen.getAllByRole('button', { name: 'Ações da sessão' })[0]);
+	expect(screen.getAllByRole('button', { name: 'Questão com problema' })[0]).toBeTruthy();
+});
+
+it('T-09 moves to the next question after a report', async () => {
+	const sent = stubFetch(json(200, quiz()), json(201, { quiz_status: 'in_progress' }));
+	render(Page);
+	await screen.findByRole('heading', { name: 'Pergunta 1?' });
+	await openReport();
+	// A sessão não é relida: o que a tela precisa saber vem da resposta do reporte.
+	await fireEvent.click(screen.getByRole('radio', { name: 'Fora do material' }));
+	await fireEvent.click(screen.getByRole('button', { name: 'Reportar e pular' }));
+
+	await screen.findByRole('heading', { name: 'Pergunta 2?' });
+	expect(screen.queryByRole('heading', { name: 'Pergunta 1?' })).toBeNull();
+	// O contador passa a ser de uma só: a reportada saiu da sessão (invariante 18).
+	expect(screen.getByText('Questão 1 de 1')).toBeTruthy();
+	expect(sent).toHaveLength(2);
+	expect(sent[1].method).toBe('POST');
+	expect(sent[1].url).toContain('/report');
+	// O aviso de sucesso é a região viva do layout, que a tela só escreve (item 0009).
+	expect(notice.text).toBe('Questão reportada');
+	expect(vi.mocked(goto)).not.toHaveBeenCalled();
+});
+
+it('T-09 leads to the result when the report ends the session', async () => {
+	// A última sem resposta reportada conclui a sessão, e a resposta do reporte diz isso
+	// (AC 8, RF-30).
+	stubFetch(
+		json(200, quiz({ questions: [question(1)] })),
+		json(201, { quiz_status: 'completed' })
+	);
+	render(Page);
+	await screen.findByRole('heading', { name: 'Pergunta 1?' });
+	await openReport();
+	await fireEvent.click(screen.getByRole('radio', { name: 'Confusa' }));
+	await fireEvent.click(screen.getByRole('button', { name: 'Reportar e pular' }));
+
+	await waitFor(() => expect(vi.mocked(goto)).toHaveBeenCalledWith(`/sessoes/${quizId}/resultado`));
+});
+
+it('M-06 cancels without reporting', async () => {
+	const sent = await open();
+	await fireEvent.click(screen.getByRole('button', { name: /Usabilidade/ }));
+	await openReport();
+	await fireEvent.click(screen.getByRole('radio', { name: 'Confusa' }));
+
+	await fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+	// Nada foi gravado, a questão é a mesma e a alternativa escolhida continua escolhida.
+	expect(sent).toHaveLength(1);
+	expect(screen.getByRole('heading', { name: 'Pergunta 1?' })).toBeTruthy();
+	expect(screen.getByRole('button', { name: /Usabilidade/ }).getAttribute('aria-pressed')).toBe('true');
+	expect((screen.getByRole('button', { name: 'Confirmar' }) as HTMLButtonElement).disabled).toBe(false);
 });

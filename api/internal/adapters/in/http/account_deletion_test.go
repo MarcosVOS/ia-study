@@ -245,6 +245,9 @@ func (h accountHarness) fillAccount(t *testing.T, email, password string) {
 		  JOIN quizzes z ON z.id = qq.quiz_id
 		  JOIN options o ON o.question_id = qq.question_id AND o.is_answer_key
 		WHERE z.subject_id = $1::uuid`, subjectID)
+	// The reports row of item 0020: the question of that session, reported.
+	h.exec(t, `INSERT INTO reports (id, question_id, reason)
+		SELECT uuidv7(), q.id, 'wrong_answer_key' FROM questions q WHERE q.document_id = $1::uuid`, doc.ID)
 	// Last: a login succeeded clears the attempts of the email, so the refused one has
 	// to come after every login this fixture makes.
 	h.send(t, "POST", "/api/sessions", credentials(email, "x"), "", nil) // a login_attempts row

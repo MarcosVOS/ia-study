@@ -161,8 +161,13 @@ type SubjectDetailRow struct {
 type QuizInProgressRow struct {
 	Quiz          quiz.Quiz
 	QuestionCount int
-	// AnsweredCount is how many of them already have an answer (item 0018).
+	// AnsweredCount is how many of them already have an answer, the reported ones left
+	// out: the answer to a reported question counts for nothing (RF-36).
 	AnsweredCount int
+	// RemainingCount is how many are still to answer: without an answer and without a
+	// report. It is counted and not subtracted, because a reported question is neither
+	// answered nor left (invariant 18).
+	RemainingCount int
 }
 
 // Documents is the repository of the Document aggregate: documents and pages.
@@ -335,6 +340,13 @@ type Quizzes interface {
 	// DeleteQuiz removes the session, and its questions go with it in cascade. It is
 	// what ending a session nobody answered does (RF-32, door 2).
 	DeleteQuiz(ctx context.Context, quizID uuid.UUID) error
+	// ReportExists says whether the question already carries a report, which is what
+	// tells a first report from quiz.ErrReportExists (invariant 17).
+	ReportExists(ctx context.Context, questionID uuid.UUID) (bool, error)
+	// CreateReport writes the report. A second one for the same question is
+	// quiz.ErrReportExists, which the unique column decides, so two reports racing each
+	// other answer the same as a second request (invariant 17, door 1).
+	CreateReport(ctx context.Context, r quiz.Report) error
 }
 
 // QuizDetailRow is one session as T-09, T-10 and T-12 read it.
@@ -350,7 +362,8 @@ type QuizQuestionRow struct {
 	ID       uuid.UUID
 	Position int
 	Question quiz.Question
-	// Reported stays false until item 0020 writes a report (invariant 18).
+	// Reported is the question that left the session and never comes back: it is out of
+	// the counts and out of the result, and so is the answer to it (invariant 18, RF-36).
 	Reported bool
 	// Answer is nil while the question has none; with one, Correction carries the key
 	// and the explanation, which only an answered question is shown (door 4).

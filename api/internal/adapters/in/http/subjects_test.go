@@ -858,6 +858,9 @@ func TestContractIsolation(t *testing.T) {
 		// Ending his session: refused for being his, never for the status being one the
 		// route does not implement.
 		"PATCH /quizzes/{quiz_id}": quizUpdateBody("completed"),
+		// A motive of the three: the report is refused for being his question, never
+		// for the motive being unknown.
+		"POST /quiz_questions/{quiz_question_id}/report": reportBody("confusing"),
 	}
 	// An operation whose body is not JSON says how to send it, because the body of a
 	// JSON string cannot stand for a multipart upload.
@@ -898,7 +901,7 @@ func TestContractIsolation(t *testing.T) {
 		r := h.send(t, op.method, "/api"+path, body, ana, nil)
 		checkProblem(t, key+" with another student's id", r, 404, NotFound)
 	}
-	if found < 9 {
-		t.Fatalf("the contract walk found %d operations with an id, want at least the two of item 0009, the three of 0011, the two of 0017 and the two of 0018", found)
+	if found < 10 {
+		t.Fatalf("the contract walk found %d operations with an id, want at least the two of item 0009, the three of 0011, the two of 0017, the two of 0018 and the one of 0020", found)
 	}
 }

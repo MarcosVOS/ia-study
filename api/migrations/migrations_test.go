@@ -105,14 +105,14 @@ func TestDownOneThenUp(t *testing.T) {
 	if got := version(t, url); got != latest-1 {
 		t.Fatalf("version after down = %d, want %d", got, latest-1)
 	}
-	// The last migration is the answers one; the earlier ones' objects stay, the six
-	// tables of item 0017 among them. Each item's own migration test asserts what its
-	// down drops (item 0018).
-	if tableExists(t, url, "answers") {
-		t.Fatal("after down: answers still exists, want the last migration undone")
+	// The last migration is the reports one; the earlier ones' objects stay, the six
+	// tables of item 0017 and the answers of item 0018 among them. Each item's own
+	// migration test asserts what its down drops (item 0020).
+	if tableExists(t, url, "reports") {
+		t.Fatal("after down: reports still exists, want the last migration undone")
 	}
 	for _, table := range []string{"questions", "options", "quiz_preparations",
-		"quiz_preparation_documents", "quizzes", "quiz_questions"} {
+		"quiz_preparation_documents", "quizzes", "quiz_questions", "answers"} {
 		if !tableExists(t, url, table) {
 			t.Fatalf("after down: %s is gone, want the earlier migrations kept", table)
 		}
@@ -133,7 +133,7 @@ func TestDownOneThenUp(t *testing.T) {
 	if unaccent, riverJob, _ := objects(t, url); !unaccent || !riverJob ||
 		!tableExists(t, url, "subjects") || !tableExists(t, url, "documents") || !tableExists(t, url, "pages") ||
 		!tableExists(t, url, "quizzes") || !tableExists(t, url, "quiz_questions") ||
-		!tableExists(t, url, "answers") {
+		!tableExists(t, url, "answers") || !tableExists(t, url, "reports") {
 		t.Fatalf("after up again: unaccent=%v river_job=%v subjects=%v documents=%v pages=%v quizzes=%v quiz_questions=%v, want all",
 			unaccent, riverJob, tableExists(t, url, "subjects"), tableExists(t, url, "documents"),
 			tableExists(t, url, "pages"), tableExists(t, url, "quizzes"), tableExists(t, url, "quiz_questions"))

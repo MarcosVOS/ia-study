@@ -741,7 +741,7 @@ Sem nenhuma resposta, o texto diz que a sessão vai ser apagada. A linha "só sa
 | Estado | O que aparece |
 | ------ | ------------- |
 | Carregando | Busca o resultado. |
-| Vazio | — |
+| Vazio | Sessão concluída sem nenhuma resposta (todas reportadas, ou encerrada antes da primeira): no lugar do placar, "Nenhuma questão respondida", e a ação principal é "Nova sessão". |
 | Erro | Falha ao carregar: "não foi possível carregar" e "Tentar de novo". |
 | Sucesso | Acertos sobre questões respondidas (questões reportadas não contam), com acertos, erros e reportadas separados, cada um na sua cor e sem marca (frame `10:980`). Com erro, a ação principal é "Refazer as que errei" (M-07). Sem erro, "Refazer as que errei" não aparece, a tela diz "Você acertou todas" e a ação principal é "Nova sessão" (T-07). "Ver respostas" leva a T-12 desta sessão. |
 

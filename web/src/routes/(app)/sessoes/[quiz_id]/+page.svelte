@@ -9,12 +9,13 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { api } from '#lib/api/client.js';
+	import EndSessionModal from '#lib/components/end-session-modal.svelte';
+	import ReportQuestionModal from '#lib/components/report-question-modal.svelte';
+	import { notice } from '#lib/notice.svelte.js';
 	import alertCircle from '#lib/assets/icons/alert-circle.svg';
 	import chevronLeft from '#lib/assets/icons/chevron-left.svg';
 	import fileText from '#lib/assets/icons/file-text.svg';
 	import type { Quiz, QuizQuestion } from '#lib/api/client.js';
-	import EndSessionModal from '#lib/components/end-session-modal.svelte';
-	import { notice } from '#lib/notice.svelte.js';
 
 	const id = page.params.quiz_id ?? '';
 
@@ -30,6 +31,8 @@
 	let menuOpen = $state(false);
 	/** M-05, aberta pelo menu: encerrar é uma saída da sessão, não uma resposta. */
 	let endOpen = $state(false);
+	/** M-06 aberta sobre a questão da tela, respondida ou não (US-18). */
+	let reporting = $state(false);
 
 	/** As questões que o aluno ainda vê: uma reportada sai da sessão (invariante 18). */
 	const shown = $derived((quiz?.questions ?? []).filter((q) => !q.reported));
@@ -106,6 +109,33 @@
 		return { ok: true };
 	}
 
+	/**
+	 * M-06 confirmada: a questão sai da sessão e nunca mais aparece (RF-33, RF-36). A
+	 * sessão não é relida - o que a tela precisa saber é que esta questão foi reportada e
+	 * em que estado a sessão ficou, e a resposta do reporte traz o segundo.
+	 */
+	async function confirmReport(reason: string): Promise<{ ok: boolean }> {
+		const target = open;
+		if (!target) return { ok: false };
+		const answer = await api.POST('/quiz_questions/{quiz_question_id}/report', {
+			params: { path: { quiz_question_id: target.id } },
+			body: { reason: reason as 'wrong_answer_key' | 'out_of_material' | 'confusing' }
+		});
+		if (answer.error) return { ok: false };
+		quiz = quiz && {
+			...quiz,
+			status: answer.data.quiz_status,
+			questions: quiz.questions.map((q) => (q.id === target.id ? { ...q, reported: true } : q))
+		};
+		showing = undefined;
+		chosen = undefined;
+		failure = undefined;
+		notice.show('Questão reportada');
+		// Reportada a última sem resposta, não sobra questão: o lugar do aluno é T-10.
+		if (!current) await goto(resolve('/(app)/sessoes/[quiz_id]/resultado', { quiz_id: id }));
+		return { ok: true };
+	}
+
 	/** "Próxima": segue para a questão seguinte, ou para o resultado na última. */
 	async function next(): Promise<void> {
 		showing = undefined;
@@ -151,9 +181,9 @@
 				<span class="body-s secondary saved">(progresso salvo)</span>
 			</a>
 		{/if}
-		<!-- Frames 10:709, 10:791 e 10:896 desenham o "⋯" no fim desta linha. "Questão com
-		     problema" chega com o item 0020 (M-06); até lá o aluno vê que a saída existe,
-		     desabilitada. -->
+		<!-- Frames 10:709, 10:791 e 10:896 desenham o "⋯" no fim desta linha. "Questão
+		     com problema" abre M-06, antes ou depois de responder, e "Encerrar sessão"
+		     abre M-05 (docs/wireframes.md). -->
 		<div class="menu">
 			<button
 				class="button button-ghost menu-button"
@@ -167,7 +197,16 @@
 			{#if menuOpen}
 				<ul class="menu-items" aria-label="Ações da sessão">
 					<li>
-						<button class="menu-item label-m" type="button" disabled>Questão com problema</button>
+						<button
+							class="menu-item label-m"
+							type="button"
+							onclick={() => {
+								menuOpen = false;
+								reporting = true;
+							}}
+						>
+							Questão com problema
+						</button>
 					</li>
 					<li>
 						<button
@@ -288,6 +327,10 @@
 		confirm={end}
 		onclose={() => (endOpen = false)}
 	/>
+{/if}
+
+{#if reporting && open}
+	<ReportQuestionModal confirm={confirmReport} onclose={() => (reporting = false)} />
 {/if}
 
 <style>

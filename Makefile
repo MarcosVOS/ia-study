@@ -7,7 +7,7 @@ export
 # The front-end's dev server port, fixed in web/vite.config.ts.
 WEB_PORT := 5173
 
-.PHONY: help env up down stop migrate migrate-down dev api worker worker-questions web generate check-generated build test test-dev
+.PHONY: help env up down stop migrate migrate-down dev api worker worker-questions web generate check-generated build test test-dev early-signal
 
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-17s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -76,3 +76,8 @@ test: ## Run the Go unit and integration tests (needs Docker)
 
 test-dev: ## Run every DEV environment test (restarts the dependencies)
 	@for t in $$(tests/dev/dev_env_test.sh 2>&1 | tail -n +2); do tests/dev/dev_env_test.sh $$t || exit 1; done
+
+# The early signal of the PRD, which the pilot review reads (docs/prd.md#sucesso). The
+# query lives in scripts/early-signal.sql so the number is always the same one.
+early-signal: env ## Read the proportion of reported questions in the first sessions
+	@docker compose exec -T postgres psql -U "$(POSTGRES_USER)" -d "$(POSTGRES_DB)" -f - < scripts/early-signal.sql

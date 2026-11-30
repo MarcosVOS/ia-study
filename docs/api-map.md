@@ -97,10 +97,10 @@ Os campos de cada tipo, como o contrato vai declará-los. Datas em ISO 8601, ids
 | ---- | ------ |
 | `User` | `id`, `email` |
 | `SubjectSummary` | `id`, `name`, `ready_document_count`, `has_quiz_in_progress` (verdadeiro também com preparação `running`) |
-| `Subject` | `id`, `name`, `document_count`, `quiz_count` (para M-02), `retry_question_count`, `quiz_in_progress` (`{ id, kind, question_count, answered_count, remaining_count }` ou nulo; os números servem a T-06 e M-05), `quiz_preparation` (`QuizPreparation` ou nulo) |
+| `Subject` | `id`, `name`, `document_count`, `quiz_count` (para M-02), `retry_question_count`, `quiz_in_progress` (`{ id, kind, question_count, answered_count, remaining_count }` ou nulo; os números servem a T-06 e M-05, e só `question_count` conta as questões reportadas), `quiz_preparation` (`QuizPreparation` ou nulo) |
 | `Document` | `id`, `name`, `status` (`processing`, `ready`, `rejected`), `rejection_reason` (nulo ou `scanned`, `corrupted`, `password_protected`, `too_many_pages`, `processing_failed`), `page_count` (nulo fora de `ready`), `created_at` |
 | `QuizPreparation` | `id`, `status` (`running`, `failed`, `exhausted`), `requested_count`, `document_ids` |
-| `QuizSummary` | `id`, `kind` (`new`, `retry`), `status` (`in_progress`, `completed`), `created_at`, `answered_count`, `correct_count` (sem as reportadas) |
+| `QuizSummary` | `id`, `kind` (`new`, `retry`), `status` (`in_progress`, `completed`), `created_at`, `answered_count` e `correct_count` (os dois sem as reportadas, RF-36) |
 | `Quiz` | Os campos de `QuizSummary` e `subject` (`{ id, name }`), `requested_count`, `questions` (lista de `QuizQuestion`, por posição) |
 | `QuizQuestion` | `id` (da questão da sessão), `position`, `statement`, `options` (`[{ id, label, text }]`), `reported`, `answer` (nulo ou `Answer`) |
 | `Answer` | `option_id`, `is_correct`, `answer_key_option_id`, `explanation`, `citation` (`{ document_name, page_number }`) |

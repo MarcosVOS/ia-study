@@ -182,6 +182,67 @@ func TestGetQuiz(t *testing.T) {
 			t.Errorf("answered %d correct %d, want 1 and 1", got.AnsweredCount, got.CorrectCount)
 		}
 	})
+
+	// Invariant 18 (item 0020): the question the student reported is marked, and the
+	// screens read that mark to leave it out of the session and of the result.
+	t.Run("reported question", func(t *testing.T) {
+		subjectID, documentID := h.readySubject(t, ana, "Qualidade Reportada")
+		quizID, questions := h.insertQuizWithQuestions(t, subjectID, documentID, 2)
+		if r := h.send(t, "POST", "/api/quiz_questions/"+questions[0]+"/report",
+			reportBody("out_of_material"), ana, nil); r.code != 201 {
+			t.Fatalf("reporting: status %d body %s, want 201", r.code, r.body)
+		}
+
+		got := readQuiz(t, "reported question", h.send(t, "GET", "/api/quizzes/"+quizID, "", ana, nil))
+		if len(got.Questions) != 2 {
+			t.Fatalf("questions %d, want both: a reported one stays in the session's rows", len(got.Questions))
+		}
+		if !got.Questions[0].Reported {
+			t.Error("the reported question is not marked as reported")
+		}
+		if got.Questions[1].Reported {
+			t.Error("a question nobody reported is marked as reported")
+		}
+	})
+
+	// RF-36: neither the reported question nor the answer to it counts, which is what
+	// T-10 shows as "n reportada (não conta)".
+	t.Run("leaves the reported out of the counts", func(t *testing.T) {
+		subjectID, documentID := h.readySubject(t, ana, "Contas sem Reportadas")
+		quizID, questions := h.insertQuizWithQuestions(t, subjectID, documentID, 3)
+
+		// The first is answered right and then reported: its answer stops counting.
+		key := h.optionID(t, questions[0], "A")
+		if r := h.send(t, "POST", "/api/quiz_questions/"+questions[0]+"/answer", answerBody(key), ana, nil); r.code != 201 {
+			t.Fatalf("answering: status %d body %s, want 201", r.code, r.body)
+		}
+		if r := h.send(t, "POST", "/api/quiz_questions/"+questions[0]+"/report",
+			reportBody("wrong_answer_key"), ana, nil); r.code != 201 {
+			t.Fatalf("reporting the answered one: status %d body %s, want 201", r.code, r.body)
+		}
+		// The second is reported with no answer at all.
+		if r := h.send(t, "POST", "/api/quiz_questions/"+questions[1]+"/report",
+			reportBody("confusing"), ana, nil); r.code != 201 {
+			t.Fatalf("reporting the unanswered one: status %d body %s, want 201", r.code, r.body)
+		}
+		// The third is answered right, and is the only one that counts.
+		third := h.optionID(t, questions[2], "A")
+		if r := h.send(t, "POST", "/api/quiz_questions/"+questions[2]+"/answer", answerBody(third), ana, nil); r.code != 201 {
+			t.Fatalf("answering the third: status %d body %s, want 201", r.code, r.body)
+		}
+
+		got := readQuiz(t, "leaves the reported out of the counts",
+			h.send(t, "GET", "/api/quizzes/"+quizID, "", ana, nil))
+		if got.AnsweredCount != 1 || got.CorrectCount != 1 {
+			t.Errorf("answered %d correct %d, want 1 and 1: the reported question does not count",
+				got.AnsweredCount, got.CorrectCount)
+		}
+		// Door 4: the answer to the reported question is still stored - it stops
+		// counting, it does not disappear.
+		if n := h.count(t, `SELECT count(*) FROM answers WHERE quiz_question_id = $1`, questions[0]); n != 1 {
+			t.Errorf("answers of the reported question: %d, want the one it had", n)
+		}
+	})
 }
 
 func TestAnswerQuizQuestion(t *testing.T) {
@@ -307,6 +368,30 @@ func TestAnswerQuizQuestion(t *testing.T) {
 		}
 		if n := h.count(t, `SELECT count(*) FROM answers WHERE quiz_question_id = $1`, questions[2]); n != 0 {
 			t.Errorf("answers written out of order: %d, want none", n)
+		}
+	})
+
+	// Invariant 18 (item 0020): a reported question left the session, so it is never the
+	// first one without an answer, and the one after it is.
+	t.Run("reported question", func(t *testing.T) {
+		_, questions := answerable(t, "Ordem sem Reportadas", 2)
+		if r := h.send(t, "POST", "/api/quiz_questions/"+questions[0]+"/report",
+			reportBody("confusing"), ana, nil); r.code != 201 {
+			t.Fatalf("reporting: status %d body %s, want 201", r.code, r.body)
+		}
+		key := h.optionID(t, questions[0], "A")
+
+		r := h.send(t, "POST", "/api/quiz_questions/"+questions[0]+"/answer", answerBody(key), ana, nil)
+		if r.code != 409 || r.problem.Code != QuestionOutOfOrder {
+			t.Fatalf("status %d code %q, want 409 question_out_of_order", r.code, r.problem.Code)
+		}
+		if n := h.count(t, `SELECT count(*) FROM answers WHERE quiz_question_id = $1`, questions[0]); n != 0 {
+			t.Errorf("answers written for a reported question: %d, want none", n)
+		}
+		// The one after it is now the first without an answer, and is accepted.
+		second := h.optionID(t, questions[1], "A")
+		if r := h.send(t, "POST", "/api/quiz_questions/"+questions[1]+"/answer", answerBody(second), ana, nil); r.code != 201 {
+			t.Fatalf("the question after the reported one: status %d body %s, want 201", r.code, r.body)
 		}
 	})
 

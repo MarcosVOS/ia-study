@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 43,
+  "next_id": 44,
   "lessons": [
     {
       "id": "L-001",
@@ -769,6 +769,24 @@
       ],
       "created": "2026-11-30T13:45:11Z",
       "last_seen": "2026-11-30T13:45:11Z"
+    },
+    {
+      "id": "L-043",
+      "key": "surviving_mutant::numa check de arranjo de tela afirme tambem as regioes do container com regions nao so a ordem achatada de arrangement o helper so enxerga h1 h2 p field button a e progress entao um bloco de radios checkboxes ou itens de lista pode mudar de lugar com a check passando",
+      "text": "Numa check de arranjo de tela, afirme também as regiões do container com regions(), não só a ordem achatada de arrangement(): o helper só enxerga h1, h2, p, .field, button, a e progress, então um bloco de rádios, checkboxes ou itens de lista pode mudar de lugar com a check passando",
+      "signal": "surviving_mutant",
+      "scope": "web-components",
+      "status": "candidate",
+      "features": [
+        "report-question"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "verification.md G1 - report-question round 1 (web-components)"
+      ],
+      "created": "2026-11-30T19:34:39Z",
+      "last_seen": "2026-11-30T19:34:39Z"
     }
   ]
 }

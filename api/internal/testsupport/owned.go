@@ -76,6 +76,11 @@ var OwnershipPath = map[string]string{
 	"answers": "quiz_question_id IN (SELECT qq.id FROM quiz_questions qq " +
 		"JOIN quizzes q ON q.id = qq.quiz_id JOIN subjects s ON s.id = q.subject_id " +
 		"WHERE s.user_id = $1::uuid)",
+	// A report belongs to the question, so its student is the one of the PDF the
+	// question was generated from (item 0020).
+	"reports": "question_id IN (SELECT q.id FROM questions q " +
+		"JOIN documents d ON d.id = q.document_id JOIN subjects s ON s.id = d.subject_id " +
+		"WHERE s.user_id = $1::uuid)",
 }
 
 // CountOwned counts the rows of table that belong to the student of userID.

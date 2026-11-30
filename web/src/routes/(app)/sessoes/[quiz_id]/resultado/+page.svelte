@@ -78,7 +78,18 @@
 		<section class="card result">
 			<p class="label-s done">Sessão concluída</p>
 
-			{#if wrong === 0}
+			{#if answered === 0}
+				<!-- A sessão que terminou sem nenhuma resposta não tem placar: dizer
+				     "Você acertou todas" a quem reportou tudo seria falso (item 0020). -->
+				<h1 class="heading-h2">Nenhuma questão respondida</h1>
+				<p class="body-m secondary">
+					{#if reported > 0}
+						As questões desta sessão foram reportadas e não contam.
+					{:else}
+						A sessão foi encerrada antes da primeira resposta.
+					{/if}
+				</p>
+			{:else if wrong === 0}
 				<!-- Sem nenhum erro a tela não oferece refazer: não há o que refazer, e a
 				     ação principal passa a ser uma sessão nova (AC 31). -->
 				<h1 class="heading-h2">Você acertou todas</h1>

@@ -18,6 +18,7 @@ import (
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
@@ -99,6 +100,11 @@ func New(ctx context.Context, o Options) (*Telemetry, error) {
 
 // Logger returns the process logger: JSON on stdout, and OTLP while exporting.
 func (t *Telemetry) Logger() *slog.Logger { return t.logger }
+
+// Meters returns the process meter provider. It is the same one installed globally; a
+// caller that takes it from here measures into this process's readers even when another
+// provider was installed first, which is what a test binary does (ADR-0015).
+func (t *Telemetry) Meters() metric.MeterProvider { return t.meters }
 
 // Exporting reports whether OTLP exporters were created.
 func (t *Telemetry) Exporting() bool { return t.otlpSpans != nil }
