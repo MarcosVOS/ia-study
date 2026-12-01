@@ -412,6 +412,84 @@ func (q *Queries) FirstUnansweredQuizQuestion(ctx context.Context, quizID pgtype
 	return id, err
 }
 
+const listQuizzes = `-- name: ListQuizzes :many
+
+SELECT z.id, z.kind, z.status, z.created_at,
+  (SELECT count(*) FROM quiz_questions qq JOIN answers a ON a.quiz_question_id = qq.id
+     WHERE qq.quiz_id = z.id
+       AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.question_id = qq.question_id)
+  ) AS answered_count,
+  (SELECT count(*) FROM quiz_questions qq JOIN answers a ON a.quiz_question_id = qq.id
+     WHERE qq.quiz_id = z.id AND a.is_correct
+       AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.question_id = qq.question_id)
+  ) AS correct_count
+FROM quizzes z JOIN subjects s ON s.id = z.subject_id
+WHERE s.user_id = $1
+  AND z.subject_id = $2
+  AND (z.created_at, z.id) < ($3::timestamptz, $4::uuid)
+ORDER BY z.created_at DESC, z.id DESC
+LIMIT $5
+`
+
+type ListQuizzesParams struct {
+	UserID         pgtype.UUID
+	SubjectID      pgtype.UUID
+	AfterCreatedAt pgtype.Timestamptz
+	AfterID        pgtype.UUID
+	PageLimit      int32
+}
+
+type ListQuizzesRow struct {
+	ID            pgtype.UUID
+	Kind          string
+	Status        string
+	CreatedAt     pgtype.Timestamptz
+	AnsweredCount int64
+	CorrectCount  int64
+}
+
+// The read of the history (item 0022).
+// One page of a subject's sessions, newest first, by the index
+// quizzes (subject_id, created_at DESC, id DESC) (RF-19, RF-34, ADR-0014). The keyset
+// position is the created_at and the id of the last session of the previous page; the
+// first page passes infinity, which no row carries, so one statement serves both.
+//
+// The two counts leave the reported questions out, and the answers to them with them: a
+// reported question counts for nothing, in the denominator or in the score (RF-36,
+// invariant 18).
+func (q *Queries) ListQuizzes(ctx context.Context, arg ListQuizzesParams) ([]ListQuizzesRow, error) {
+	rows, err := q.db.Query(ctx, listQuizzes,
+		arg.UserID,
+		arg.SubjectID,
+		arg.AfterCreatedAt,
+		arg.AfterID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListQuizzesRow
+	for rows.Next() {
+		var i ListQuizzesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Status,
+			&i.CreatedAt,
+			&i.AnsweredCount,
+			&i.CorrectCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockQuiz = `-- name: LockQuiz :one
 
 SELECT z.status

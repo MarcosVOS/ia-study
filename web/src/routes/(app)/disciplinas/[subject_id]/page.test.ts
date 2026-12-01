@@ -595,6 +595,19 @@ describe('T-06 Disciplina', () => {
 		]);
 	});
 
+	it('T-06 opens the history of the subject', async () => {
+		const items = [document_('aula-01.pdf', { status: 'ready', page_count: 24 })];
+		stubFetch(...screenAnswers({ items, next_cursor: null }, { ...subject, document_count: 1 }));
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+
+		// Frame 9:334: a entrada do histórico fica no bloco "Praticar" e leva a T-11.
+		const practice = document.querySelector('.practice') as HTMLElement;
+		const history = screen.getByRole('link', { name: 'Histórico de sessões' });
+		expect(practice.contains(history)).toBe(true);
+		expect(history.getAttribute('href')).toBe(`/disciplinas/${subject.id}/historico`);
+	});
+
 	it('follows the wireframe drawing', async () => {
 		// Carregando: the way back and the waiting title, with no name.
 		const pending = deferred();
@@ -642,10 +655,11 @@ describe('T-06 Disciplina', () => {
 			`h1 ${subject.name}`,
 			'button-secondary ⋯',
 			// The "Praticar" block of item 0017, which frame 9:334 draws above the PDFs,
-			// with "Nova sessão" secondary and carrying the plus. "Refazer as que errei"
-			// and the history are items 0023 and 0022.
+			// with "Nova sessão" secondary and carrying the plus, and the entry to the
+			// history under it (item 0022). "Refazer as que errei" is item 0023.
 			'h2 Praticar',
 			'button-secondary Nova sessão [plus]',
+			'a Histórico de sessões',
 			'h2 PDFs',
 			'button-secondary Enviar PDFs [icon]',
 			'field Buscar PDF',

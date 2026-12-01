@@ -604,6 +604,43 @@ paths:
           $ref: "#/components/responses/Problem"
         "409":
           $ref: "#/components/responses/Problem"
+  /subjects/{subject_id}/quizzes:
+    parameters:
+      - name: subject_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listQuizzes
+      summary: List the sessions of a subject
+      description: |
+        The history of the subject (US-19): its sessions from the most recent to the
+        oldest, paginated by cursor (ADR-0014). Each one carries what T-11 shows -
+        the date, the kind, the status and how many questions were answered and got
+        right - and never its questions, which the detail route answers.
+
+        answered_count and correct_count leave the reported questions out, and the
+        answer to a reported question with them: a reported question counts for
+        nothing (RF-36). A subject with no session answers an empty list, and a
+        subject of another student answers 404 not_found (RF-39, RNF-18).
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of the subject's sessions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
   /quizzes/{quiz_id}:
     parameters:
       - name: quiz_id
@@ -1020,6 +1057,46 @@ components:
           description: |
             The option the student chose, which has to be one of the answered question's
             own (invariant 15).
+    QuizSummary:
+      type: object
+      description: |
+        One session without its questions, which is how the history of T-11 reads it
+        (docs/api-map.md#recursos).
+      required: [id, kind, status, created_at, answered_count, correct_count]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [new, retry]
+        status:
+          type: string
+          enum: [in_progress, completed]
+        created_at:
+          type: string
+          format: date-time
+          description: When the session started, which is the date T-11 shows and the order of the list (RF-19).
+        answered_count:
+          type: integer
+          description: |
+            The questions answered, leaving out the reported ones: the answer to a
+            reported question does not count (RF-36).
+        correct_count:
+          type: integer
+          description: The answers that were right, the reported questions left out.
+    QuizList:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizSummary"
+        next_cursor:
+          type: string
+          nullable: true
+          description: Cursor of the next page, null on the last one.
     Quiz:
       type: object
       description: |

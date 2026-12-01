@@ -210,4 +210,9 @@ questão aberta 2 do plano diz o que custa a quem usa. Seguindo a pista que o Ve
 mediu, achei que ela é insuficiente sozinha - trocar só o modo da trava reintroduz a
 sessão vazia que a C33 prova -, e isso está escrito no item 0028 para quem o pegar.
 
+Os ids das lições mudaram na mesclagem com a `main`: o item 0022 já tinha tomado `L-044`
+a `L-047`, então as oito desta feature foram re-registradas pelo `lessons.py` como `L-048`
+a `L-055`, com o mesmo texto, sinal, escopo e evidência. Onde o relatório acima as chama
+de `L-044` a `L-051`, leia `L-048` a `L-055`.
+
 O veredito acima continua valendo como está: **FAIL**, por G9.

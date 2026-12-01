@@ -270,53 +270,77 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: verification.md G1 - report-question round 1 (web-components)
 - last seen: 2026-11-30T19:34:39Z
 
-### L-044 - Assert a screen state's regions() as well as its flat arrangement(), because lifting elements out of their layout column keeps the document order and passes every copy and order test
+### L-044 - Build a fixture row that satisfies every conjunct but the one under test, or a filter's later condition is never exercised
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-history
+- evidence: web/src/routes/(app)/sessoes/[quiz_id]/respostas/page.test.ts:20 (C27) (web)
+- last seen: 2026-12-01T11:00:40Z
+
+### L-045 - Render an indicator the frame draws as an element a selector can reach, never as a CSS ::after, or no check can assert it
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-history
+- evidence: web/src/routes/(app)/disciplinas/[subject_id]/historico/+page.svelte:173 (C15) (web)
+- last seen: 2026-12-01T11:00:47Z
+
+### L-046 - Check which tags the arrangement helper sweeps before trusting its exact match, because an element outside that set passes unseen
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-history
+- evidence: web/src/lib/testing/arrangement.ts:6 (C23) (web)
+- last seen: 2026-12-01T11:00:52Z
+
+### L-047 - Assert a screen's regions with the regions helper whenever the frame draws a row as two side-by-side areas, because a flat arrangement cannot tell them from a stack
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-history
+- evidence: web/src/routes/(app)/disciplinas/[subject_id]/historico/page.test.ts:60 (C14) (web)
+- last seen: 2026-12-01T11:00:56Z
+
+### L-048 - Assert a screen state's regions() as well as its flat arrangement(), because lifting elements out of their layout column keeps the document order and passes every copy and order test
 - signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web-screens` · harmful: 0
 - features: delete-document-session
-- evidence: web/src/routes/(app)/disciplinas/[subject_id]/preparando/page.test.ts:249 (web-screens)
-- last seen: 2026-12-01T11:10:07Z
+- evidence: web/src/routes/(app)/disciplinas/[subject_id]/preparando/page.test.ts:249 (web-screens) (web-screens)
+- last seen: 2026-12-01T13:31:32Z
 
-### L-045 - Give a check whose claim names an HTTP status or response shape a proof that crosses the HTTP boundary, because a test asserting only the domain error settles the mapping nobody ran
+### L-049 - Give a check whose claim names an HTTP status or response shape a proof that crosses the HTTP boundary, because a test asserting only the domain error settles the mapping nobody ran
 - signal: `ac_gap` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
 - features: delete-document-session
-- evidence: C24 api/internal/app/quiz/quiz_test.go:340 (api) (+1 more)
-- last seen: 2026-12-01T11:10:12Z
+- evidence: C24 api/internal/app/quiz/quiz_test.go:340 (api) (api)
+- last seen: 2026-12-01T13:31:32Z
 
-### L-046 - Prove a lock-order claim with a test that holds the lock in one transaction and asserts the second waits, because a two-goroutine race test cannot hit a microsecond window and passes without the lock
+### L-050 - Prove a lock-order claim with a test that holds the lock in one transaction and asserts the second waits, because a two-goroutine race test cannot hit a microsecond window and passes without the lock
 - signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
 - features: delete-document-session
-- evidence: C24 api/internal/app/document/document.go:181 LockSubject removed, TestDeleteDocumentRacesAPreparation and TestPrepareRacesADocumentDeletion stay green (api)
-- last seen: 2026-12-01T11:30:44Z
+- evidence: C24 api/internal/app/document/document.go:181 LockSubject removed, TestDeleteDocumentRacesAPreparation and TestPrepareRacesADocumentDeletion stay green (api) (api)
+- last seen: 2026-12-01T13:31:33Z
 
-### L-047 - Pin the order of a lock sequence by probing from the holding transaction that the waiter has not yet taken the later locks (NOWAIT), because a proof that only sees the final outcome passes with the lock moved
+### L-051 - Pin the order of a lock sequence by probing from the holding transaction that the waiter has not yet taken the later locks (NOWAIT), because a proof that only sees the final outcome passes with the lock moved
 - signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
 - features: delete-document-session
-- evidence: C24 api/internal/app/document/adjusts_test.go:590 LockSubject moved after Documents().Delete, TestDeleteDocumentLocksTheSubject stays green (api)
-- last seen: 2026-12-01T11:52:31Z
+- evidence: C24 api/internal/app/document/adjusts_test.go:590 LockSubject moved after Documents().Delete, TestDeleteDocumentLocksTheSubject stays green (api) (api)
+- last seen: 2026-12-01T13:31:33Z
 
-### L-048 - Pin every lock in a sequence by moving each one past its successors and requiring a proof to fail per move, because a probe on one lock leaves the order of the others free
+### L-052 - Pin every lock in a sequence by moving each one past its successors and requiring a proof to fail per move, because a probe on one lock leaves the order of the others free
 - signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
 - features: delete-document-session
-- evidence: door 2 api/internal/app/document/document.go:188 LockQuizzes moved after Documents().Delete, both lock proofs stay green and a concurrent answer deadlocks 40P01 (api)
-- last seen: 2026-12-01T12:03:40Z
+- evidence: door 2 api/internal/app/document/document.go:188 LockQuizzes moved after Documents().Delete, both lock proofs stay green and a concurrent answer deadlocks 40P01 (api) (api)
+- last seen: 2026-12-01T13:31:33Z
 
-### L-049 - List every step of a locking transaction, reads included, and pin the position of each against the lock that protects it, because a read before the lock is a lock-order freedom no lock probe sees
+### L-053 - List every step of a locking transaction, reads included, and pin the position of each against the lock that protects it, because a read before the lock is a lock-order freedom no lock probe sees
 - signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
 - features: delete-document-session
-- evidence: door 2 api/internal/app/document/document.go:184 QuizzesOfDocument read before LockSubject, both lock proofs stay green and a session created under the subject lock is left empty in_progress (api)
-- last seen: 2026-12-01T12:46:55Z
+- evidence: door 2 api/internal/app/document/document.go:184 QuizzesOfDocument read before LockSubject, both lock proofs stay green and a session created under the subject lock is left empty in_progress (api) (api)
+- last seen: 2026-12-01T13:31:33Z
 
-### L-050 - Check the lock order the design prescribes against every other transaction that locks the same rows, because a prescribed order that inverts the worker's order deadlocks and no sequential test sees it
+### L-054 - Check the lock order the design prescribes against every other transaction that locks the same rows, because a prescribed order that inverts the worker's order deadlocks and no sequential test sees it
 - signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
 - features: delete-document-session
-- evidence: G8 api/internal/app/document/document.go:262 LockPreparation after Documents().Delete deadlocks 40P01 with generation.go:261 (api)
-- last seen: 2026-12-01T12:46:55Z
+- evidence: G8 api/internal/app/document/document.go:262 LockPreparation after Documents().Delete deadlocks 40P01 with generation.go:261 (api) (api)
+- last seen: 2026-12-01T13:31:33Z
 
-### L-051 - Count the foreign-key key share an insert takes on its parent row as a lock when proving a transaction deadlock-free, because a FOR UPDATE held on the parent conflicts with it and one interleaving does not cover the other paths
+### L-055 - Count the foreign-key key share an insert takes on its parent row as a lock when proving a transaction deadlock-free, because a FOR UPDATE held on the parent conflicts with it and one interleaving does not cover the other paths
 - signal: `ac_gap` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
 - features: delete-document-session
-- evidence: G9 api/internal/app/document/document.go:181 FOR UPDATE on subjects vs generation.go:261 INSERT INTO quizzes FOR KEY SHARE, 40P01 at b45b267; C32 proves only the questions path (api)
-- last seen: 2026-12-01T13:15:01Z
+- evidence: G9 api/internal/app/document/document.go:181 FOR UPDATE on subjects vs generation.go:261 INSERT INTO quizzes FOR KEY SHARE, 40P01 at b45b267; C32 proves only the questions path (api) (api)
+- last seen: 2026-12-01T13:31:33Z
 
 ## Quarantined (failed when applied - ignore)
 
