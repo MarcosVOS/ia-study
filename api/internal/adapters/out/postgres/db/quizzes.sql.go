@@ -488,6 +488,35 @@ func (q *Queries) LockQuizPreparation(ctx context.Context, id pgtype.UUID) (Quiz
 	return i, err
 }
 
+const lockQuizzes = `-- name: LockQuizzes :many
+SELECT id FROM quizzes WHERE id = ANY($1::uuid[])
+ORDER BY id
+FOR UPDATE
+`
+
+// Those sessions locked until the transaction ends, which is invariant 16 seen from
+// apagar PDF: an answer or a report arriving at the same time waits, so the counts the
+// outcome is decided on never read a write half way.
+func (q *Queries) LockQuizzes(ctx context.Context, quizIds []pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockQuizzes, quizIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockUserQuizPreparation = `-- name: LockUserQuizPreparation :one
 SELECT p.id, p.subject_id, p.status, p.requested_count, p.created_at
 FROM quiz_preparations p JOIN subjects s ON s.id = p.subject_id
@@ -609,6 +638,35 @@ func (q *Queries) QuestionStatements(ctx context.Context, documentIds []pgtype.U
 	return items, nil
 }
 
+const quizAftermath = `-- name: QuizAftermath :one
+SELECT
+  count(*)::int AS remaining,
+  count(*) FILTER (
+    WHERE NOT EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+      AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.question_id = qq.question_id)
+  )::int AS left_to_answer,
+  count(*) FILTER (
+    WHERE EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+  )::int AS answered
+FROM quiz_questions qq WHERE qq.quiz_id = $1
+`
+
+type QuizAftermathRow struct {
+	Remaining    int32
+	LeftToAnswer int32
+	Answered     int32
+}
+
+// What the session still holds, after the cascade: its questions, how many of them are
+// still to answer - no answer and no report, the "questões que faltam" of the glossary -
+// and how many carry an answer. The three counts quiz.AfterDocumentDeleted decides on.
+func (q *Queries) QuizAftermath(ctx context.Context, quizID pgtype.UUID) (QuizAftermathRow, error) {
+	row := q.db.QueryRow(ctx, quizAftermath, quizID)
+	var i QuizAftermathRow
+	err := row.Scan(&i.Remaining, &i.LeftToAnswer, &i.Answered)
+	return i, err
+}
+
 const quizDetail = `-- name: QuizDetail :one
 
 SELECT z.id, z.kind, z.status, z.requested_count, z.created_at, s.id AS subject_id, s.name AS subject_name
@@ -662,6 +720,40 @@ func (q *Queries) QuizHasAnswers(ctx context.Context, quizID pgtype.UUID) (bool,
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const quizIDsOfDocument = `-- name: QuizIDsOfDocument :many
+
+SELECT DISTINCT qq.quiz_id
+FROM quiz_questions qq JOIN questions q ON q.id = qq.question_id
+WHERE q.document_id = $1
+ORDER BY qq.quiz_id
+`
+
+// The reads and writes of apagar PDF (item 0021). Deleting a PDF takes its questions
+// down the cascade of migration 00007, and these are what leaves the sessions that held
+// them in a state a student can read (docs/sequence-diagrams.md#apagar-pdf-us-12).
+// The sessions that present a question of this PDF, read before the delete, because the
+// cascade is what takes the rows that join them. Invariant 2 keeps them all inside the
+// PDF's own subject; nothing here depends on that.
+func (q *Queries) QuizIDsOfDocument(ctx context.Context, documentID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, quizIDsOfDocument, documentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var quiz_id pgtype.UUID
+		if err := rows.Scan(&quiz_id); err != nil {
+			return nil, err
+		}
+		items = append(items, quiz_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const quizPreparationDocumentIDs = `-- name: QuizPreparationDocumentIDs :many
@@ -800,6 +892,27 @@ func (q *Queries) QuizQuestionsOfQuiz(ctx context.Context, quizID pgtype.UUID) (
 		return nil, err
 	}
 	return items, nil
+}
+
+const renumberQuizQuestions = `-- name: RenumberQuizQuestions :execrows
+UPDATE quiz_questions qq SET position = ordered.rn
+FROM (
+  SELECT inner_qq.id, row_number() OVER (ORDER BY inner_qq.position) AS rn
+  FROM quiz_questions inner_qq WHERE inner_qq.quiz_id = $1
+) ordered
+WHERE qq.id = ordered.id AND qq.position <> ordered.rn
+`
+
+// Invariant 11 after questions left the middle of a session: the positions that remain
+// become 1 to n, in the order they already had. One statement over the window function,
+// which passes through a position another row still holds - the unique index of
+// migration 00007 is DEFERRABLE INITIALLY DEFERRED for exactly this (door 3).
+func (q *Queries) RenumberQuizQuestions(ctx context.Context, quizID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, renumberQuizQuestions, quizID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const reportExists = `-- name: ReportExists :one

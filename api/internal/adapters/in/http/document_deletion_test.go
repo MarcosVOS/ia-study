@@ -330,3 +330,72 @@ func TestAccountDeletionEnqueuesObjectRemovals(t *testing.T) {
 		}
 	})
 }
+
+// TestDeleteDocumentWithSession is item 0021 at the boundary: the whole of US-12's first
+// criterion in one answer, and the session of another student left alone.
+func TestDeleteDocumentWithSession(t *testing.T) {
+	// C1: the five tables the cascade reaches, asserted on the one request.
+	t.Run("takes_the_questions_the_answers_and_the_reports", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		token, subjectID, id := h.deletable(t, "ana@x.com", "aula-01.pdf")
+		_, questions := h.insertQuizWithQuestions(t, subjectID, id, 2)
+		key := h.optionID(t, questions[0], "A")
+		if r := h.send(t, "POST", "/api/quiz_questions/"+questions[0]+"/answer",
+			answerBody(key), token, nil); r.code != 201 {
+			t.Fatalf("answering: status %d body %s, want 201", r.code, r.body)
+		}
+		if r := h.send(t, "POST", "/api/quiz_questions/"+questions[1]+"/report",
+			reportBody("confusing"), token, nil); r.code != 201 {
+			t.Fatalf("reporting: status %d body %s, want 201", r.code, r.body)
+		}
+
+		r := h.send(t, "DELETE", "/api/documents/"+id, "", token, nil)
+		if r.code != 204 {
+			t.Fatalf("status %d body %s, want 204", r.code, r.body)
+		}
+		for _, c := range []struct {
+			table, sql string
+			args       []any
+		}{
+			{"questions", `SELECT count(*) FROM questions WHERE document_id = $1`, []any{id}},
+			{"options", `SELECT count(*) FROM options`, nil},
+			{"reports", `SELECT count(*) FROM reports`, nil},
+			{"quiz_questions", `SELECT count(*) FROM quiz_questions`, nil},
+			{"answers", `SELECT count(*) FROM answers`, nil},
+		} {
+			if n := h.count(t, c.sql, c.args...); n != 0 {
+				t.Errorf("%s rows left after the PDF was deleted: %d, want none", c.table, n)
+			}
+		}
+	})
+
+	// C4: another student's PDF is a 404 that touches nothing of theirs - not the PDF,
+	// not the questions, not the session (RF-39, RNF-18).
+	t.Run("other_student_keeps_the_session", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, subjectID, id := h.deletable(t, "ana@x.com", "aula-01.pdf")
+		quizID, _ := h.insertQuizWithQuestions(t, subjectID, id, 2)
+		_, bia := h.signUp(t, "bia@x.com", subjectPassword)
+
+		r := h.send(t, "DELETE", "/api/documents/"+id, "", bia, nil)
+		if r.code != 404 {
+			t.Fatalf("status %d body %s, want 404", r.code, r.body)
+		}
+		if n := h.count(t, `SELECT count(*) FROM documents WHERE id = $1`, id); n != 1 {
+			t.Error("the PDF of the other student was deleted")
+		}
+		if n := h.count(t, `SELECT count(*) FROM questions WHERE document_id = $1`, id); n != 2 {
+			t.Error("the questions of the other student's PDF went away")
+		}
+		if n := h.count(t,
+			`SELECT count(*) FROM quizzes WHERE id = $1 AND status = 'in_progress'`, quizID); n != 1 {
+			t.Error("the session of the other student was adjusted")
+		}
+		if n := h.count(t, `SELECT count(*) FROM quiz_questions WHERE quiz_id = $1`, quizID); n != 2 {
+			t.Error("the other student's session lost questions")
+		}
+		if n := h.removals(t, id); n != 0 {
+			t.Errorf("%d removal jobs for another student's PDF, want 0", n)
+		}
+	})
+}

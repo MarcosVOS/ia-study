@@ -38,7 +38,7 @@ crosses aggregates), the `documents` → `questions` → `options`/`reports` and
 `quiz_questions_quiz_id_position_key` index that migration `00007` already left
 `DEFERRABLE INITIALLY DEFERRED` "so apagar PDF can renumber (item 0021)", `LockSubject`,
 `FindPreparation`, `PreparationDocumentIDs`, `LockPreparation`, `SetPreparationStatus`,
-`NotifyPreparationUpdated`, `CompleteQuizIfAnswered`, `CompleteQuiz` and `DeleteQuiz` on
+`NotifyPreparationUpdated`, `CompleteQuizIfAnswered` and `DeleteQuiz` on
 `app.Quizzes`, the `keepChosen` filter of item 0017 that already drops a question whose PDF left
 the choice, the `quiz_preparation.updated` event of ADR-0018, the `readSubject()` T-06 already
 runs after a deletion, and the `Status=Exhausted` variant's "Escolher outros PDFs" link that
@@ -55,7 +55,7 @@ flowchart TD
     D --> C["Quizzes().QuizAftermath per session (new, no door - placement)"]
     C -->|"remaining, left to answer, answered"| RULE["quiz.AfterDocumentDeleted (new, no door - placement)"]
     RULE -->|"deleted"| DQ["Quizzes().DeleteQuiz (exists)"]
-    RULE -->|"completed"| CQ["Quizzes().CompleteQuiz (exists)"]
+    RULE -->|"completed"| CQ["Quizzes().CompleteQuizIfAnswered (exists)"]
     RULE -->|"kept"| RN["Quizzes().RenumberQuizQuestions (new, no door - placement)"]
     CQ --> RN
     D --> P["Quizzes().FindPreparation + PreparationDocumentIDs (exists)"]
@@ -118,6 +118,11 @@ mudado").
 | 3. Renumbering is one statement over the window function, leaning on the deferred index | `UPDATE quiz_questions SET position = r.rn FROM (SELECT id, row_number() OVER (ORDER BY position) AS rn FROM quiz_questions WHERE quiz_id = $1) r WHERE qq.id = r.id AND qq.position <> r.rn`, which passes through positions still occupied and is checked at `COMMIT` | One `UPDATE` per row, in order: it is n round trips, and it only avoids a collision while the order of the updates is exactly right, which is a property of the code and not of the schema. Migration `00007` deferred the index for this |
 | 4. The rule that decides the outcome is a pure function in `domain/quiz` | `func AfterDocumentDeleted(remaining, left, answered int) Aftermath`, with `QuizKept`, `QuizCompleted` and `QuizDeleted` | Three SQL statements, each with its own `WHERE NOT EXISTS`, like `CompleteQuizIfAnswered`: the three outcomes are one decision over three counts, and split across statements no test can show the decision is total — a count nobody covered falls through all three and the session keeps a state nobody chose (L-014) |
 
+- Door 4 is about where the decision lives, not about which statement writes it: the
+  `completed` branch writes through the existing `CompleteQuizIfAnswered`, whose `WHERE
+  status = 'in_progress'` keeps a session that was already completed from being stamped
+  with the instant a PDF was deleted (AC 10). The rule still decides; that clause is a
+  guard.
 - The four port methods, where the counts are read, and whether the adjustment loop lives in
   `document.Service` or in a function beside it are placement: ADR-0021 answers them and a
   refactor moves them.

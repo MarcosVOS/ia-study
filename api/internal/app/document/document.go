@@ -15,6 +15,7 @@ import (
 	"github.com/MarcosVOS/ia-study/api/internal/app"
 	"github.com/MarcosVOS/ia-study/api/internal/app/listing"
 	domain "github.com/MarcosVOS/ia-study/api/internal/domain/document"
+	"github.com/MarcosVOS/ia-study/api/internal/domain/quiz"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/subject"
 )
 
@@ -149,16 +150,48 @@ func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (domain.Documen
 	return out, err
 }
 
-// Delete removes the student's PDF and, through the cascade, its pages, and enqueues the
-// removal of its object in the same transaction (US-12, RNF-23, ADR-0007). Another
-// student's id is ErrNotFound, the same as an id nobody has, and so is one already
-// deleted (RF-39).
+// Delete removes the student's PDF and, through the cascade, its pages, the questions
+// generated from it with their options and reports, the questions of a session that
+// presented them and the answers to those, leaves every session and preparation that
+// used it coherent, and enqueues the removal of its object - all in one transaction
+// (US-12, RF-17, RNF-23, ADR-0007). Another student's id is ErrNotFound, the same as an
+// id nobody has, and so is one already deleted (RF-39).
+//
+// The order is the one of docs/sequence-diagrams.md#apagar-pdf-us-12, and it is the order
+// because of what each lock serialises. The subject's row goes first, which is the lock
+// quiz.Service.Prepare takes before it chooses PDFs: without it, a preparation being
+// created at the same time would insert a choice pointing at the row this deletes and
+// fail on the foreign key, answering 500 to a student who did nothing wrong (door 2).
+// Then the sessions that hold a question of this PDF, because answering, reporting and
+// ending lock only the session's row: under that lock the counts the outcome is decided
+// on cannot read a write half way.
 func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	return s.uow.Do(ctx, func(ctx context.Context, tx app.Tx) error {
-		// The delete decides, with no read in front of it to disagree with: whoever
-		// removes the row is the one that succeeds, and every way there is no row to
-		// remove - another student's, nobody's, or one a request that got there first
-		// already took - is the same answer.
+		quizzes := tx.Quizzes()
+		// The read is for the subject, which is what the first lock needs; it does not
+		// decide the answer. The delete below still does, so a PDF that goes away
+		// between the two is the same ErrNotFound as one that was never there.
+		doc, found, err := tx.Documents().FindByID(ctx, userID, id)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return domain.ErrNotFound
+		}
+		if _, err := quizzes.LockSubject(ctx, userID, doc.SubjectID); err != nil {
+			return err
+		}
+		affected, err := quizzes.QuizzesOfDocument(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := quizzes.LockQuizzes(ctx, affected); err != nil {
+			return err
+		}
+
+		// Whoever removes the row is the one that succeeds, and every way there is no
+		// row to remove - another student's, nobody's, or one a request that got there
+		// first already took - is the same answer.
 		deleted, err := tx.Documents().Delete(ctx, userID, id)
 		if err != nil {
 			return err
@@ -166,10 +199,82 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 		if !deleted {
 			return domain.ErrNotFound
 		}
+
+		// The cascade has taken the questions of this PDF out of those sessions; what is
+		// left of each one decides what it becomes (US-12).
+		for _, quizID := range affected {
+			if err := adjustQuiz(ctx, quizzes, quizID); err != nil {
+				return err
+			}
+		}
+		if err := failPreparationWithoutDocuments(ctx, quizzes, doc.SubjectID); err != nil {
+			return err
+		}
 		// Last, and inside this transaction: an object is only ever removed when its
 		// rows are gone for good, which is the order ADR-0007 fixed.
 		return tx.Jobs().Enqueue(ctx, DeleteObject{DocumentID: id})
 	})
+}
+
+// adjustQuiz leaves one session in the state the deleted PDF left it, which is the three
+// "PDF apagado" transitions of docs/domain-model.md, decided by the domain's rule over
+// what the session still holds.
+//
+// A session that carries on, and one that the deletion concludes, are renumbered: the
+// questions that left came from the middle of it, and the positions have to start at 1
+// with no gap (invariant 11).
+func adjustQuiz(ctx context.Context, quizzes app.Quizzes, quizID uuid.UUID) error {
+	held, err := quizzes.QuizAftermath(ctx, quizID)
+	if err != nil {
+		return err
+	}
+	switch quiz.AfterDocumentDeleted(held.Remaining, held.Left, held.Answered) {
+	case quiz.QuizDeleted:
+		return quizzes.DeleteQuiz(ctx, quizID)
+	case quiz.QuizCompleted:
+		// The same write answering and reporting use, and for the reason it is the one
+		// to use here: its condition is this branch's, and it only touches a session
+		// that is in progress, so one that was already completed keeps the instant it
+		// ended rather than being stamped with the instant a PDF was deleted.
+		if _, err := quizzes.CompleteQuizIfAnswered(ctx, quizID); err != nil {
+			return err
+		}
+	}
+	_, err = quizzes.RenumberQuizQuestions(ctx, quizID)
+	return err
+}
+
+// failPreparationWithoutDocuments leaves the subject's preparation failed when the
+// deletion took the last PDF it had chosen, and tells the open tabs. A preparation with
+// no material left cannot produce a session, and saying so is what stops a student
+// waiting on T-08 for a generation that has nothing to generate from (US-12, RF-22).
+//
+// The preparation's own row is locked before its status is read: the worker of questions
+// takes that same lock for the transaction that writes its result, so the status this
+// writes is the one that transaction reads, and it writes no session over it.
+func failPreparationWithoutDocuments(ctx context.Context, quizzes app.Quizzes, subjectID uuid.UUID) error {
+	// The first read is only for the id, which is what the lock needs; the status that
+	// decides comes from the locked row.
+	prep, found, err := quizzes.FindPreparation(ctx, subjectID)
+	if err != nil || !found {
+		return err
+	}
+	locked, found, err := quizzes.LockPreparation(ctx, prep.ID)
+	if err != nil || !found {
+		return err
+	}
+	if locked.Status != quiz.Running {
+		return nil
+	}
+	chosen, err := quizzes.PreparationDocumentIDs(ctx, locked.ID)
+	if err != nil || len(chosen) > 0 {
+		return err
+	}
+	if err := quizzes.SetPreparationStatus(ctx, locked.ID, quiz.Failed); err != nil {
+		return err
+	}
+	// In this transaction, so a deletion that rolls back notifies nobody (ADR-0018).
+	return quizzes.NotifyPreparationUpdated(ctx, subjectID)
 }
 
 // RemoveObject deletes the object of a PDF whose rows are already gone. A key that is

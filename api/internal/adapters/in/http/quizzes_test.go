@@ -466,6 +466,49 @@ func TestAnswerQuizQuestion(t *testing.T) {
 			t.Error("the session was not left completed with the moment it ended")
 		}
 	})
+
+	// C16 of item 0021: the question the deletion of its PDF took out of the session is
+	// the same 404 as a question nobody has, and the session that survives is not
+	// touched by the attempt (US-12, RF-39).
+	t.Run("question deleted with its pdf", func(t *testing.T) {
+		subjectID, documentID := h.readySubject(t, ana, "Engenharia de Requisitos")
+		quizID, questions := h.insertQuizWithQuestions(t, subjectID, documentID, 2)
+		// A second PDF with a question of its own, so the session outlives the deletion.
+		second := checkDocumentBody(t, "the second PDF",
+			h.upload(t, ana, subjectID, "aula-02.pdf", pdf(2)))
+		h.markReady(t, second.ID, 2)
+		var kept string
+		if err := h.pool.QueryRow(context.Background(), `WITH q AS (
+			INSERT INTO questions (id, document_id, statement, explanation, cited_page_number)
+			VALUES (gen_random_uuid(), $1, 'Pergunta 3?', 'Porque sim.', 1) RETURNING id)
+			INSERT INTO quiz_questions (id, quiz_id, question_id, position)
+			SELECT gen_random_uuid(), $2, q.id, 3 FROM q RETURNING id::text`,
+			second.ID, quizID).Scan(&kept); err != nil {
+			t.Fatal(err)
+		}
+		key := h.optionID(t, questions[0], "A")
+
+		if r := h.send(t, "DELETE", "/api/documents/"+documentID, "", ana, nil); r.code != 204 {
+			t.Fatalf("deleting the PDF: status %d body %s, want 204", r.code, r.body)
+		}
+
+		r := h.send(t, "POST", "/api/quiz_questions/"+questions[0]+"/answer", answerBody(key), ana, nil)
+		if r.code != 404 {
+			t.Fatalf("status %d body %s, want 404 for a question deleted with its PDF", r.code, r.body)
+		}
+		checkProblem(t, "a question deleted with its PDF", r, 404, NotFound)
+		// Scoped to this session: the harness is shared, and the cases above wrote
+		// answers of their own.
+		if n := h.count(t, `SELECT count(*) FROM answers a
+			JOIN quiz_questions qq ON qq.id = a.quiz_question_id WHERE qq.quiz_id = $1`,
+			quizID); n != 0 {
+			t.Errorf("answers written for a question that left the session: %d, want none", n)
+		}
+		if n := h.count(t, `SELECT count(*) FROM quiz_questions WHERE id = $1 AND position = 1`,
+			kept); n != 1 {
+			t.Error("the question of the PDF that stays is not at position 1 (invariant 11)")
+		}
+	})
 }
 
 // The route of ending a session (item 0019): what it leaves behind, what it takes out of

@@ -271,3 +271,51 @@ SELECT EXISTS (SELECT 1 FROM reports WHERE question_id = $1);
 
 -- name: CreateReport :exec
 INSERT INTO reports (id, question_id, reason) VALUES ($1, $2, $3);
+
+-- The reads and writes of apagar PDF (item 0021). Deleting a PDF takes its questions
+-- down the cascade of migration 00007, and these are what leaves the sessions that held
+-- them in a state a student can read (docs/sequence-diagrams.md#apagar-pdf-us-12).
+
+-- The sessions that present a question of this PDF, read before the delete, because the
+-- cascade is what takes the rows that join them. Invariant 2 keeps them all inside the
+-- PDF's own subject; nothing here depends on that.
+-- name: QuizIDsOfDocument :many
+SELECT DISTINCT qq.quiz_id
+FROM quiz_questions qq JOIN questions q ON q.id = qq.question_id
+WHERE q.document_id = $1
+ORDER BY qq.quiz_id;
+
+-- Those sessions locked until the transaction ends, which is invariant 16 seen from
+-- apagar PDF: an answer or a report arriving at the same time waits, so the counts the
+-- outcome is decided on never read a write half way.
+-- name: LockQuizzes :many
+SELECT id FROM quizzes WHERE id = ANY(sqlc.arg(quiz_ids)::uuid[])
+ORDER BY id
+FOR UPDATE;
+
+-- What the session still holds, after the cascade: its questions, how many of them are
+-- still to answer - no answer and no report, the "questões que faltam" of the glossary -
+-- and how many carry an answer. The three counts quiz.AfterDocumentDeleted decides on.
+-- name: QuizAftermath :one
+SELECT
+  count(*)::int AS remaining,
+  count(*) FILTER (
+    WHERE NOT EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+      AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.question_id = qq.question_id)
+  )::int AS left_to_answer,
+  count(*) FILTER (
+    WHERE EXISTS (SELECT 1 FROM answers a WHERE a.quiz_question_id = qq.id)
+  )::int AS answered
+FROM quiz_questions qq WHERE qq.quiz_id = $1;
+
+-- Invariant 11 after questions left the middle of a session: the positions that remain
+-- become 1 to n, in the order they already had. One statement over the window function,
+-- which passes through a position another row still holds - the unique index of
+-- migration 00007 is DEFERRABLE INITIALLY DEFERRED for exactly this (door 3).
+-- name: RenumberQuizQuestions :execrows
+UPDATE quiz_questions qq SET position = ordered.rn
+FROM (
+  SELECT inner_qq.id, row_number() OVER (ORDER BY inner_qq.position) AS rn
+  FROM quiz_questions inner_qq WHERE inner_qq.quiz_id = $1
+) ordered
+WHERE qq.id = ordered.id AND qq.position <> ordered.rn;

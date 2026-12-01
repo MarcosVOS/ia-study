@@ -13,6 +13,7 @@ import (
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/app"
+	appdocument "github.com/MarcosVOS/ia-study/api/internal/app/document"
 	appquiz "github.com/MarcosVOS/ia-study/api/internal/app/quiz"
 	domain "github.com/MarcosVOS/ia-study/api/internal/domain/quiz"
 )
@@ -534,6 +535,43 @@ func TestRun(t *testing.T) {
 		}
 		if n := len(e.sessionQuestions(t)); n == 0 {
 			t.Error("the session was created with no question")
+		}
+	})
+
+	// C23 of item 0021: the last chosen PDF goes while the provider is answering, this
+	// time through the use case that deletes a PDF and not with SQL. That transaction
+	// leaves the preparation failed, so the one that writes the result finds nothing
+	// running and writes no session (US-12, invariant 9).
+	t.Run("the_only_chosen_pdf_was_deleted", func(t *testing.T) {
+		e := newEnv(t)
+		f := &fake{}
+		prep := e.prepare(t, 5, e.docID)
+		// Delete never reads the object store: the object leaves in the job the same
+		// transaction enqueues (item 0013 door 2), so this service needs none.
+		documents := appdocument.New(e.uow, nil, nil)
+		f.answer = func(req app.GenerationRequest) ([]domain.Question, domain.Usage, error) {
+			if err := documents.Delete(context.Background(), e.userID, e.docID); err != nil {
+				t.Errorf("deleting the PDF while the provider answers: %v", err)
+			}
+			return wellFormed(req)
+		}
+
+		if _, err := e.worker(t, f).Run(context.Background(), prep, false); err != nil {
+			t.Fatalf("run: %v", err)
+		}
+		// The metric label this path reports is item 0017's and is not asserted here:
+		// what C23 claims is that no session is written and the preparation stays as
+		// the deletion left it.
+		if n := e.count(t, `SELECT count(*) FROM quizzes WHERE subject_id = $1`, e.subjectID); n != 0 {
+			t.Errorf("sessions written: %d, want none - there was no material left", n)
+		}
+		if n := e.count(t, `SELECT count(*) FROM quiz_preparations
+			WHERE id = $1 AND status = 'failed'`, prep); n != 1 {
+			t.Error("the preparation is not failed, which is what tells the student the generation ended")
+		}
+		if n := e.count(t, `SELECT count(*) FROM quiz_preparation_documents
+			WHERE quiz_preparation_id = $1`, prep); n != 0 {
+			t.Error("the deleted PDF is still among the chosen ones")
 		}
 	})
 

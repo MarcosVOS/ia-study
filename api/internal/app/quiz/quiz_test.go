@@ -11,6 +11,7 @@ import (
 
 	"github.com/MarcosVOS/ia-study/api/internal/adapters/out/postgres"
 	"github.com/MarcosVOS/ia-study/api/internal/app"
+	appdocument "github.com/MarcosVOS/ia-study/api/internal/app/document"
 	appquiz "github.com/MarcosVOS/ia-study/api/internal/app/quiz"
 	domain "github.com/MarcosVOS/ia-study/api/internal/domain/quiz"
 	"github.com/MarcosVOS/ia-study/api/internal/testsupport"
@@ -295,5 +296,58 @@ func testPrepareForcedInterleaving(t *testing.T) {
 	}
 	if n := e.count(t, `SELECT count(*) FROM river_job WHERE kind = 'quiz.prepare'`); n != 0 {
 		t.Errorf("jobs of the refused preparation: %d, want 0", n)
+	}
+}
+
+// TestPrepareRacesADocumentDeletion is C24 of item 0021, which is door 2 of that item
+// seen from this side: both transactions lock the subject's row before they read, so one
+// of them finishes first and the other finds what it left. Whichever order the two take,
+// the student gets an answer of the product's own - never the foreign-key violation that
+// inserting a choice over a row being deleted would be.
+func TestPrepareRacesADocumentDeletion(t *testing.T) {
+	e := newEnv(t)
+	documents := appdocument.New(e.uow, nil, nil)
+	ctx := context.Background()
+
+	start := make(chan struct{})
+	prepared := make(chan error, 1)
+	deleted := make(chan error, 1)
+	go func() {
+		<-start
+		_, err := e.svc.Prepare(ctx, e.userID, e.subjectID, []uuid.UUID{e.docID}, 5)
+		prepared <- err
+	}()
+	go func() {
+		<-start
+		deleted <- documents.Delete(ctx, e.userID, e.docID)
+	}()
+	close(start)
+
+	if err := <-deleted; err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	switch err := <-prepared; {
+	case err == nil:
+		// The preparation got there first. The deletion then took its only chosen PDF,
+		// so it is the notice of a generation that cannot happen.
+		if n := e.count(t, `SELECT count(*) FROM quiz_preparations
+			WHERE subject_id = $1 AND status = 'failed'`, e.subjectID); n != 1 {
+			t.Error("the preparation that won the race was not left failed by the deletion")
+		}
+		if n := e.count(t, `SELECT count(*) FROM quiz_preparation_documents`); n != 0 {
+			t.Error("the deleted PDF is still among the chosen ones")
+		}
+	case errors.Is(err, domain.ErrDocumentNotUsable):
+		// The deletion got there first, and the PDF is one that cannot be used - the
+		// same answer as one that is processing, refused or of another subject.
+		if n := e.count(t, `SELECT count(*) FROM quiz_preparations WHERE subject_id = $1`,
+			e.subjectID); n != 0 {
+			t.Error("a preparation was written over a PDF that was already gone")
+		}
+	default:
+		t.Fatalf("prepare: %v, want nil or ErrDocumentNotUsable, never a constraint violation", err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM documents WHERE id = $1`, e.docID); n != 0 {
+		t.Error("the PDF survived its own deletion")
 	}
 }

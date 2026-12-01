@@ -347,6 +347,37 @@ type Quizzes interface {
 	// quiz.ErrReportExists, which the unique column decides, so two reports racing each
 	// other answer the same as a second request (invariant 17, door 1).
 	CreateReport(ctx context.Context, r quiz.Report) error
+
+	// What apagar PDF needs of the sessions that held its questions (item 0021).
+
+	// QuizzesOfDocument answers the sessions that present a question of that PDF. It is
+	// read before the delete, because the cascade is what takes the rows that join them
+	// (US-12).
+	QuizzesOfDocument(ctx context.Context, documentID uuid.UUID) ([]uuid.UUID, error)
+	// LockQuizzes locks those sessions until the transaction ends, which is invariant 16
+	// seen from apagar PDF: an answer or a report arriving at the same time waits, so
+	// the counts the outcome is decided on never read a write half way.
+	LockQuizzes(ctx context.Context, quizIDs []uuid.UUID) error
+	// QuizAftermath answers what the session still holds after the cascade, which is
+	// what quiz.AfterDocumentDeleted decides the outcome on.
+	QuizAftermath(ctx context.Context, quizID uuid.UUID) (QuizAftermathRow, error)
+	// RenumberQuizQuestions makes the positions that remain 1 to n, in the order they
+	// had, and answers how many rows moved. It leans on the position index being
+	// deferred, so it can pass through a position another row still holds
+	// (invariant 11, item 0021 door 3).
+	RenumberQuizQuestions(ctx context.Context, quizID uuid.UUID) (int64, error)
+}
+
+// QuizAftermathRow is what a session still holds after a deleted PDF took its questions:
+// the three counts of US-12's outcomes, counted and never stored.
+type QuizAftermathRow struct {
+	// Remaining is its questions, the reported ones included.
+	Remaining int
+	// Left is how many of them are still to answer: without an answer and without a
+	// report, the "questões que faltam" of the glossary.
+	Left int
+	// Answered is how many carry an answer, which is what the history has to show.
+	Answered int
 }
 
 // QuizDetailRow is one session as T-09, T-10 and T-12 read it.
