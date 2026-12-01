@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, it, vi } from 'vitest';
-import { arrangement } from '#lib/testing/arrangement.js';
+import { arrangement, regions } from '#lib/testing/arrangement.js';
 import { connectChannel, stubEventSource } from '#lib/testing/events.js';
 import { json, problem, stubFetch } from '#lib/testing/http.js';
 import { goto } from '$app/navigation';
@@ -252,6 +252,18 @@ it('T-08 offers no retry when no PDF is left', async () => {
 		'button-primary Escolher outros PDFs',
 		'button-secondary Voltar à disciplina [chevron-left]'
 	]);
+	// The composition, which a flat arrangement cannot tell apart: the mark, the title
+	// and then the ways out inside their own column, as `10:638` and `10:588` draw them.
+	// Without this the same elements loose in the section pass every line above.
+	expect(regions(state)).toEqual(['mark', 'heading-h2', 'ways-out']);
+	expect(regions(state.querySelector('.ways-out') as HTMLElement)).toEqual([
+		'body-m',
+		'button',
+		'button'
+	]);
+	// The mark the other two states open with. Its size is the `.mark` class's, which is
+	// the design system's to decide and not this screen's.
+	expect(state.querySelector('.mark img')).toBeTruthy();
 	expect(screen.getByRole('link', { name: 'Escolher outros PDFs' }).getAttribute('href')).toBe(
 		`/disciplinas/${subjectId}/nova-sessao`
 	);

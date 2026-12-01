@@ -1,6 +1,7 @@
 package document_test
 
 import (
+	"context"
 	"testing"
 	"time"
 	"uuid"
@@ -539,9 +540,14 @@ func TestDeleteDocumentLocksTheSession(t *testing.T) {
 	if _, err := tx.Exec(t.Context(), `SELECT 1 FROM quizzes WHERE id = $1 FOR UPDATE`, quizID); err != nil {
 		t.Fatal(err)
 	}
+	// A deadline so a deletion that does not wait for the row - which is the mutation
+	// this proof exists to kill - fails with the assertion below instead of hanging
+	// until the package's own timeout, where the message is lost.
+	waiting, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- e.svc.Delete(t.Context(), e.userID, gone)
+		done <- e.svc.Delete(waiting, e.userID, gone)
 	}()
 
 	// While the row is held the deletion has not landed: the PDF is still there.

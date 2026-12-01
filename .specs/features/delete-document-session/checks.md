@@ -5,6 +5,13 @@ Plan: `.specs/features/delete-document-session/plan.md`
 
 31 checks in 4 slices · 4 one-way doors · 1 open, of which 0 block
 
+A rodada 1 da verificação devolveu FAIL com três lacunas, e as três eram sobre o alcance
+dos proofs e não sobre as claims: C15 e C24 nomeiam um código HTTP e estavam provadas só
+na camada do caso de uso, e a composição do estado novo de T-08 não tinha check - um
+mutante que tirava as saídas de dentro da coluna `.ways-out` passava os treze testes da
+tela. C15 e C24 ganharam um segundo proof na borda; a claim de C27 passou a nomear a
+composição, que é obrigação acrescentada e não claim enfraquecida. Nada foi removido.
+
 As quatro frames vinculantes (`9:334`, `74:1008`, `10:638`, `10:588`) não foram abertas: o
 plano Starter do Figma não tinha nenhuma chamada MCP sobrando hoje, e o `create_session`
 gastou a última (L-019, a mesma parede do item 0013). O que elas fixam está descrito nos
@@ -73,6 +80,7 @@ Proof: `go -C api test ./internal/app/document -run 'TestDeleteDocumentWithSessi
 
 **C15** - Depois de a deleção concluir ou apagar a sessão, a disciplina não tem nenhuma sessão `in_progress`, e uma preparação nova é aceita com `202` em vez de `409 quiz_in_progress` (AC 11, invariante 8)
 Proof: `go -C api test ./internal/app/document -run 'TestDeleteDocumentWithSession/frees_the_subject' -count=1`
+Proof: `go -C api test ./internal/adapters/in/http -run 'TestDeleteDocumentFreesTheSubject' -count=1` - os dois códigos que a claim nomeia, na borda: `409` antes da deleção e `202` depois
 
 **C16** - Responder uma questão que a deleção tirou da sessão responde `404 not_found` (AC 12)
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestAnswerQuizQuestion/question_deleted_with_its_pdf' -count=1`
@@ -103,6 +111,7 @@ Proof: `go -C api test ./internal/app/quiz -run 'TestRun/the_only_chosen_pdf_was
 
 **C24** - Criar uma preparação escolhendo um PDF que está sendo apagado ao mesmo tempo responde `422 validation_failed` com `document_ids` em `errors`, nunca `500`, porque as duas transações se serializam na linha da disciplina (AC 20, door 2)
 Proof: `go -C api test ./internal/app/quiz -run 'TestPrepareRacesADocumentDeletion' -count=1`
+Proof: `go -C api test ./internal/adapters/in/http -run 'TestDeleteDocumentRacesAPreparation' -count=1` - o `422 validation_failed` com `document_ids` em `errors`, na borda que a claim nomeia
 
 ### S4 - o aviso de uma preparação sem nada para tentar de novo · 5 files · 105 KB · ~26k (82k)
 
@@ -112,7 +121,7 @@ Proof: `cd web && npx vitest run src/lib/components/session-card.test.ts -t 'Ses
 **C26** - Com uma preparação `failed` e pelo menos um `document_ids`, o bloco da sessão de T-06 continua mostrando "Tentar de novo" como ação primária (AC 22)
 Proof: `cd web && npx vitest run src/lib/components/session-card.test.ts -t 'SessionCard draws each state as the design draws it'`
 
-**C27** - Com uma preparação `failed` e `document_ids` vazio, T-08 mostra "Não foi possível preparar a sessão" com "Escolher outros PDFs" como ação primária e "Voltar à disciplina" como secundária, sem "Tentar de novo" (AC 23)
+**C27** - Com uma preparação `failed` e `document_ids` vazio, T-08 mostra "Não foi possível preparar a sessão" com "Escolher outros PDFs" como ação primária e "Voltar à disciplina" como secundária, sem "Tentar de novo", e a composição é a marca, o título e as saídas dentro da própria coluna, como `10:638` e `10:588` desenham (AC 23)
 Proof: `cd web && npx vitest run 'src/routes/(app)/disciplinas/[subject_id]/preparando/page.test.ts' -t 'T-08 offers no retry when no PDF is left'`
 
 **C28** - T-08 relê a disciplina quando chega `quiz_preparation.updated` e passa a mostrar o estado do C27 sem recarregar a página (AC 24)
@@ -141,13 +150,14 @@ Proof: `npx --yes @redocly/cli@2.71.0 lint openapi.yaml`
 | one-way doors (4) | door 1 C7 e C13 · door 2 C3 e C24 · door 3 C9 e C10 · door 4 C7 | - |
 | corridas que esta transação serializa (3) | responder a mesma sessão C17 · criar preparação na mesma disciplina C24 · a geração do worker C22 e C23 | - |
 | camadas de cada decisão da deleção (3) | o desfecho da sessão: borda C1, própria camada C7 · a renumeração: caso de uso C9, consulta C9 (`TestRenumberQuizQuestions`), esquema C10 · a preparação sem PDF: caso de uso C20, worker C23 | - |
+| composição dos estados novos (2 telas) | T-06: regiões do bloco C25 (`regions`) · T-08: marca, título e a coluna das saídas C27 (`regions` por dentro e por fora) | - |
 | estados do bloco da sessão de T-06 que este item toca (3) | `failed` sem PDF C25 · `failed` com PDF C26 · depois do ajuste da sessão C29 | - |
 | estados de T-08 que este item toca (2) | `failed` sem PDF C27 · o evento que leva a ele C28 | - |
 | estados sem frame própria (2) | T-06 `failed` sem PDF C25 · T-08 `failed` sem PDF C27, cada um comparado com o análogo desenhado (`Status=Exhausted` de `9:334`, e `10:638` com `10:588`) e devido no item 0027 | - |
 | frames vinculantes (4) | `9:334` C25 e C26 · `74:1008` C27 · `10:638` C27 · `10:588` C27 | - |
 | documentos que esta mudança corrige (3) | `docs/wireframes.md` T-06 e T-08 C25 e C27 · `docs/sequence-diagrams.md` passo da trava C17 · `openapi.yaml` C31 | - |
 
-- Claims naming a status code, route or response shape: C1, C4, C6, C15, C16, C24 e C31 - cada um tem um proof que cruza a borda HTTP
+- Claims naming a status code, route or response shape: C1, C4, C6, C15, C16, C24 e C31 - cada um tem um proof que cruza a borda HTTP. C15 e C24 ganharam o seu na rodada 1 da verificação, que achou os dois provados só na camada do caso de uso
 - As quatro frames vinculantes estão atribuídas aos checks que descrevem a composição delas, mas nenhuma foi aberta nesta sessão: o limite MCP do plano Starter (questão aberta 1). A comparação é com o análogo desenhado e com o wireframe, não com a frame
 - Marcar o item 0021 como feito em `docs/backlog/README.md` no mesmo PR é regra do `CLAUDE.md` e não tem proof automatizado: fica na revisão do PR
 - Nenhum outro check reivindica mais do que o caso que o seu proof exercita
