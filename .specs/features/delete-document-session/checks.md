@@ -12,6 +12,12 @@ mutante que tirava as saídas de dentro da coluna `.ways-out` passava os treze t
 tela. C15 e C24 ganharam um segundo proof na borda; a claim de C27 passou a nomear a
 composição, que é obrigação acrescentada e não claim enfraquecida. Nada foi removido.
 
+A rodada 2 fechou as três e achou uma quarta, do mesmo tipo: a trava da linha da
+disciplina - que é a porta 2, e que a claim de C24 nomeia como causa - não era presa por
+proof nenhum, porque as duas corridas que a exercitam continuam verdes com a chamada
+removida. C24 ganhou um terceiro proof, que segura a linha numa transação à parte em vez
+de correr duas goroutines.
+
 As quatro frames vinculantes (`9:334`, `74:1008`, `10:638`, `10:588`) não foram abertas: o
 plano Starter do Figma não tinha nenhuma chamada MCP sobrando hoje, e o `create_session`
 gastou a última (L-019, a mesma parede do item 0013). O que elas fixam está descrito nos
@@ -112,6 +118,7 @@ Proof: `go -C api test ./internal/app/quiz -run 'TestRun/the_only_chosen_pdf_was
 **C24** - Criar uma preparação escolhendo um PDF que está sendo apagado ao mesmo tempo responde `422 validation_failed` com `document_ids` em `errors`, nunca `500`, porque as duas transações se serializam na linha da disciplina (AC 20, door 2)
 Proof: `go -C api test ./internal/app/quiz -run 'TestPrepareRacesADocumentDeletion' -count=1`
 Proof: `go -C api test ./internal/adapters/in/http -run 'TestDeleteDocumentRacesAPreparation' -count=1` - o `422 validation_failed` com `document_ids` em `errors`, na borda que a claim nomeia
+Proof: `go -C api test ./internal/app/document -run 'TestDeleteDocumentLocksTheSubject' -count=1` - a trava que a claim nomeia como causa, presa segurando a linha e não correndo duas goroutines: a janela que ela fecha tem microssegundos, e uma corrida passa sem trava nenhuma
 
 ### S4 - o aviso de uma preparação sem nada para tentar de novo · 5 files · 105 KB · ~26k (82k)
 
@@ -149,6 +156,7 @@ Proof: `npx --yes @redocly/cli@2.71.0 lint openapi.yaml`
 | estados da preparação depois da deleção (3) | `running` sem PDF -> `failed` C20 · `running` com PDF -> `running` C21 · `failed` ou `exhausted` perde o PDF da escolha C19 | - |
 | one-way doors (4) | door 1 C7 e C13 · door 2 C3 e C24 · door 3 C9 e C10 · door 4 C7 | - |
 | corridas que esta transação serializa (3) | responder a mesma sessão C17 · criar preparação na mesma disciplina C24 · a geração do worker C22 e C23 | - |
+| travas que a ordem do caso de uso pega (2) | a linha da disciplina C24 (`TestDeleteDocumentLocksTheSubject`) · as sessões afetadas C17 (`TestDeleteDocumentLocksTheSession`), cada uma presa segurando a linha numa transação à parte | - |
 | camadas de cada decisão da deleção (3) | o desfecho da sessão: borda C1, própria camada C7 · a renumeração: caso de uso C9, consulta C9 (`TestRenumberQuizQuestions`), esquema C10 · a preparação sem PDF: caso de uso C20, worker C23 | - |
 | composição dos estados novos (2 telas) | T-06: regiões do bloco C25 (`regions`) · T-08: marca, título e a coluna das saídas C27 (`regions` por dentro e por fora) | - |
 | estados do bloco da sessão de T-06 que este item toca (3) | `failed` sem PDF C25 · `failed` com PDF C26 · depois do ajuste da sessão C29 | - |
@@ -174,7 +182,7 @@ Proof: `npx --yes @redocly/cli@2.71.0 lint openapi.yaml`
 Evidence:
 
 - `api/internal/domain/quiz/deletion.go` (new): decide entre os três desfechos sobre três contagens - 4 linhas de tabela, 3 pontos de ramificação -> decide, não alcançado por uma borda própria -> provado na sua própria camada com um caso por linha (C7). É a lição L-014 aplicada: a decisão fica onde é decidida, não no adaptador que a executa
-- `api/internal/app/document/document.go`: `Delete` passa a decidir a ordem das travas, o laço sobre as sessões afetadas e o estado da preparação - 3 pontos de ramificação novos -> decide, alcançado pela borda HTTP (C1, C4 na borda; C2, C5, C8 a C21 na própria camada)
+- `api/internal/app/document/document.go`: `Delete` passa a decidir a ordem das travas, o laço sobre as sessões afetadas e o estado da preparação - 3 pontos de ramificação novos -> decide, alcançado pela borda HTTP (C1, C4 na borda; C2, C5, C8 a C21 na própria camada). A ordem das travas é a linha que a rodada 2 da verificação achou sem proof próprio: as duas travas são presas segurando a linha numa transação à parte, `TestDeleteDocumentLocksTheSubject` e `TestDeleteDocumentLocksTheSession`, porque uma corrida de goroutines passa com a trava removida
 - `api/internal/adapters/out/postgres/queries/quizzes.sql`: a consulta de contagens e a renumeração decidem o que o caso de uso lê e a ordem resultante -> decide, alcançado pela borda -> provada também na sua própria camada (C9 `TestRenumberQuizQuestions`)
 - `api/internal/adapters/out/postgres/quizzes.go`: repassa os quatro métodos novos para as consultas geradas, sem condicional -> instrumentação, coberta pelos proofs de quem a consome
 - `api/internal/app/ports.go`: declarações de porta, sem corpo -> instrumentação, coberta pelo compilador e pelos proofs dos adaptadores

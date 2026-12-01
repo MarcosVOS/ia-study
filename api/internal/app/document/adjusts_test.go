@@ -576,3 +576,46 @@ func TestDeleteDocumentLocksTheSession(t *testing.T) {
 		t.Errorf("session status %q, want completed: the counts were read before the answer landed", got)
 	}
 }
+
+// TestDeleteDocumentLocksTheSubject is door 2, pinned by holding the lock rather than by
+// racing two goroutines: the window the lock closes is microseconds wide, so a race can
+// pass with no lock at all. The deletion takes the subject's row before it reads
+// anything, which is the row quiz.Service.Prepare holds while it inserts its chosen
+// PDFs - without it that insert would point at a row being deleted and fail on the
+// foreign key, answering 500 to a student who did nothing wrong.
+func TestDeleteDocumentLocksTheSubject(t *testing.T) {
+	e := newSessionEnv(t)
+	docID := e.document(t, "aula-01.pdf")
+
+	tx, err := e.pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(t.Context(),
+		`SELECT 1 FROM subjects WHERE id = $1 FOR UPDATE`, e.subjectID); err != nil {
+		t.Fatal(err)
+	}
+	waiting, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		done <- e.svc.Delete(waiting, e.userID, docID)
+	}()
+
+	// While the subject's row is held nothing of the deletion has landed.
+	time.Sleep(300 * time.Millisecond)
+	if n := e.count(t, `SELECT count(*) FROM documents WHERE id = $1`, docID); n != 1 {
+		t.Fatal("the PDF was deleted while the subject's row was held by another transaction")
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	// Released, the deletion goes through.
+	if err := <-done; err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM documents WHERE id = $1`, docID); n != 0 {
+		t.Error("the PDF survived a deletion that answered no error")
+	}
+}
