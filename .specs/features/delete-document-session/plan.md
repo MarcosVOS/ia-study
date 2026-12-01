@@ -50,7 +50,8 @@ flowchart TD
     S -->|"FindByID: the owner and the subject id, or 404 (exists)"| L1["Quizzes().LockSubject (exists)"]
     L1 -->|"serialises against criar preparação and criar sessão retry"| R["Quizzes().QuizzesOfDocument (new, no door - placement)"]
     R -->|"the sessions that present a question of this PDF"| L2["Quizzes().LockQuizzes (new, no door - placement)"]
-    L2 -->|"serialises against responder, reportar and encerrar"| D["Documents().Delete (exists)"]
+    L2 -->|"serialises against responder, reportar and encerrar"| L3["Quizzes().LockPreparation (exists, door 5)"]
+    L3 -->|"serialises against the worker of questions"| D["Documents().Delete (exists)"]
     D --> PG[("documents, cascading to pages, questions, options, reports, quiz_questions, answers, quiz_preparation_documents (exists)")]
     D --> C["Quizzes().QuizAftermath per session (new, no door - placement)"]
     C -->|"remaining, left to answer, answered"| RULE["quiz.AfterDocumentDeleted (new, no door - placement)"]
@@ -58,7 +59,7 @@ flowchart TD
     RULE -->|"completed"| CQ["Quizzes().CompleteQuizIfAnswered (exists)"]
     RULE -->|"kept"| RN["Quizzes().RenumberQuizQuestions (new, no door - placement)"]
     CQ --> RN
-    D --> P["Quizzes().FindPreparation + PreparationDocumentIDs (exists)"]
+    D --> P["Quizzes().PreparationDocumentIDs (exists)"]
     P -->|"running and no chosen PDF left"| PF["SetPreparationStatus failed + NotifyPreparationUpdated (exists)"]
     S -->|"Jobs().Enqueue DeleteObject, last, in the same transaction (exists)"| Q[("documents queue (exists)")]
     S --> OUT["out: 204"]
@@ -82,6 +83,7 @@ from a PDF that left the choice (item 0017, `writeSession`); a preparation this 
 | domain | existing rule made real: invariant 11 (positions from 1 with no gap) is listed in `docs/data-model.md` as guarded by this transaction and by nothing else. Nobody branches on it today because no transaction has ever removed a question from a session that survives |
 | stored data | nothing to migrate and no migration: every cascade this needs exists since `00007`, and the deferred unique index was left deferred for this item |
 | contract | no route and no signature changes. `QuizPreparation.document_ids` already documents the empty case ("A PDF deleted while the preparation ran is no longer here (US-12)"); its description gains the sentence that an empty array is a preparation with nothing left to retry, so `api.gen.go` and `web/src/lib/api/schema.d.ts` are regenerated with the new comment only |
+| app layer | the deletion takes four locks and not three: the preparation's row joins them, before the delete (door 5). `docs/sequence-diagrams.md` prescribed it after, which deadlocks against the worker of questions, and is corrected here |
 | app layer | `document.Service.Delete` stops being one statement and becomes the transaction of `docs/sequence-diagrams.md#apagar-pdf-us-12`, calling `tx.Quizzes()`. It is the second use case to cross aggregates, after the session being born from a preparation, and ADR-0021 rule 2 names this one by name |
 | app ports | `app.Quizzes` gains four reads and writes (`QuizzesOfDocument`, `LockQuizzes`, `QuizAftermath`, `RenumberQuizQuestions`); `app.QuizAftermathRow` is the counts the rule decides on |
 | front-end | `session-card.svelte` (T-06) and `preparando/+page.svelte` (T-08) gain the arrangement of a `failed` preparation with no chosen PDF. Both already hold the pieces: the Failed title and line, and the "Escolher outros PDFs" link of the Exhausted variant |
@@ -116,8 +118,13 @@ mudado").
 | 1. A session left with nothing answered is deleted, not left as an empty `completed` | after the cascade, `AfterDocumentDeleted(remaining, left, answered)` answers `QuizDeleted` whenever `answered == 0 && left == 0`, including a session that was `in_progress` with only reported questions left | Leaving it `completed` with zero answers: it would be a row in the history of item 0022 with no result to show, and "as respostas a uma questão reportada não contam no histórico" (RF-36, invariant 18) means the row could never gain one. The user chose this reading of US-12 on 2026-11-30, composing its second and third criteria |
 | 2. The transaction locks the subject's row before it reads anything | `tx.Quizzes().LockSubject(ctx, userID, subjectID)` first, then the sessions, then the delete — the same order `quiz.Service.Prepare` uses, so the two never deadlock | Locking only the sessions: `Prepare` holds the subject's row while it inserts `quiz_preparation_documents`, so a deletion that did not take that lock would make the insert fail on the foreign key and answer `500` to a student who did nothing wrong, instead of the `422 validation_failed` on `document_ids` that an unusable PDF already answers |
 | 3. Renumbering is one statement over the window function, leaning on the deferred index | `UPDATE quiz_questions SET position = r.rn FROM (SELECT id, row_number() OVER (ORDER BY position) AS rn FROM quiz_questions WHERE quiz_id = $1) r WHERE qq.id = r.id AND qq.position <> r.rn`, which passes through positions still occupied and is checked at `COMMIT` | One `UPDATE` per row, in order: it is n round trips, and it only avoids a collision while the order of the updates is exactly right, which is a property of the code and not of the schema. Migration `00007` deferred the index for this |
+| 5. The preparation's row is locked before the PDF is deleted, not after | `lockPreparation` between `LockQuizzes` and `Documents().Delete`, so the four locks are taken `subjects` -> the affected `quizzes` -> `quiz_preparations` -> the delete | Taking it where the adjustment needs it, after the cascade, which is what `docs/sequence-diagrams.md` prescribed and what the build first did: the worker of questions locks that row and then writes a session whose `quiz_questions` take a key share of the chosen PDFs' `questions` rows, so a deletion holding those rows and waiting for the preparation deadlocks against it. Reproduced at `0b44d10` with no mutation: `delete: ERROR: deadlock detected (SQLSTATE 40P01)`, which is a `500`. The sequence diagram is corrected in the same change |
 | 4. The rule that decides the outcome is a pure function in `domain/quiz` | `func AfterDocumentDeleted(remaining, left, answered int) Aftermath`, with `QuizKept`, `QuizCompleted` and `QuizDeleted` | Three SQL statements, each with its own `WHERE NOT EXISTS`, like `CompleteQuizIfAnswered`: the three outcomes are one decision over three counts, and split across statements no test can show the decision is total — a count nobody covered falls through all three and the session keeps a state nobody chose (L-014) |
 
+- Door 2 and door 5 are the same decision seen twice, and the order they fix is the whole
+  of it: `subjects` first and before the read that decides which sessions get adjusted,
+  then those sessions, then the preparation, then the delete. Each of those positions has
+  a proof that fails when the step is moved past the next one.
 - Door 4 is about where the decision lives, not about which statement writes it: the
   `completed` branch writes through the existing `CompleteQuizIfAnswered`, whose `WHERE
   status = 'in_progress'` keeps a session that was already completed from being stamped

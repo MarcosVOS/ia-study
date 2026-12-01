@@ -3,7 +3,7 @@
 Profile: ui
 Plan: `.specs/features/delete-document-session/plan.md`
 
-31 checks in 4 slices · 4 one-way doors · 1 open, of which 0 block
+33 checks in 4 slices · 5 one-way doors · 1 open, of which 0 block
 
 A rodada 1 da verificação devolveu FAIL com três lacunas, e as três eram sobre o alcance
 dos proofs e não sobre as claims: C15 e C24 nomeiam um código HTTP e estavam provadas só
@@ -11,6 +11,14 @@ na camada do caso de uso, e a composição do estado novo de T-08 não tinha che
 mutante que tirava as saídas de dentro da coluna `.ways-out` passava os treze testes da
 tela. C15 e C24 ganharam um segundo proof na borda; a claim de C27 passou a nomear a
 composição, que é obrigação acrescentada e não claim enfraquecida. Nada foi removido.
+
+As rodadas 3, 4 e 5 seguiram achando folga na mesma família - cada conserto prendia uma
+trava e deixava livre a ordem das outras -, e a rodada 5 achou o que estava por baixo
+disso: existe uma quarta trava, a da preparação, e a ordem que o `docs/sequence-diagrams.md`
+prescrevia para ela fecha um ciclo com o worker de questões. Reproduzido no HEAD **sem
+mutação nenhuma**: `delete: ERROR: deadlock detected (SQLSTATE 40P01)`, um `500`. Isso é
+defeito de código e de desenho, não de proof: virou a door 5, a C32 e uma correção no
+diagrama. A C33 fecha a outra metade, a leitura das sessões depois da trava.
 
 A rodada 2 fechou as três e achou uma quarta, do mesmo tipo: a trava da linha da
 disciplina - que é a porta 2, e que a claim de C24 nomeia como causa - não era presa por
@@ -140,6 +148,12 @@ Proof: `cd web && npx vitest run 'src/routes/(app)/disciplinas/[subject_id]/page
 **C30** - Uma deleção que falha deixa M-03 aberta com "não foi possível apagar" e "Tentar de novo", e nenhuma sessão é ajustada (AC 26)
 Proof: `cd web && npx vitest run 'src/routes/(app)/disciplinas/[subject_id]/page.test.ts' -t 'T-06 keeps M-03 open when the delete fails'`
 
+**C32** - A deleção e o worker de questões se sobrepondo não dão deadlock: com o worker segurando a linha da preparação e tomando o *key share* da questão que a sessão apresenta, a deleção responde sem erro e o PDF some (AC 18, AC 19, door 5)
+Proof: `go -C api test ./internal/app/document -run 'TestDeleteDocumentDoesNotDeadlockWithTheWorker' -count=1`
+
+**C33** - A deleção lê as sessões a ajustar **depois** de ter a linha da disciplina: uma sessão nascida sob essa trava é ajustada e não fica em andamento com zero questões (AC 11, invariante 8, door 2)
+Proof: `go -C api test ./internal/app/document -run 'TestDeleteDocumentReadsTheSessionsUnderTheSubjectLock' -count=1`
+
 **C31** - `QuizPreparation.document_ids` no `openapi.yaml` descreve o array vazio como a preparação sem nada para tentar de novo, o código Go e os tipos TypeScript gerados batem com ele, e o contrato passa no lint do Redocly (AC 21, `docs/api-map.md`)
 Proof: `make check-generated`
 Proof: `npx --yes @redocly/cli@2.71.0 lint openapi.yaml`
@@ -156,7 +170,8 @@ Proof: `npx --yes @redocly/cli@2.71.0 lint openapi.yaml`
 | estados da preparação depois da deleção (3) | `running` sem PDF -> `failed` C20 · `running` com PDF -> `running` C21 · `failed` ou `exhausted` perde o PDF da escolha C19 | - |
 | one-way doors (4) | door 1 C7 e C13 · door 2 C3 e C24 · door 3 C9 e C10 · door 4 C7 | - |
 | corridas que esta transação serializa (3) | responder a mesma sessão C17 · criar preparação na mesma disciplina C24 · a geração do worker C22 e C23 | - |
-| travas que a ordem do caso de uso pega (2) | a linha da disciplina C24 (`TestDeleteDocumentLocksTheSubject`) · as sessões afetadas C17 (`TestDeleteDocumentLocksTheSession`), cada uma presa segurando a linha numa transação à parte | - |
+| passos da transação cuja posição é fixada (5) | a trava da disciplina C24 · a leitura das sessões, depois dela, C33 · a trava das sessões C17 · a trava da preparação, antes da deleção, C32 · a deleção em si, depois das três, C17 e C24, cada um por um proof que falha quando o passo é movido além do seguinte | - |
+| corridas com o worker de questões (3) | em sequência, a sessão nasce sem as questões do PDF C22 · em sequência, a preparação fica failed e nenhuma sessão nasce C23 · sobrepostas, sem deadlock C32 | - |
 | camadas de cada decisão da deleção (3) | o desfecho da sessão: borda C1, própria camada C7 · a renumeração: caso de uso C9, consulta C9 (`TestRenumberQuizQuestions`), esquema C10 · a preparação sem PDF: caso de uso C20, worker C23 | - |
 | composição dos estados novos (2 telas) | T-06: regiões do bloco C25 (`regions`) · T-08: marca, título e a coluna das saídas C27 (`regions` por dentro e por fora) | - |
 | estados do bloco da sessão de T-06 que este item toca (3) | `failed` sem PDF C25 · `failed` com PDF C26 · depois do ajuste da sessão C29 | - |

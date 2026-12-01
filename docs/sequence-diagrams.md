@@ -264,7 +264,9 @@ O aviso chega ao front-end pelo [canal de eventos](#canal-de-eventos-adr-0018).
 
 A operação que mexe em mais tabelas. Tudo no banco é uma transação: o PDF some junto com o ajuste da sessão em andamento, da sessão concluída e da preparação que o usavam.
 
-A ordem das travas é o que cada uma serializa. A linha da disciplina vem primeiro, porque é a trava que criar sessão e criar preparação pegam antes de escolher PDFs (invariante 8): sem ela, uma preparação sendo criada ao mesmo tempo inseriria uma escolha apontando para a linha que esta transação apaga e quebraria na chave estrangeira. Depois, as sessões que têm questões desse PDF - e não as da disciplina toda -, porque responder, reportar e encerrar travam só a linha da sessão: é sob essa trava que as contagens do desfecho não leem uma escrita pela metade. Uma sessão concluída não está "em andamento" e é ajustada do mesmo jeito.
+A ordem das travas é o que cada uma serializa. A linha da disciplina vem primeiro, porque é a trava que criar sessão e criar preparação pegam antes de escolher PDFs (invariante 8): sem ela, uma preparação sendo criada ao mesmo tempo inseriria uma escolha apontando para a linha que esta transação apaga e quebraria na chave estrangeira. Depois, as sessões que têm questões desse PDF - e não as da disciplina toda -, porque responder, reportar e encerrar travam só a linha da sessão: é sob essa trava que as contagens do desfecho não leem uma escrita pela metade. Uma sessão concluída não está "em andamento" e é ajustada do mesmo jeito. A leitura dos quizzes vem **depois** da trava da disciplina, e não antes: uma sessão nasce sob essa trava, então uma leitura feita antes dela não veria a sessão recém-nascida e a deixaria para trás sem nenhuma questão, em andamento, bloqueando a disciplina (invariante 8).
+
+A última das quatro é a linha da preparação, e ela vem **antes** de apagar o PDF, não depois. O worker de questões ([Preparar sessão](#preparar-sessão-us-13)) percorre as duas na ordem oposta: trava a preparação e então grava a sessão, cujas `quiz_questions` apontam para questões dos PDFs escolhidos e tomam um *key share* de cada uma dessas linhas de `questions`. Chegar à preparação só depois da cascata deixaria esta transação segurando justamente essas linhas enquanto espera a linha que o worker segura, e o PostgreSQL encerra isso como `deadlock detected` - um 500 para quem não fez nada errado. Tomada antes, quem pegar a linha faz o outro esperar e depois ler o que ela deixou.
 
 ```mermaid
 sequenceDiagram
@@ -280,6 +282,7 @@ sequenceDiagram
     API->>DB: trava subjects (serializa com criar sessão e criar preparação)
     API->>DB: lê os quizzes com questões desse PDF
     API->>DB: trava esses quizzes (serializa com responder, reportar e encerrar)
+    API->>DB: trava quiz_preparations da disciplina (serializa com o worker de questões)
     API->>DB: apaga documents, e em cascata pages, questions, options, reports, quiz_questions que as apresentam e answers
     API->>DB: apaga quiz_preparation_documents desse PDF
     loop cada sessão que tinha questões desse PDF
@@ -295,7 +298,6 @@ sequenceDiagram
         end
     end
     opt preparação running sem nenhum PDF escolhido restante
-        API->>DB: trava quiz_preparations
         API->>DB: grava quiz_preparations (status failed)
         API->>DB: NOTIFY quiz_preparation.updated
     end

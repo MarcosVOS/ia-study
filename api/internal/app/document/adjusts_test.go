@@ -662,3 +662,129 @@ func TestDeleteDocumentLocksTheSubject(t *testing.T) {
 		t.Error("the PDF survived a deletion that answered no error")
 	}
 }
+
+// TestDeleteDocumentDoesNotDeadlockWithTheWorker is the race of AC 18 and AC 19 with the
+// two transactions overlapping instead of following one another, which C22 and C23 only
+// exercise in sequence.
+//
+// The worker of questions locks the preparation's row and then writes the session, whose
+// quiz_questions point at questions of the chosen PDFs - and that insert takes a key
+// share of each of those question rows. This deletion walks the two in the opposite
+// order: it deletes the PDF first, which takes those same question rows down the cascade,
+// and only then reaches the preparation. Overlapped, each holds what the other is waiting
+// for, and PostgreSQL ends it as `deadlock detected`, which is a 500 for a student who
+// did nothing wrong.
+func TestDeleteDocumentDoesNotDeadlockWithTheWorker(t *testing.T) {
+	e := newSessionEnv(t)
+	docID := e.document(t, "aula-01.pdf")
+	quizID := e.quiz(t, "in_progress")
+	questionRow := e.question(t, docID, quizID, 1, "")
+	prepID := e.preparation(t, "running", docID)
+	var questionID uuid.UUID
+	if err := e.pool.QueryRow(t.Context(),
+		`SELECT question_id FROM quiz_questions WHERE id = $1`, questionRow).Scan(&questionID); err != nil {
+		t.Fatal(err)
+	}
+
+	// The worker's transaction, as generation.go writes it: the preparation's row first.
+	worker, err := e.pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer worker.Rollback(context.Background())
+	if _, err := worker.Exec(t.Context(),
+		`SELECT 1 FROM quiz_preparations WHERE id = $1 FOR UPDATE`, prepID); err != nil {
+		t.Fatal(err)
+	}
+
+	waiting, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		done <- e.svc.Delete(waiting, e.userID, docID)
+	}()
+
+	// Then it writes the session. The key share this takes is what inserting a
+	// quiz_questions row pointing at that question takes, which is the step of
+	// CreateQuiz that meets the deletion.
+	time.Sleep(300 * time.Millisecond)
+	if _, err := worker.Exec(t.Context(),
+		`SELECT 1 FROM questions WHERE id = $1 FOR KEY SHARE`, questionID); err != nil {
+		t.Fatalf("the worker's write of the session failed against the deletion: %v", err)
+	}
+	if err := worker.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := <-done; err != nil {
+		t.Fatalf("delete: %v, want no error: the two transactions have to serialise, not deadlock", err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM documents WHERE id = $1`, docID); n != 0 {
+		t.Error("the PDF survived a deletion that answered no error")
+	}
+}
+
+// TestDeleteDocumentReadsTheSessionsUnderTheSubjectLock is the other half of why the
+// subject's row is taken first: not only before the other locks, but before the read
+// that decides which sessions get adjusted.
+//
+// A session is born under that same lock - the worker of questions writes it in the
+// transaction that holds the subject through quiz.Service.Prepare's invariant - so a
+// deletion that read the sessions before taking the lock would never see it, and would
+// leave it behind with every question gone: a session `in_progress` holding the subject
+// with nothing in it, which is invariant 8 broken and the disciplina blocked for good.
+func TestDeleteDocumentReadsTheSessionsUnderTheSubjectLock(t *testing.T) {
+	e := newSessionEnv(t)
+	docID := e.document(t, "aula-01.pdf")
+
+	tx, err := e.pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(context.Background())
+	if _, err := tx.Exec(t.Context(),
+		`SELECT 1 FROM subjects WHERE id = $1 FOR UPDATE`, e.subjectID); err != nil {
+		t.Fatal(err)
+	}
+
+	waiting, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		done <- e.svc.Delete(waiting, e.userID, docID)
+	}()
+
+	// Under the lock the deletion is waiting for, a session of this PDF is written whole,
+	// the way the worker of questions writes one (invariant 9).
+	time.Sleep(300 * time.Millisecond)
+	quizID := uuid.NewV7()
+	if _, err := tx.Exec(t.Context(), `INSERT INTO quizzes (id, subject_id, kind, status, requested_count)
+		VALUES ($1, $2, 'new', 'in_progress', 5)`, quizID, e.subjectID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(t.Context(), `WITH q AS (
+		INSERT INTO questions (id, document_id, statement, explanation, cited_page_number)
+		VALUES (gen_random_uuid(), $1, 'Pergunta?', 'Porque sim.', 1) RETURNING id)
+		INSERT INTO quiz_questions (id, quiz_id, question_id, position)
+		SELECT gen_random_uuid(), $2, q.id, 1 FROM q`, docID, quizID); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := <-done; err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	// The deletion read the sessions after it had the lock, so this one was adjusted:
+	// nothing of it is left, and the subject is free for the next one.
+	if n := e.count(t, `SELECT count(*) FROM quizzes WHERE id = $1`, quizID); n != 0 {
+		t.Errorf("the session born under the lock was left behind with %d question(s): the sessions were read before the lock",
+			e.count(t, `SELECT count(*) FROM quiz_questions WHERE quiz_id = $1`, quizID))
+	}
+	if n := e.count(t,
+		`SELECT count(*) FROM quizzes WHERE subject_id = $1 AND status = 'in_progress'`,
+		e.subjectID); n != 0 {
+		t.Errorf("%d session(s) in progress still hold the subject (invariant 8)", n)
+	}
+}

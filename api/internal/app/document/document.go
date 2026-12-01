@@ -188,6 +188,12 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 		if err := quizzes.LockQuizzes(ctx, affected); err != nil {
 			return err
 		}
+		// The preparation's row last of the three and still before the delete, because
+		// the worker of questions walks these two in the opposite order (door 5).
+		prep, preparing, err := lockPreparation(ctx, quizzes, doc.SubjectID)
+		if err != nil {
+			return err
+		}
 
 		// Whoever removes the row is the one that succeeds, and every way there is no
 		// row to remove - another student's, nobody's, or one a request that got there
@@ -207,8 +213,10 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 				return err
 			}
 		}
-		if err := failPreparationWithoutDocuments(ctx, quizzes, doc.SubjectID); err != nil {
-			return err
+		if preparing {
+			if err := failPreparation(ctx, quizzes, prep); err != nil {
+				return err
+			}
 		}
 		// Last, and inside this transaction: an object is only ever removed when its
 		// rows are gone for good, which is the order ADR-0007 fixed.
@@ -244,37 +252,45 @@ func adjustQuiz(ctx context.Context, quizzes app.Quizzes, quizID uuid.UUID) erro
 	return err
 }
 
-// failPreparationWithoutDocuments leaves the subject's preparation failed when the
-// deletion took the last PDF it had chosen, and tells the open tabs. A preparation with
-// no material left cannot produce a session, and saying so is what stops a student
-// waiting on T-08 for a generation that has nothing to generate from (US-12, RF-22).
+// lockPreparation takes the row of the subject's preparation, before anything of the
+// PDF is deleted, and answers it with the status that row holds.
 //
-// The preparation's own row is locked before its status is read: the worker of questions
-// takes that same lock for the transaction that writes its result, so the status this
-// writes is the one that transaction reads, and it writes no session over it.
-func failPreparationWithoutDocuments(ctx context.Context, quizzes app.Quizzes, subjectID uuid.UUID) error {
-	// The first read is only for the id, which is what the lock needs; the status that
-	// decides comes from the locked row.
+// The position is door 5, and it is the order the worker of questions walks: that worker
+// locks this same row and then writes a session whose quiz_questions point at questions
+// of the PDFs still chosen, which takes a key share of each of those question rows.
+// Reaching this row only after the cascade would leave this transaction holding exactly
+// those question rows while it waits for the row the worker holds, and PostgreSQL ends
+// that as `deadlock detected` - a 500 for a student who did nothing wrong. Taken first,
+// whichever transaction gets the row makes the other wait and then read what it left.
+//
+// The read before the lock is only for the id, which is what the lock needs; the status
+// that decides comes from the locked row.
+func lockPreparation(ctx context.Context, quizzes app.Quizzes, subjectID uuid.UUID) (quiz.Preparation, bool, error) {
 	prep, found, err := quizzes.FindPreparation(ctx, subjectID)
 	if err != nil || !found {
-		return err
+		return quiz.Preparation{}, false, err
 	}
-	locked, found, err := quizzes.LockPreparation(ctx, prep.ID)
-	if err != nil || !found {
-		return err
-	}
-	if locked.Status != quiz.Running {
+	return quizzes.LockPreparation(ctx, prep.ID)
+}
+
+// failPreparation leaves the preparation failed when the deletion took the last PDF it
+// had chosen, and tells the open tabs. A preparation with no material left cannot
+// produce a session, and saying so is what stops a student waiting on T-08 for a
+// generation that has nothing to generate from (US-12, RF-22). prep carries the status
+// of the row lockPreparation already holds, so the worker writes no session over it.
+func failPreparation(ctx context.Context, quizzes app.Quizzes, prep quiz.Preparation) error {
+	if prep.Status != quiz.Running {
 		return nil
 	}
-	chosen, err := quizzes.PreparationDocumentIDs(ctx, locked.ID)
+	chosen, err := quizzes.PreparationDocumentIDs(ctx, prep.ID)
 	if err != nil || len(chosen) > 0 {
 		return err
 	}
-	if err := quizzes.SetPreparationStatus(ctx, locked.ID, quiz.Failed); err != nil {
+	if err := quizzes.SetPreparationStatus(ctx, prep.ID, quiz.Failed); err != nil {
 		return err
 	}
 	// In this transaction, so a deletion that rolls back notifies nobody (ADR-0018).
-	return quizzes.NotifyPreparationUpdated(ctx, subjectID)
+	return quizzes.NotifyPreparationUpdated(ctx, prep.SubjectID)
 }
 
 // RemoveObject deletes the object of a PDF whose rows are already gone. A key that is
