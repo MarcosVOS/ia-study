@@ -347,6 +347,34 @@ type Quizzes interface {
 	// quiz.ErrReportExists, which the unique column decides, so two reports racing each
 	// other answer the same as a second request (invariant 17, door 1).
 	CreateReport(ctx context.Context, r quiz.Report) error
+
+	// The read of the history (item 0022).
+
+	// ListQuizzes answers one page of a subject's sessions, newest first, as T-11
+	// lists them. The page is scoped to the owner, so a subject of another student
+	// answers no row (RF-39).
+	ListQuizzes(ctx context.Context, p QuizPage) ([]QuizSummaryRow, error)
+}
+
+// QuizPage asks for one page of a subject's sessions (ADR-0014).
+type QuizPage struct {
+	UserID    uuid.UUID
+	SubjectID uuid.UUID
+	// AfterCreatedAt and AfterID are the keyset position of the last session of the
+	// previous page. The zero time means the first page, which the repository reads as
+	// a position after every row.
+	AfterCreatedAt time.Time
+	AfterID        uuid.UUID
+	Limit          int
+}
+
+// QuizSummaryRow is one session of the history: what T-11 shows of it, and never its
+// questions. The two counts leave the reported questions out, and the answers to them
+// with them (RF-36).
+type QuizSummaryRow struct {
+	Quiz          quiz.Quiz
+	AnsweredCount int
+	CorrectCount  int
 }
 
 // QuizDetailRow is one session as T-09, T-10 and T-12 read it.

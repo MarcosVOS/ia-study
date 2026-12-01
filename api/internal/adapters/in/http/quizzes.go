@@ -10,13 +10,53 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/MarcosVOS/ia-study/api/internal/app"
+	appquiz "github.com/MarcosVOS/ia-study/api/internal/app/quiz"
 	"github.com/MarcosVOS/ia-study/api/internal/domain/quiz"
+	"github.com/MarcosVOS/ia-study/api/internal/domain/subject"
 )
 
 // ReportMetric is the early signal of the PRD on the panel: how many questions are
 // reported, by motive (ADR-0015). The proportion itself is read from the database, by
 // scripts/early-signal.sql.
 const ReportMetric = "quiz.question.report"
+
+// ListQuizzes answers one page of the subject's sessions, which is the history of T-11
+// (US-19, ADR-0014).
+func (s *server) ListQuizzes(ctx context.Context, req ListQuizzesRequestObject) (ListQuizzesResponseObject, error) {
+	// Absent is the default page size; only here can an absent limit be told from zero.
+	limit := appquiz.DefaultLimit
+	if req.Params.Limit != nil {
+		limit = *req.Params.Limit
+	}
+	page, err := s.quizzes.History(ctx, currentUserID(ctx), uuid.UUID(req.SubjectId),
+		derefCursor(req.Params.Cursor), limit)
+	switch {
+	case errors.Is(err, appquiz.ErrInvalidCursor):
+		return ListQuizzes400ApplicationProblemPlusJSONResponse{
+			ProblemApplicationProblemPlusJSONResponse(newProblem(ctx, InvalidCursor, "", nil)),
+		}, nil
+	case errors.Is(err, subject.ErrNotFound):
+		return ListQuizzes404ApplicationProblemPlusJSONResponse(newProblem(ctx, NotFound, "", nil)), nil
+	case err != nil:
+		return nil, err
+	}
+	items := make([]QuizSummary, len(page.Items))
+	for i, row := range page.Items {
+		items[i] = QuizSummary{
+			Id:            openapi_types.UUID(row.Quiz.ID),
+			Kind:          QuizSummaryKind(row.Quiz.Kind),
+			Status:        QuizSummaryStatus(row.Quiz.Status),
+			CreatedAt:     row.Quiz.CreatedAt,
+			AnsweredCount: row.AnsweredCount,
+			CorrectCount:  row.CorrectCount,
+		}
+	}
+	body := QuizList{Items: items}
+	if page.NextCursor != "" {
+		body.NextCursor = &page.NextCursor
+	}
+	return ListQuizzes200JSONResponse(body), nil
+}
 
 // GetQuiz answers the session with its questions, which T-09 opens on and T-10 and T-12
 // read. The key and the explanation of a question with no answer never leave here, so a
