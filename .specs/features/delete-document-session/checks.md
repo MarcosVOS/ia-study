@@ -170,7 +170,8 @@ Proof: `npx --yes @redocly/cli@2.71.0 lint openapi.yaml`
 | estados da preparação depois da deleção (3) | `running` sem PDF -> `failed` C20 · `running` com PDF -> `running` C21 · `failed` ou `exhausted` perde o PDF da escolha C19 | - |
 | one-way doors (4) | door 1 C7 e C13 · door 2 C3 e C24 · door 3 C9 e C10 · door 4 C7 | - |
 | corridas que esta transação serializa (3) | responder a mesma sessão C17 · criar preparação na mesma disciplina C24 · a geração do worker C22 e C23 | - |
-| passos da transação cuja posição é fixada (5) | a trava da disciplina C24 · a leitura das sessões, depois dela, C33 · a trava das sessões C17 · a trava da preparação, antes da deleção, C32 · a deleção em si, depois das três, C17 e C24, cada um por um proof que falha quando o passo é movido além do seguinte | - |
+| pares da ordem das quatro travas (6) | disciplina antes das sessões C24 · disciplina antes da preparação C24 · disciplina antes da deleção C24 · sessões antes da preparação C17 · sessões antes da deleção C17 · preparação antes da deleção C32, cada um por um mutante que move o passo além do seguinte e morre | - |
+| a leitura das sessões, cuja posição também é fixada (1) | depois da trava da disciplina C33 | - |
 | corridas com o worker de questões (3) | em sequência, a sessão nasce sem as questões do PDF C22 · em sequência, a preparação fica failed e nenhuma sessão nasce C23 · sobrepostas, sem deadlock C32 | - |
 | camadas de cada decisão da deleção (3) | o desfecho da sessão: borda C1, própria camada C7 · a renumeração: caso de uso C9, consulta C9 (`TestRenumberQuizQuestions`), esquema C10 · a preparação sem PDF: caso de uso C20, worker C23 | - |
 | composição dos estados novos (2 telas) | T-06: regiões do bloco C25 (`regions`) · T-08: marca, título e a coluna das saídas C27 (`regions` por dentro e por fora) | - |

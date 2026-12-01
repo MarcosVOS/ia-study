@@ -532,6 +532,9 @@ func TestDeleteDocumentLocksTheSession(t *testing.T) {
 	quizID := e.quiz(t, "in_progress")
 	first := e.question(t, kept, quizID, 1, "")
 	leaving := e.question(t, gone, quizID, 2, "")
+	// A preparation over the PDF that stays, so the sixth pair of the lock order has
+	// something to probe. It keeps a chosen PDF, so this deletion leaves it running.
+	prepID := e.preparation(t, "running", kept)
 
 	tx, err := e.pool.Begin(t.Context())
 	if err != nil {
@@ -567,6 +570,12 @@ func TestDeleteDocumentLocksTheSession(t *testing.T) {
 	if _, err := tx.Exec(t.Context(),
 		`SELECT 1 FROM documents WHERE id = $1 FOR UPDATE NOWAIT`, gone); err != nil {
 		t.Fatalf("the PDF's row is already locked while the deletion waits for the session, so it deleted before locking: %v", err)
+	}
+	// And before the preparation's row, which is the one pair of the six that nothing
+	// else reaches: the deletion takes the sessions and only then the preparation.
+	if _, err := tx.Exec(t.Context(),
+		`SELECT 1 FROM quiz_preparations WHERE id = $1 FOR UPDATE NOWAIT`, prepID); err != nil {
+		t.Fatalf("the preparation's row is already locked while the deletion waits for the session, so it took that lock first: %v", err)
 	}
 	// Two answers, and the second is the one the race of AC 13 is about: a question of
 	// the PDF being deleted, answered under this lock. Swapping the two steps above
