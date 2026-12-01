@@ -590,6 +590,8 @@ func TestDeleteDocumentLocksTheSession(t *testing.T) {
 func TestDeleteDocumentLocksTheSubject(t *testing.T) {
 	e := newSessionEnv(t)
 	docID := e.document(t, "aula-01.pdf")
+	quizID := e.quiz(t, "in_progress")
+	e.question(t, docID, quizID, 1, "")
 
 	tx, err := e.pool.Begin(t.Context())
 	if err != nil {
@@ -613,6 +615,27 @@ func TestDeleteDocumentLocksTheSubject(t *testing.T) {
 	if n := e.count(t, `SELECT count(*) FROM documents WHERE id = $1`, docID); n != 1 {
 		t.Fatal("the PDF was deleted while the subject's row was held by another transaction")
 	}
+
+	// And it is waiting on the subject's row *before* any other lock, which is the order
+	// door 2 is about and not merely that a lock exists somewhere. Probed from the
+	// transaction that holds the subject: NOWAIT fails with 55P03 on a row the deletion
+	// has already taken, so each of these succeeding says the deletion has not reached
+	// that row yet. Without them the proof passes with the lock moved anywhere later,
+	// and two of those orders reintroduce the deadlock with Prepare that door 2 exists
+	// to prevent.
+	for _, probe := range []struct {
+		what, sql string
+		arg       uuid.UUID
+	}{
+		{"the PDF's own row", `SELECT 1 FROM documents WHERE id = $1 FOR UPDATE NOWAIT`, docID},
+		{"the session it holds", `SELECT 1 FROM quizzes WHERE id = $1 FOR UPDATE NOWAIT`, quizID},
+	} {
+		if _, err := tx.Exec(t.Context(), probe.sql, probe.arg); err != nil {
+			t.Fatalf("%s is already locked while the deletion waits for the subject, so it took that lock first: %v",
+				probe.what, err)
+		}
+	}
+
 	if err := tx.Commit(t.Context()); err != nil {
 		t.Fatal(err)
 	}
