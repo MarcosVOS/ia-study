@@ -120,14 +120,17 @@ it('T-10 says the student got them all right', async () => {
 	expect(action.getAttribute('href')).toBe(`/disciplinas/${subjectId}/nova-sessao`);
 });
 
-it('T-10 leaves the two ways out for items 0022 and 0023', async () => {
+it('T-10 opens the answers of the session', async () => {
 	stubFetch(json(200, quiz([question(1, 'wrong')])));
 	render(Page);
 	await screen.findByText(/acertos nas questões respondidas/);
 
-	// M-07 e T-12 chegam depois; até lá as saídas aparecem desabilitadas.
+	// "Ver respostas" leva a T-12 desta sessão, e avisa de onde o aluno veio para o "<"
+	// de lá voltar para cá. M-07 chega com o item 0023, e até lá fica desabilitada.
+	expect(screen.getByRole('link', { name: 'Ver respostas' }).getAttribute('href')).toBe(
+		`/sessoes/${quizId}/respostas?de=resultado`
+	);
 	expect((screen.getByRole('button', { name: /Refazer as que errei/ }) as HTMLButtonElement).disabled).toBe(true);
-	expect((screen.getByRole('button', { name: 'Ver respostas' }) as HTMLButtonElement).disabled).toBe(true);
 	expect(screen.getByRole('link', { name: 'Voltar à disciplina' }).getAttribute('href')).toBe(
 		`/disciplinas/${subjectId}`
 	);

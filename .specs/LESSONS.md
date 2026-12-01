@@ -270,6 +270,30 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: verification.md G1 - report-question round 1 (web-components)
 - last seen: 2026-11-30T19:34:39Z
 
+### L-044 - Build a fixture row that satisfies every conjunct but the one under test, or a filter's later condition is never exercised
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-history
+- evidence: web/src/routes/(app)/sessoes/[quiz_id]/respostas/page.test.ts:20 (C27) (web)
+- last seen: 2026-12-01T11:00:40Z
+
+### L-045 - Render an indicator the frame draws as an element a selector can reach, never as a CSS ::after, or no check can assert it
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-history
+- evidence: web/src/routes/(app)/disciplinas/[subject_id]/historico/+page.svelte:173 (C15) (web)
+- last seen: 2026-12-01T11:00:47Z
+
+### L-046 - Check which tags the arrangement helper sweeps before trusting its exact match, because an element outside that set passes unseen
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-history
+- evidence: web/src/lib/testing/arrangement.ts:6 (C23) (web)
+- last seen: 2026-12-01T11:00:52Z
+
+### L-047 - Assert a screen's regions with the regions helper whenever the frame draws a row as two side-by-side areas, because a flat arrangement cannot tell them from a stack
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `web` · harmful: 0
+- features: quiz-history
+- evidence: web/src/routes/(app)/disciplinas/[subject_id]/historico/page.test.ts:60 (C14) (web)
+- last seen: 2026-12-01T11:00:56Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

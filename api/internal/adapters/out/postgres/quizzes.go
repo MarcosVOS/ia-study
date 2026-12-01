@@ -230,6 +230,40 @@ func (r quizzes) NotifyPreparationUpdated(ctx context.Context, subjectID uuid.UU
 	return r.q.NotifyQuizPreparationUpdated(ctx, pgUUID(subjectID))
 }
 
+func (r quizzes) ListQuizzes(ctx context.Context, p app.QuizPage) ([]app.QuizSummaryRow, error) {
+	// The first page has no position, and the statement compares against one: infinity
+	// sits after every row, so the same statement serves the first page and the rest.
+	after := pgtype.Timestamptz{Time: p.AfterCreatedAt, Valid: true}
+	if p.AfterCreatedAt.IsZero() {
+		after = pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true}
+	}
+	rows, err := r.q.ListQuizzes(ctx, db.ListQuizzesParams{
+		UserID:         pgUUID(p.UserID),
+		SubjectID:      pgUUID(p.SubjectID),
+		AfterCreatedAt: after,
+		AfterID:        pgUUID(p.AfterID),
+		PageLimit:      int32(p.Limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]app.QuizSummaryRow, len(rows))
+	for i, row := range rows {
+		out[i] = app.QuizSummaryRow{
+			Quiz: quiz.Quiz{
+				ID:        row.ID.Bytes,
+				SubjectID: p.SubjectID,
+				Kind:      quiz.Kind(row.Kind),
+				Status:    quiz.Status(row.Status),
+				CreatedAt: row.CreatedAt.Time,
+			},
+			AnsweredCount: int(row.AnsweredCount),
+			CorrectCount:  int(row.CorrectCount),
+		}
+	}
+	return out, nil
+}
+
 // The four AI columns move together and only a new session carries them (door 4), so
 // each is written as null unless the generation called a provider.
 func text(v string, spent bool) pgtype.Text {

@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 44,
+  "next_id": 48,
   "lessons": [
     {
       "id": "L-001",
@@ -787,6 +787,78 @@
       ],
       "created": "2026-11-30T19:34:39Z",
       "last_seen": "2026-11-30T19:34:39Z"
+    },
+    {
+      "id": "L-044",
+      "key": "surviving_mutant::build a fixture row that satisfies every conjunct but the one under test or a filter s later condition is never exercised",
+      "text": "Build a fixture row that satisfies every conjunct but the one under test, or a filter's later condition is never exercised",
+      "signal": "surviving_mutant",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "quiz-history"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "web/src/routes/(app)/sessoes/[quiz_id]/respostas/page.test.ts:20 (C27) (web)"
+      ],
+      "created": "2026-12-01T11:00:40Z",
+      "last_seen": "2026-12-01T11:00:40Z"
+    },
+    {
+      "id": "L-045",
+      "key": "ac_gap::render an indicator the frame draws as an element a selector can reach never as a css after or no check can assert it",
+      "text": "Render an indicator the frame draws as an element a selector can reach, never as a CSS ::after, or no check can assert it",
+      "signal": "ac_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "quiz-history"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "web/src/routes/(app)/disciplinas/[subject_id]/historico/+page.svelte:173 (C15) (web)"
+      ],
+      "created": "2026-12-01T11:00:47Z",
+      "last_seen": "2026-12-01T11:00:47Z"
+    },
+    {
+      "id": "L-046",
+      "key": "ac_gap::check which tags the arrangement helper sweeps before trusting its exact match because an element outside that set passes unseen",
+      "text": "Check which tags the arrangement helper sweeps before trusting its exact match, because an element outside that set passes unseen",
+      "signal": "ac_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "quiz-history"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "web/src/lib/testing/arrangement.ts:6 (C23) (web)"
+      ],
+      "created": "2026-12-01T11:00:52Z",
+      "last_seen": "2026-12-01T11:00:52Z"
+    },
+    {
+      "id": "L-047",
+      "key": "ac_gap::assert a screen s regions with the regions helper whenever the frame draws a row as two side by side areas because a flat arrangement cannot tell them from a stack",
+      "text": "Assert a screen's regions with the regions helper whenever the frame draws a row as two side-by-side areas, because a flat arrangement cannot tell them from a stack",
+      "signal": "ac_gap",
+      "scope": "web",
+      "status": "candidate",
+      "features": [
+        "quiz-history"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "web/src/routes/(app)/disciplinas/[subject_id]/historico/page.test.ts:60 (C14) (web)"
+      ],
+      "created": "2026-12-01T11:00:56Z",
+      "last_seen": "2026-12-01T11:00:56Z"
     }
   ]
 }

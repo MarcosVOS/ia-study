@@ -124,8 +124,12 @@
 						<img src={plus} data-icon="plus" alt="" width="16" height="16" aria-hidden="true" />Nova sessão</a
 					>
 				{/if}
-				<!-- T-12 chega com o item 0022. -->
-				<button class="button button-secondary" type="button" disabled>Ver respostas</button>
+				<!-- T-12, com de=resultado para o "<" de lá voltar para esta tela. -->
+				<a
+					class="button button-secondary"
+					href="{resolve('/(app)/sessoes/[quiz_id]/respostas', { quiz_id: id })}?de=resultado"
+					>Ver respostas</a
+				>
 				<a
 					class="button button-ghost"
 					href={resolve('/(app)/disciplinas/[subject_id]', { subject_id: quiz!.subject.id })}

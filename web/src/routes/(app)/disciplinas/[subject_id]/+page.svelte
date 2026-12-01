@@ -534,6 +534,13 @@
 						>
 					{/if}
 				</div>
+				<!-- A entrada do histórico, que o item 0022 passou a ter para onde levar. -->
+				<a
+					class="history-link"
+					href={resolve('/(app)/disciplinas/[subject_id]/historico', { subject_id: id })}
+				>
+					Histórico de sessões
+				</a>
 			</section>
 		{/if}
 
@@ -783,6 +790,15 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-3);
+	}
+
+	/* "Histórico de sessões >" sob as ações de praticar (frame 9:334). */
+	.history-link {
+		align-self: flex-start;
+	}
+
+	.history-link::after {
+		content: ' ›';
 	}
 
 	.documents {

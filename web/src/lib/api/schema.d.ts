@@ -391,6 +391,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/subjects/{subject_id}/quizzes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the sessions of a subject
+         * @description The history of the subject (US-19): its sessions from the most recent to the
+         *     oldest, paginated by cursor (ADR-0014). Each one carries what T-11 shows -
+         *     the date, the kind, the status and how many questions were answered and got
+         *     right - and never its questions, which the detail route answers.
+         *
+         *     answered_count and correct_count leave the reported questions out, and the
+         *     answer to a reported question with them: a reported question counts for
+         *     nothing (RF-36). A subject with no session answers an empty list, and a
+         *     subject of another student answers 404 not_found (RF-39, RNF-18).
+         */
+        get: operations["listQuizzes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quizzes/{quiz_id}": {
         parameters: {
             query?: never;
@@ -655,6 +685,35 @@ export interface components {
              *     own (invariant 15).
              */
             option_id: string;
+        };
+        /**
+         * @description One session without its questions, which is how the history of T-11 reads it
+         *     (docs/api-map.md#recursos).
+         */
+        QuizSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "new" | "retry";
+            /** @enum {string} */
+            status: "in_progress" | "completed";
+            /**
+             * Format: date-time
+             * @description When the session started, which is the date T-11 shows and the order of the list (RF-19).
+             */
+            created_at: string;
+            /**
+             * @description The questions answered, leaving out the reported ones: the answer to a
+             *     reported question does not count (RF-36).
+             */
+            answered_count: number;
+            /** @description The answers that were right, the reported questions left out. */
+            correct_count: number;
+        };
+        QuizList: {
+            items: components["schemas"]["QuizSummary"][];
+            /** @description Cursor of the next page, null on the last one. */
+            next_cursor: string | null;
         };
         /**
          * @description One session with its questions, which T-09, T-10 and T-12 all read
@@ -1454,6 +1513,45 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    listQuizzes: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Opaque cursor of the next page, as the previous answer's next_cursor
+                 *     (ADR-0014). Absent on the first page. A cursor that does not match the
+                 *     request's own q answers 400 invalid_cursor.
+                 */
+                cursor?: components["parameters"]["Cursor"];
+                /**
+                 * @description Items per page. A value outside 1..100 is clamped to the nearest bound
+                 *     rather than refused, so the range is not declared as a constraint: there
+                 *     is no FieldErrorCode for a range, and ADR-0014 states 100 as a maximum
+                 *     and not as an error.
+                 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                subject_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the subject's sessions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getQuiz: {
