@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 44,
+  "next_id": 52,
   "lessons": [
     {
       "id": "L-001",
@@ -787,6 +787,151 @@
       ],
       "created": "2026-11-30T19:34:39Z",
       "last_seen": "2026-11-30T19:34:39Z"
+    },
+    {
+      "id": "L-044",
+      "key": "surviving_mutant::assert a screen state s regions as well as its flat arrangement because lifting elements out of their layout column keeps the document order and passes every copy and order test",
+      "text": "Assert a screen state's regions() as well as its flat arrangement(), because lifting elements out of their layout column keeps the document order and passes every copy and order test",
+      "signal": "surviving_mutant",
+      "scope": "web-screens",
+      "status": "candidate",
+      "features": [
+        "delete-document-session"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "web/src/routes/(app)/disciplinas/[subject_id]/preparando/page.test.ts:249 (web-screens)"
+      ],
+      "created": "2026-12-01T11:10:07Z",
+      "last_seen": "2026-12-01T11:10:07Z"
+    },
+    {
+      "id": "L-045",
+      "key": "ac_gap::give a check whose claim names an http status or response shape a proof that crosses the http boundary because a test asserting only the domain error settles the mapping nobody ran",
+      "text": "Give a check whose claim names an HTTP status or response shape a proof that crosses the HTTP boundary, because a test asserting only the domain error settles the mapping nobody ran",
+      "signal": "ac_gap",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "delete-document-session"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C24 api/internal/app/quiz/quiz_test.go:340 (api)",
+        "C15 api/internal/app/document/adjusts_test.go:378 (api)"
+      ],
+      "created": "2026-12-01T11:10:12Z",
+      "last_seen": "2026-12-01T11:10:12Z"
+    },
+    {
+      "id": "L-046",
+      "key": "surviving_mutant::prove a lock order claim with a test that holds the lock in one transaction and asserts the second waits because a two goroutine race test cannot hit a microsecond window and passes without the lock",
+      "text": "Prove a lock-order claim with a test that holds the lock in one transaction and asserts the second waits, because a two-goroutine race test cannot hit a microsecond window and passes without the lock",
+      "signal": "surviving_mutant",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "delete-document-session"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C24 api/internal/app/document/document.go:181 LockSubject removed, TestDeleteDocumentRacesAPreparation and TestPrepareRacesADocumentDeletion stay green (api)"
+      ],
+      "created": "2026-12-01T11:30:44Z",
+      "last_seen": "2026-12-01T11:30:44Z"
+    },
+    {
+      "id": "L-047",
+      "key": "surviving_mutant::pin the order of a lock sequence by probing from the holding transaction that the waiter has not yet taken the later locks nowait because a proof that only sees the final outcome passes with the lock moved",
+      "text": "Pin the order of a lock sequence by probing from the holding transaction that the waiter has not yet taken the later locks (NOWAIT), because a proof that only sees the final outcome passes with the lock moved",
+      "signal": "surviving_mutant",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "delete-document-session"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "C24 api/internal/app/document/adjusts_test.go:590 LockSubject moved after Documents().Delete, TestDeleteDocumentLocksTheSubject stays green (api)"
+      ],
+      "created": "2026-12-01T11:52:31Z",
+      "last_seen": "2026-12-01T11:52:31Z"
+    },
+    {
+      "id": "L-048",
+      "key": "surviving_mutant::pin every lock in a sequence by moving each one past its successors and requiring a proof to fail per move because a probe on one lock leaves the order of the others free",
+      "text": "Pin every lock in a sequence by moving each one past its successors and requiring a proof to fail per move, because a probe on one lock leaves the order of the others free",
+      "signal": "surviving_mutant",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "delete-document-session"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "door 2 api/internal/app/document/document.go:188 LockQuizzes moved after Documents().Delete, both lock proofs stay green and a concurrent answer deadlocks 40P01 (api)"
+      ],
+      "created": "2026-12-01T12:03:40Z",
+      "last_seen": "2026-12-01T12:03:40Z"
+    },
+    {
+      "id": "L-049",
+      "key": "surviving_mutant::list every step of a locking transaction reads included and pin the position of each against the lock that protects it because a read before the lock is a lock order freedom no lock probe sees",
+      "text": "List every step of a locking transaction, reads included, and pin the position of each against the lock that protects it, because a read before the lock is a lock-order freedom no lock probe sees",
+      "signal": "surviving_mutant",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "delete-document-session"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "door 2 api/internal/app/document/document.go:184 QuizzesOfDocument read before LockSubject, both lock proofs stay green and a session created under the subject lock is left empty in_progress (api)"
+      ],
+      "created": "2026-12-01T12:46:55Z",
+      "last_seen": "2026-12-01T12:46:55Z"
+    },
+    {
+      "id": "L-050",
+      "key": "spec_deviation::check the lock order the design prescribes against every other transaction that locks the same rows because a prescribed order that inverts the worker s order deadlocks and no sequential test sees it",
+      "text": "Check the lock order the design prescribes against every other transaction that locks the same rows, because a prescribed order that inverts the worker's order deadlocks and no sequential test sees it",
+      "signal": "spec_deviation",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "delete-document-session"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "G8 api/internal/app/document/document.go:262 LockPreparation after Documents().Delete deadlocks 40P01 with generation.go:261 (api)"
+      ],
+      "created": "2026-12-01T12:46:55Z",
+      "last_seen": "2026-12-01T12:46:55Z"
+    },
+    {
+      "id": "L-051",
+      "key": "ac_gap::count the foreign key key share an insert takes on its parent row as a lock when proving a transaction deadlock free because a for update held on the parent conflicts with it and one interleaving does not cover the other paths",
+      "text": "Count the foreign-key key share an insert takes on its parent row as a lock when proving a transaction deadlock-free, because a FOR UPDATE held on the parent conflicts with it and one interleaving does not cover the other paths",
+      "signal": "ac_gap",
+      "scope": "api",
+      "status": "candidate",
+      "features": [
+        "delete-document-session"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "G9 api/internal/app/document/document.go:181 FOR UPDATE on subjects vs generation.go:261 INSERT INTO quizzes FOR KEY SHARE, 40P01 at b45b267; C32 proves only the questions path (api)"
+      ],
+      "created": "2026-12-01T13:15:01Z",
+      "last_seen": "2026-12-01T13:15:01Z"
     }
   ]
 }
