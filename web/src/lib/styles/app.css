@@ -462,6 +462,20 @@ a:hover {
 	background: var(--color-bg-warning-subtle);
 	color: var(--color-text-warning);
 }
+/* The three tones the history of T-11 uses (frame 16:1012): the kind of a session is
+   neutral, a session still open carries the accent, and a finished one the success. */
+.badge-neutral {
+	background: var(--color-bg-subtle);
+	color: var(--color-text-secondary);
+}
+.badge-accent {
+	background: var(--color-bg-accent-subtle);
+	color: var(--color-text-accent);
+}
+.badge-success {
+	background: var(--color-bg-success-subtle);
+	color: var(--color-text-success);
+}
 
 /* The ring is inset, because the row touches the edges of the card that clips it. */
 .row-link:focus-visible {
