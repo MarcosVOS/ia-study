@@ -537,6 +537,10 @@ func TestDeleteDocumentLocksTheSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Rolled back whatever happens: an assertion below that fails leaves this
+	// transaction holding a connection, and the pool's own cleanup then waits for it
+	// until the package times out, where the message that failed is lost.
+	defer tx.Rollback(context.Background())
 	if _, err := tx.Exec(t.Context(), `SELECT 1 FROM quizzes WHERE id = $1 FOR UPDATE`, quizID); err != nil {
 		t.Fatal(err)
 	}
@@ -591,6 +595,8 @@ func TestDeleteDocumentLocksTheSubject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Rolled back whatever happens, for the reason the session's proof gives above.
+	defer tx.Rollback(context.Background())
 	if _, err := tx.Exec(t.Context(),
 		`SELECT 1 FROM subjects WHERE id = $1 FOR UPDATE`, e.subjectID); err != nil {
 		t.Fatal(err)
