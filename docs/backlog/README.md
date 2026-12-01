@@ -28,7 +28,7 @@ O número é a ordem. Um item só começa quando os itens de "Depende de" estão
 | 0018 | [Responder questão e ver explicação](0018-responder-questao.md) | 2 | US-14, US-15 | [x] |
 | 0019 | [Retomar e encerrar sessão](0019-retomar-e-encerrar-sessao.md) | 2 | US-16, US-17 | [x] |
 | 0020 | [Reportar questão](0020-reportar-questao.md) | 2 | US-18 | [x] |
-| 0021 | [Apagar PDF com sessão em andamento](0021-apagar-pdf-com-sessao-em-andamento.md) | 2 | US-12 (resto) | [ ] |
+| 0021 | [Apagar PDF com sessão em andamento](0021-apagar-pdf-com-sessao-em-andamento.md) | 2 | US-12 (resto) | [x] |
 | 0022 | [Histórico](0022-historico.md) | 3 | US-19 | [ ] |
 | 0023 | [Refazer as que errei](0023-refazer-as-que-errei.md) | 3 | US-20 | [ ] |
 | 0024 | [Teste de carga no DEV](0024-teste-de-carga.md) | 4 | — | [ ] |
