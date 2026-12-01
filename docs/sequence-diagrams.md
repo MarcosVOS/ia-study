@@ -264,6 +264,8 @@ O aviso chega ao front-end pelo [canal de eventos](#canal-de-eventos-adr-0018).
 
 A operação que mexe em mais tabelas. Tudo no banco é uma transação: o PDF some junto com o ajuste da sessão em andamento, da sessão concluída e da preparação que o usavam.
 
+A ordem das travas é o que cada uma serializa. A linha da disciplina vem primeiro, porque é a trava que criar sessão e criar preparação pegam antes de escolher PDFs (invariante 8): sem ela, uma preparação sendo criada ao mesmo tempo inseriria uma escolha apontando para a linha que esta transação apaga e quebraria na chave estrangeira. Depois, as sessões que têm questões desse PDF - e não as da disciplina toda -, porque responder, reportar e encerrar travam só a linha da sessão: é sob essa trava que as contagens do desfecho não leem uma escrita pela metade. Uma sessão concluída não está "em andamento" e é ajustada do mesmo jeito.
+
 ```mermaid
 sequenceDiagram
     participant F as Front-end
@@ -275,8 +277,9 @@ sequenceDiagram
     F->>API: DELETE PDF (document_id)
     API->>DB: BEGIN
     API->>DB: lê documents com subjects (dono), senão 404
-    API->>DB: trava quizzes em andamento e quiz_preparations da disciplina
+    API->>DB: trava subjects (serializa com criar sessão e criar preparação)
     API->>DB: lê os quizzes com questões desse PDF
+    API->>DB: trava esses quizzes (serializa com responder, reportar e encerrar)
     API->>DB: apaga documents, e em cascata pages, questions, options, reports, quiz_questions que as apresentam e answers
     API->>DB: apaga quiz_preparation_documents desse PDF
     loop cada sessão que tinha questões desse PDF
@@ -292,6 +295,7 @@ sequenceDiagram
         end
     end
     opt preparação running sem nenhum PDF escolhido restante
+        API->>DB: trava quiz_preparations
         API->>DB: grava quiz_preparations (status failed)
         API->>DB: NOTIFY quiz_preparation.updated
     end
