@@ -791,7 +791,9 @@ Sem nenhuma resposta, o texto diz que a sessão vai ser apagada. A linha "só sa
 +--------------------------------------------------------------+
 ```
 
-A linha inteira abre T-12; a sessão em andamento tem também "Retomar", à vista, sem precisar abrir o detalhe.
+A linha inteira abre T-12; a sessão em andamento tem também "Retomar", à vista, sem precisar abrir o detalhe. O tipo e o estado são marcas de estado ao lado da data: o tipo é neutro, "em andamento" leva o destaque e "concluída" leva o verde.
+
+O desenho desta tela é o do Figma (frame `16:1012`); este texto diz o que a tela faz e quais estados ela tem (`CLAUDE.md`).
 
 | Estado | O que aparece |
 | ------ | ------------- |
@@ -809,19 +811,26 @@ A linha inteira abre T-12; a sessão em andamento tem também "Retomar", à vist
 | < Histórico                                                  |
 | Sessão de 22/10/2026 · Nova · 7 acertos de 9                 |
 |                                                              |
-| ✗ 1. Qual característica da ISO/IEC 25010 trata da           |
-|      facilidade de modificar o software?                     |
-|      Sua resposta: A. Usabilidade                            |
-|      Resposta certa: B. Manutenibilidade                     |
-|      Por quê: A manutenibilidade reúne...                    |
-|      Fonte: aula-02-qualidade.pdf, página 14                 |
+| (Errou)                                                      |
+| 1. Qual característica da ISO/IEC 25010 trata da             |
+|    facilidade de modificar o software?                       |
+|    (A) Usabilidade                     Sua resposta    ✗     |
+|    (B) Manutenibilidade                Resposta certa  ✓     |
+|    (C) Portabilidade                                         |
+|    (D) Confiabilidade                                        |
+|    EXPLICAÇÃO                                                |
+|    A manutenibilidade reúne...                               |
+|    [=] aula-02-qualidade.pdf · página 14                     |
 |                                                              |
-| ✓ 2. O que mede a complexidade ciclomática?                  |
-|      Sua resposta: C. Caminhos independentes        [Ver ▾]  |
+| (Acertou)                                                    |
+| 2. O que mede a complexidade ciclomática?                    |
+|    Sua resposta: C. Caminhos…            Ver explicação      |
 +--------------------------------------------------------------+
 ```
 
-Erros vêm abertos, com a explicação à vista; acertos vêm fechados, com "Ver" para abrir a explicação. Assim o aluno revisa primeiro o que errou sem rolar por tudo. "<" volta à tela de onde o aluno veio: T-11, ou T-10 se abriu por "Ver respostas".
+Erros vêm abertos, com as quatro alternativas, a explicação e a citação à vista; acertos vêm fechados, com "Ver explicação" para abrir a explicação da questão. Assim o aluno revisa primeiro o que errou sem rolar por tudo. "<" volta à tela de onde o aluno veio: T-11, ou T-10 se abriu por "Ver respostas".
+
+O desenho desta tela é o do Figma (frame `16:1121`); este texto diz o que a tela faz e quais estados ela tem (`CLAUDE.md`).
 
 | Estado | O que aparece |
 | ------ | ------------- |

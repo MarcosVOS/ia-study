@@ -19,8 +19,8 @@ O aluno revê as sessões de uma disciplina e o que respondeu em cada uma.
 
 ## Pronto quando
 
-- [ ] Os critérios de aceite de US-19 passam.
-- [ ] Uma sessão com uma questão reportada mostra os acertos sem ela.
+- [x] Os critérios de aceite de US-19 passam.
+- [x] Uma sessão com uma questão reportada mostra os acertos sem ela.
 
 ## Referências
 
