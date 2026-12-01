@@ -531,7 +531,7 @@ func TestDeleteDocumentLocksTheSession(t *testing.T) {
 	kept, gone := e.document(t, "aula-01.pdf"), e.document(t, "aula-02.pdf")
 	quizID := e.quiz(t, "in_progress")
 	first := e.question(t, kept, quizID, 1, "")
-	e.question(t, gone, quizID, 2, "")
+	leaving := e.question(t, gone, quizID, 2, "")
 
 	tx, err := e.pool.Begin(t.Context())
 	if err != nil {
@@ -559,13 +559,27 @@ func TestDeleteDocumentLocksTheSession(t *testing.T) {
 	if n := e.count(t, `SELECT count(*) FROM documents WHERE id = $1`, gone); n != 1 {
 		t.Fatal("the PDF was deleted while the session's row was held by another transaction")
 	}
-	// The answer this transaction writes is the last one the session was waiting for.
+	// And it is waiting on the session's row *before* it touches the PDF, which is the
+	// order door 2 writes: the sessions, then the delete. NOWAIT answers on a row the
+	// deletion has not reached and fails with 55P03 on one it already took, so a
+	// deletion that deleted first and locked after is caught here. Without this the
+	// proof passes with those two steps swapped.
 	if _, err := tx.Exec(t.Context(),
-		`INSERT INTO answers (id, quiz_question_id, question_id, option_id, is_correct, answered_at)
-		SELECT gen_random_uuid(), qq.id, qq.question_id, o.id, o.is_answer_key, now()
-		FROM quiz_questions qq JOIN options o ON o.question_id = qq.question_id
-		WHERE qq.id = $1 AND o.label = 'A'`, first); err != nil {
-		t.Fatal(err)
+		`SELECT 1 FROM documents WHERE id = $1 FOR UPDATE NOWAIT`, gone); err != nil {
+		t.Fatalf("the PDF's row is already locked while the deletion waits for the session, so it deleted before locking: %v", err)
+	}
+	// Two answers, and the second is the one the race of AC 13 is about: a question of
+	// the PDF being deleted, answered under this lock. Swapping the two steps above
+	// makes this insert and the deletion wait on each other, which PostgreSQL ends as
+	// `deadlock detected` - a 500 for a student who did nothing wrong.
+	for _, quizQuestionID := range []uuid.UUID{first, leaving} {
+		if _, err := tx.Exec(t.Context(),
+			`INSERT INTO answers (id, quiz_question_id, question_id, option_id, is_correct, answered_at)
+			SELECT gen_random_uuid(), qq.id, qq.question_id, o.id, o.is_answer_key, now()
+			FROM quiz_questions qq JOIN options o ON o.question_id = qq.question_id
+			WHERE qq.id = $1 AND o.label = 'A'`, quizQuestionID); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := tx.Commit(t.Context()); err != nil {
 		t.Fatal(err)
