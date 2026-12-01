@@ -107,18 +107,26 @@
 {#snippet quizRow(quiz: QuizSummary)}
 	<div class="quiz-row" class:open={quiz.status === 'in_progress'}>
 		<a class="quiz-link" href={resolve('/(app)/sessoes/[quiz_id]/respostas', { quiz_id: quiz.id })}>
-			<span class="head">
-				<span class="body-m">{day(quiz.created_at)}</span>
-				<span class="badge badge-neutral">{quiz.kind === 'retry' ? 'refazer' : 'nova'}</span>
-				{#if quiz.status === 'in_progress'}
-					<span class="badge badge-accent">em andamento</span>
-				{:else}
-					<span class="badge badge-success">concluída</span>
-				{/if}
+			<span class="quiz-text">
+				<span class="head">
+					<span class="body-m">{day(quiz.created_at)}</span>
+					<span class="badge badge-neutral">{quiz.kind === 'retry' ? 'refazer' : 'nova'}</span>
+					{#if quiz.status === 'in_progress'}
+						<span class="badge badge-accent">em andamento</span>
+					{:else}
+						<span class="badge badge-success">concluída</span>
+					{/if}
+				</span>
+				<span class="body-s secondary"
+					>{quiz.correct_count} acertos de {quiz.answered_count} respondidas</span
+				>
 			</span>
-			<span class="body-s secondary"
-				>{quiz.correct_count} acertos de {quiz.answered_count} respondidas</span
-			>
+			{#if quiz.status !== 'in_progress'}
+				<!-- A seta que a frame desenha na ponta da linha que abre o detalhe. É um
+				     elemento, e não um `::after`, para que a tela possa ser comparada com
+				     a frame: um seletor alcança o que a frame desenha. -->
+				<span class="chevron" aria-hidden="true">›</span>
+			{/if}
 		</a>
 		{#if quiz.status === 'in_progress'}
 			<a
@@ -147,9 +155,9 @@
 		margin: 0;
 	}
 
-	/* A linha é o par de linhas de texto à esquerda e, só na sessão em andamento, a
-	   ação à direita (frame 16:1012). A seta da linha que abre o detalhe é a da
-	   `row-link` do sistema de design. */
+	/* A linha é o par de linhas de texto à esquerda e, à direita, a ação da sessão em
+	   andamento ou a seta que abre o detalhe (frame 16:1012). A seta tem a mesma cor
+	   que a `row-link` do sistema de design dá à dela. */
 	.quiz-row {
 		display: flex;
 		align-items: center;
@@ -160,8 +168,8 @@
 	.quiz-link {
 		display: flex;
 		flex: 1;
-		flex-direction: column;
-		gap: var(--space-1);
+		align-items: center;
+		gap: var(--space-3);
 		padding: var(--space-4);
 		color: var(--color-text-primary);
 	}
@@ -170,15 +178,17 @@
 		text-decoration: none;
 	}
 
-	.quiz-row:not(.open) .quiz-link::after {
-		content: '›';
-		position: absolute;
-		right: var(--space-4);
-		color: var(--color-text-muted);
+	/* As duas linhas de texto da esquerda: a data com as marcas, e os acertos abaixo. */
+	.quiz-text {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: var(--space-1);
 	}
 
-	.quiz-row:not(.open) {
-		position: relative;
+	.chevron {
+		flex: none;
+		color: var(--color-text-muted);
 	}
 
 	.head {

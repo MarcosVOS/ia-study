@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, it, vi } from 'vitest';
-import { arrangement } from '#lib/testing/arrangement.js';
+import { arrangement, regions } from '#lib/testing/arrangement.js';
 import { deferred, json, problem, stubFetch } from '#lib/testing/http.js';
 import Page from './+page.svelte';
 
@@ -62,8 +62,23 @@ it('T-11 is arranged as the design draws it', async () => {
 		'h1 Histórico',
 		'a 24/10/2026 nova em andamento 3 acertos de 4 respondidas',
 		'button-primary Retomar [play]',
-		'a 23/10/2026 refazer concluída 5 acertos de 6 respondidas',
-		'a 22/10/2026 nova concluída 7 acertos de 9 respondidas'
+		'a 23/10/2026 refazer concluída 5 acertos de 6 respondidas ›',
+		'a 22/10/2026 nova concluída 7 acertos de 9 respondidas ›'
+	]);
+
+	// O arranjo é plano e não distingue uma linha de duas regiões de duas linhas
+	// empilhadas (arrangement.ts), e a frame desenha o texto à esquerda e, à direita, a
+	// ação ou a seta.
+	const rows = [...container.querySelectorAll<HTMLElement>('.quiz-row')];
+	expect(rows.map((row) => regions(row))).toEqual([
+		['quiz-link', 'button'],
+		['quiz-link'],
+		['quiz-link']
+	]);
+	expect(regions(rows[0].querySelector('.quiz-link') as HTMLElement)).toEqual(['quiz-text']);
+	expect(regions(rows[1].querySelector('.quiz-link') as HTMLElement)).toEqual([
+		'quiz-text',
+		'chevron'
 	]);
 });
 
@@ -75,12 +90,23 @@ it('T-11 offers Retomar only on the session in progress', async () => {
 			next_cursor: null
 		})
 	);
-	render(Page);
+	const { container } = render(Page);
 	await screen.findByText(/24\/10\/2026/);
 
 	expect(screen.getAllByRole('link', { name: /Retomar/ })).toHaveLength(1);
 	expect(screen.getAllByText('concluída')).toHaveLength(2);
 	expect(screen.getAllByText('em andamento')).toHaveLength(1);
+
+	// A sessão em andamento traz a ação e nenhuma seta; as concluídas, a seta e nenhuma
+	// ação (frame 16:1012).
+	const rows = [...container.querySelectorAll<HTMLElement>('.quiz-row')];
+	expect(
+		rows.map((row) => [!!row.querySelector('.button'), !!row.querySelector('.chevron')])
+	).toEqual([
+		[true, false],
+		[false, true],
+		[false, true]
+	]);
 });
 
 it('T-11 links each row to its session', async () => {

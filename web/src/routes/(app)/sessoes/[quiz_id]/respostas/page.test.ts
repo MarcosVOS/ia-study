@@ -13,11 +13,18 @@ import Page from './+page.svelte';
 const quizId = '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4d01';
 const subjectId = '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c01';
 
-/** Uma questão da sessão: errada, certa, reportada ou sem resposta. */
+/**
+ * Uma questão da sessão: errada, certa, reportada ou sem resposta.
+ *
+ * A reportada carrega resposta gravada, que é o caso para o qual a regra existe: a
+ * resposta a uma questão reportada não conta e não aparece (RF-36). Uma reportada sem
+ * resposta já sairia por não ter resposta, e então o filtro do reporte não decidiria
+ * nada neste teste.
+ */
 function question(n: number, state: 'wrong' | 'correct' | 'reported' | 'unanswered') {
 	const chosen = `0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4f${n}1`;
 	const key = `0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4f${n}2`;
-	const answered = state === 'wrong' || state === 'correct';
+	const answered = state !== 'unanswered';
 	return {
 		id: `0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4e0${n}`,
 		position: n,
@@ -31,8 +38,8 @@ function question(n: number, state: 'wrong' | 'correct' | 'reported' | 'unanswer
 		reported: state === 'reported',
 		answer: answered
 			? {
-					option_id: state === 'correct' ? key : chosen,
-					is_correct: state === 'correct',
+					option_id: state === 'wrong' ? chosen : key,
+					is_correct: state !== 'wrong',
 					answer_key_option_id: key,
 					explanation: `A manutenibilidade da pergunta ${n} reúne modificabilidade.`,
 					citation: { document_name: 'aula-02-qualidade.pdf', page_number: 14 }
@@ -89,6 +96,19 @@ it('T-12 is arranged as the design draws it', async () => {
 		'p Sua resposta: B. Manutenibilidade Ver explicação',
 		'button Ver explicação'
 	]);
+
+	// O arranjo é plano e varre h1, h2, p, campos, botões e links (arrangement.ts), então
+	// não alcança nem a marca da questão nem o rótulo do painel, que a frame desenha.
+	const question1 = container.querySelector('.question') as HTMLElement;
+	expect(question1.querySelector('.badge')?.textContent?.trim()).toBe('Errou');
+	expect(question1.querySelector('.why-title')?.textContent?.trim()).toBe('Explicação');
+	// A questão é a marca, o enunciado, as alternativas e a explicação, nessa ordem.
+	expect([...question1.children].map((el) => el.className.split(' ')[0])).toEqual([
+		'badge',
+		'heading-h3',
+		'options',
+		'why'
+	]);
 });
 
 it('T-12 opens the question the student got wrong', async () => {
@@ -135,14 +155,20 @@ it('T-12 opens the explanation of a right answer', async () => {
 });
 
 it('T-12 leaves the reported and the unanswered out', async () => {
-	stubFetch(
-		json(200, quiz([question(1, 'wrong'), question(2, 'reported'), question(3, 'unanswered')]))
-	);
-	render(Page);
+	const reported = question(2, 'reported');
+	stubFetch(json(200, quiz([question(1, 'wrong'), reported, question(3, 'unanswered')])));
+	const { container } = render(Page);
 	await screen.findByText(/1\. Pergunta 1\?/);
 
+	// A reportada tem resposta gravada e mesmo assim sai: nem o enunciado, nem a
+	// resposta dela, nem a marca de acerto que ela teria (RF-36, door 2).
+	expect(reported.answer).not.toBeNull();
 	expect(screen.queryByText(/2\. Pergunta 2\?/)).toBeNull();
+	expect(screen.queryByText(/reúne modificabilidade\./)?.textContent).not.toContain('pergunta 2');
+	expect(screen.queryByText('Acertou')).toBeNull();
+	// A sem resposta nunca esteve no histórico.
 	expect(screen.queryByText(/3\. Pergunta 3\?/)).toBeNull();
+	expect(container.querySelectorAll('.question')).toHaveLength(1);
 });
 
 it('T-12 says nothing was answered yet', async () => {
