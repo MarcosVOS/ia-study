@@ -40,6 +40,13 @@
 
 	/** The variant of the design system's set this state is drawn with (L-001). */
 	const status = $derived(session ? 'in_progress' : preparation!.status);
+	/**
+	 * Whether "Tentar de novo" has anything to send. It sends the PDFs the preparation
+	 * chose, and apagar PDF can take every one of them (US-12, item 0021): with none
+	 * left the only way forward is choosing other PDFs, so the action that cannot work
+	 * is not offered.
+	 */
+	const retryable = $derived((preparation?.document_ids.length ?? 0) > 0);
 	/** What the title names after the dot: the kind of session the student is in. */
 	const kind = $derived(session?.kind === 'retry' ? 'refazer' : 'nova');
 
@@ -98,7 +105,11 @@
 	{:else if status === 'failed'}
 		<div class="text">
 			<h2 class="heading-h3 danger">Não foi possível preparar a sessão</h2>
-			<p class="body-m secondary">Nenhuma questão foi gerada. Tente de novo.</p>
+			<p class="body-m secondary">
+				{retryable
+					? 'Nenhuma questão foi gerada. Tente de novo.'
+					: 'Os PDFs escolhidos foram apagados.'}
+			</p>
 		</div>
 		<div class="actions">
 			<button
@@ -109,15 +120,25 @@
 			>
 				Fechar
 			</button>
-			<button
-				class="button button-primary"
-				type="button"
-				disabled={pending}
-				onclick={() => run(retry!, 'Não foi possível tentar de novo')}
-			>
-				<img src={rotateCcw} data-icon="rotate-ccw" alt="" width="16" height="16" aria-hidden="true" />Tentar
-				de novo
-			</button>
+			{#if retryable}
+				<button
+					class="button button-primary"
+					type="button"
+					disabled={pending}
+					onclick={() => run(retry!, 'Não foi possível tentar de novo')}
+				>
+					<img src={rotateCcw} data-icon="rotate-ccw" alt="" width="16" height="16" aria-hidden="true" />Tentar
+					de novo
+				</button>
+			{:else}
+				<!-- The way out the Exhausted variant already draws: with no PDF left the
+				     student chooses others, which is T-07 (US-13). -->
+				<a
+					class="button button-secondary"
+					href={resolve('/(app)/disciplinas/[subject_id]/nova-sessao', { subject_id: subjectId })}
+					>Escolher outros PDFs</a
+				>
+			{/if}
 		</div>
 	{:else}
 		<div class="text">

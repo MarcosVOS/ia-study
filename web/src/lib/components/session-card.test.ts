@@ -27,7 +27,7 @@ function openSession(over: Record<string, unknown> = {}) {
 	});
 }
 
-function open(status: string, requested = 10) {
+function open(status: string, requested = 10, documentIds = ['0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c91']) {
 	return render(SessionCard, {
 		props: {
 			subjectId,
@@ -35,7 +35,7 @@ function open(status: string, requested = 10) {
 				id: '0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c77',
 				status,
 				requested_count: requested,
-				document_ids: ['0192f0c4-6b1e-7c3a-9a55-2b8f1d0e4c91']
+				document_ids: documentIds
 			},
 			retry: vi.fn(),
 			close: vi.fn()
@@ -151,5 +151,26 @@ describe('SessionCard', () => {
 		const refazer = screen.getByRole('button', { name: 'Refazer as que errei' }) as HTMLButtonElement;
 		expect(refazer.disabled).toBe(true);
 		expect(screen.getByText('nenhuma questão a refazer')).toBeTruthy();
+	});
+
+	it('SessionCard offers no retry when no PDF is left', () => {
+		// Apagar PDF can take every PDF a preparation chose (US-12, item 0021), and
+		// "Tentar de novo" sends exactly those: with none left the API can only refuse
+		// it, so the Failed composition carries the way out the Exhausted variant draws
+		// instead. The state has no frame of its own and is owed by item 0027.
+		open('failed', 10, []);
+		const block = screen.getByRole('region', { name: 'Sessão da disciplina' });
+		expect(block.dataset.status).toBe('failed');
+		expect(arrangement(block)).toEqual([
+			'h2 Não foi possível preparar a sessão',
+			'p Os PDFs escolhidos foram apagados.',
+			'button-ghost Fechar',
+			'button-secondary Escolher outros PDFs'
+		]);
+		expect(regions(block)).toEqual(['text', 'actions']);
+		expect(block.textContent).not.toContain('Tentar de novo');
+		expect(
+			screen.getByRole('link', { name: 'Escolher outros PDFs' }).getAttribute('href')
+		).toBe(`/disciplinas/${subjectId}/nova-sessao`);
 	});
 });
