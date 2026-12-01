@@ -40,6 +40,13 @@ desenhado — a composição `Status=Failed` com a ação "Escolher outros PDFs"
 `Status=Exhausted` desenha, e as saídas de `10:638` e `10:588` — e entram na dívida do item
 0027, como nos itens 0018, 0019 e 0020.
 
+A rodada 6 achou o resto do ciclo: o `INSERT INTO quizzes` do worker toma `FOR KEY SHARE`
+em `subjects`, que esta transação segura com `FOR UPDATE` enquanto espera a preparação.
+A C32 prova a corrida sobreposta pelo caminho de `questions`, e **não** pelo de `subjects`,
+que fica sem proof e sem conserto aqui por decisão do usuário: o conserto muda o modo de
+uma trava que o `Prepare` e o item 0023 também usam. O item 0028 do backlog é o dono, e a
+questão aberta 2 do plano diz o que isso custa a quem usa.
+
 ## Checks
 
 ### S1 - o PDF leva as questões, as respostas e os reportes · 10 files · 146 KB · ~36k
