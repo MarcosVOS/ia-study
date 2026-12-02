@@ -375,24 +375,29 @@ func TestListQuizzes(t *testing.T) {
 		}
 	})
 
+	// O item 0022 escreveu este caso quando apagar o PDF ainda deixava a sessão sem
+	// nenhuma questão, e anotou que apagá-la era do item 0021. O item 0021 é este:
+	// uma sessão concluída cujas questões respondidas eram todas do PDF apagado é
+	// apagada e sai do histórico (US-12, door 1 de delete-document-session). A
+	// asserção virou junto com a regra; o que o 0022 prova aqui é que a lista não
+	// mostra a sessão que a deleção levou.
 	t.Run("quiz_left_without_questions", func(t *testing.T) {
 		h := newAccountHarness(t, false)
 		_, token := h.signUp(t, "ana@x.com", subjectPassword)
 		subjectID, documentID := h.readySubject(t, token, "Gestão e Qualidade de Software")
 		quizID := h.insertQuizAt(t, subjectID, "new", "completed", "2026-10-22T10:00:00Z")
 		h.addAnsweredQuestion(t, quizID, documentID, 1, true, false)
-		// Apagar o PDF leva as questões e as respostas; a sessão fica sem nenhuma, e
-		// apagá-la é do item 0021.
 		if r := h.send(t, "DELETE", "/api/documents/"+documentID, "", token, nil); r.code != 204 {
 			t.Fatalf("apagar o PDF: status %d body %s", r.code, r.body)
 		}
 
 		page := h.listQuizzes(t, token, subjectID, "")
-		if len(page.Items) != 1 {
-			t.Fatalf("%d sessões, want a sessão que ficou sem questões", len(page.Items))
+		if len(page.Items) != 0 || page.NextCursor != nil {
+			t.Fatalf("%d sessões e cursor %v, want nenhuma: a sessão sem resposta respondida sai do histórico",
+				len(page.Items), page.NextCursor)
 		}
-		if got := page.Items[0]; got.ID != quizID || got.AnsweredCount != 0 || got.CorrectCount != 0 {
-			t.Errorf("sessão sem questões: %+v, want %s com as contagens zeradas", got, quizID)
+		if n := h.count(t, `SELECT count(*) FROM quizzes WHERE id = $1`, quizID); n != 0 {
+			t.Errorf("a linha da sessão ficou: %d, want apagada com o PDF (US-12)", n)
 		}
 	})
 

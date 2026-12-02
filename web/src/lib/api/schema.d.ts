@@ -674,7 +674,9 @@ export interface components {
             requested_count: 5 | 10 | 20;
             /**
              * @description The chosen PDFs, which "Tentar de novo" sends again. A PDF deleted while the
-             *     preparation ran is no longer here (US-12).
+             *     preparation ran is no longer here (US-12). Empty is the preparation that lost
+             *     every PDF it chose: it is `failed`, and there is nothing left to send again,
+             *     so the notice offers "Escolher outros PDFs" instead of "Tentar de novo".
              */
             document_ids: string[];
         };

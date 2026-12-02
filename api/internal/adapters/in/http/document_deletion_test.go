@@ -330,3 +330,172 @@ func TestAccountDeletionEnqueuesObjectRemovals(t *testing.T) {
 		}
 	})
 }
+
+// TestDeleteDocumentWithSession is item 0021 at the boundary: the whole of US-12's first
+// criterion in one answer, and the session of another student left alone.
+func TestDeleteDocumentWithSession(t *testing.T) {
+	// C1: the five tables the cascade reaches, asserted on the one request.
+	t.Run("takes_the_questions_the_answers_and_the_reports", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		token, subjectID, id := h.deletable(t, "ana@x.com", "aula-01.pdf")
+		_, questions := h.insertQuizWithQuestions(t, subjectID, id, 2)
+		key := h.optionID(t, questions[0], "A")
+		if r := h.send(t, "POST", "/api/quiz_questions/"+questions[0]+"/answer",
+			answerBody(key), token, nil); r.code != 201 {
+			t.Fatalf("answering: status %d body %s, want 201", r.code, r.body)
+		}
+		if r := h.send(t, "POST", "/api/quiz_questions/"+questions[1]+"/report",
+			reportBody("confusing"), token, nil); r.code != 201 {
+			t.Fatalf("reporting: status %d body %s, want 201", r.code, r.body)
+		}
+
+		r := h.send(t, "DELETE", "/api/documents/"+id, "", token, nil)
+		if r.code != 204 {
+			t.Fatalf("status %d body %s, want 204", r.code, r.body)
+		}
+		for _, c := range []struct {
+			table, sql string
+			args       []any
+		}{
+			{"questions", `SELECT count(*) FROM questions WHERE document_id = $1`, []any{id}},
+			{"options", `SELECT count(*) FROM options`, nil},
+			{"reports", `SELECT count(*) FROM reports`, nil},
+			{"quiz_questions", `SELECT count(*) FROM quiz_questions`, nil},
+			{"answers", `SELECT count(*) FROM answers`, nil},
+		} {
+			if n := h.count(t, c.sql, c.args...); n != 0 {
+				t.Errorf("%s rows left after the PDF was deleted: %d, want none", c.table, n)
+			}
+		}
+	})
+
+	// C4: another student's PDF is a 404 that touches nothing of theirs - not the PDF,
+	// not the questions, not the session (RF-39, RNF-18).
+	t.Run("other_student_keeps_the_session", func(t *testing.T) {
+		h := newAccountHarness(t, false)
+		_, subjectID, id := h.deletable(t, "ana@x.com", "aula-01.pdf")
+		quizID, _ := h.insertQuizWithQuestions(t, subjectID, id, 2)
+		_, bia := h.signUp(t, "bia@x.com", subjectPassword)
+
+		r := h.send(t, "DELETE", "/api/documents/"+id, "", bia, nil)
+		if r.code != 404 {
+			t.Fatalf("status %d body %s, want 404", r.code, r.body)
+		}
+		if n := h.count(t, `SELECT count(*) FROM documents WHERE id = $1`, id); n != 1 {
+			t.Error("the PDF of the other student was deleted")
+		}
+		if n := h.count(t, `SELECT count(*) FROM questions WHERE document_id = $1`, id); n != 2 {
+			t.Error("the questions of the other student's PDF went away")
+		}
+		if n := h.count(t,
+			`SELECT count(*) FROM quizzes WHERE id = $1 AND status = 'in_progress'`, quizID); n != 1 {
+			t.Error("the session of the other student was adjusted")
+		}
+		if n := h.count(t, `SELECT count(*) FROM quiz_questions WHERE quiz_id = $1`, quizID); n != 2 {
+			t.Error("the other student's session lost questions")
+		}
+		if n := h.removals(t, id); n != 0 {
+			t.Errorf("%d removal jobs for another student's PDF, want 0", n)
+		}
+	})
+}
+
+// TestDeleteDocumentFreesTheSubject is C15 at the boundary the claim names: the session
+// the deletion concluded stops holding the subject, so the route that refused a new
+// preparation with 409 accepts it with 202 (invariant 8).
+func TestDeleteDocumentFreesTheSubject(t *testing.T) {
+	h := newAccountHarness(t, false)
+	token, subjectID, gone := h.deletable(t, "ana@x.com", "aula-01.pdf")
+	kept := checkDocumentBody(t, "the PDF that stays",
+		h.upload(t, token, subjectID, "aula-02-metricas.pdf", pdf(2)))
+	h.readyWithPages(t, kept.ID)
+	// One question of each PDF, and the one of the PDF that stays already answered: once
+	// the other goes there is nothing left to answer.
+	quizID, questions := h.insertQuizWithQuestions(t, subjectID, kept.ID, 1)
+	if _, err := h.pool.Exec(context.Background(), `WITH q AS (
+		INSERT INTO questions (id, document_id, statement, explanation, cited_page_number)
+		VALUES (gen_random_uuid(), $1, 'Pergunta 2?', 'Porque sim.', 1) RETURNING id)
+		INSERT INTO quiz_questions (id, quiz_id, question_id, position)
+		SELECT gen_random_uuid(), $2, q.id, 2 FROM q`, gone, quizID); err != nil {
+		t.Fatal(err)
+	}
+	if r := h.send(t, "POST", "/api/quiz_questions/"+questions[0]+"/answer",
+		answerBody(h.optionID(t, questions[0], "A")), token, nil); r.code != 201 {
+		t.Fatalf("answering: status %d body %s, want 201", r.code, r.body)
+	}
+
+	// While the session is in progress the subject is taken (RF-25).
+	before := h.send(t, "POST", "/api/subjects/"+subjectID+"/quiz_preparations",
+		preparationBody(5, kept.ID), token, nil)
+	checkProblem(t, "a session in progress holds the subject", before, 409, QuizInProgress)
+
+	if r := h.send(t, "DELETE", "/api/documents/"+gone, "", token, nil); r.code != 204 {
+		t.Fatalf("deleting the PDF: status %d body %s, want 204", r.code, r.body)
+	}
+	if n := h.count(t, `SELECT count(*) FROM quizzes WHERE id = $1 AND status = 'completed'`,
+		quizID); n != 1 {
+		t.Fatal("the deletion left nothing to answer and did not conclude the session")
+	}
+
+	after := h.send(t, "POST", "/api/subjects/"+subjectID+"/quiz_preparations",
+		preparationBody(5, kept.ID), token, nil)
+	if after.code != 202 {
+		t.Fatalf("status %d body %s, want 202: the concluded session no longer holds the subject",
+			after.code, after.body)
+	}
+}
+
+// TestDeleteDocumentRacesAPreparation is C24 at the boundary the claim names. Both
+// transactions lock the subject's row before they read (door 2), so the student gets an
+// answer of the product's own whichever order they take - never the 500 that inserting a
+// choice over a row being deleted would be.
+func TestDeleteDocumentRacesAPreparation(t *testing.T) {
+	h := newAccountHarness(t, false)
+	token, subjectID, id := h.deletable(t, "ana@x.com", "aula-01.pdf")
+
+	var prepared, removed response
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		<-start
+		prepared = h.send(t, "POST", "/api/subjects/"+subjectID+"/quiz_preparations",
+			preparationBody(5, id), token, nil)
+	}()
+	go func() {
+		defer wg.Done()
+		<-start
+		removed = h.send(t, "DELETE", "/api/documents/"+id, "", token, nil)
+	}()
+	close(start)
+	wg.Wait()
+
+	if removed.code != 204 {
+		t.Fatalf("delete answered %d body %s, want 204", removed.code, removed.body)
+	}
+	switch prepared.code {
+	case 202:
+		// The preparation got there first; the deletion then took its only chosen PDF.
+		if n := h.count(t, `SELECT count(*) FROM quiz_preparations
+			WHERE subject_id = $1 AND status = 'failed'`, subjectID); n != 1 {
+			t.Error("the preparation that won the race was not left failed by the deletion")
+		}
+		if n := h.count(t, `SELECT count(*) FROM quiz_preparation_documents`); n != 0 {
+			t.Error("the deleted PDF is still among the chosen ones")
+		}
+	case 422:
+		// The deletion got there first, and a PDF that is gone cannot be used - the same
+		// answer as one processing, refused or of another subject.
+		checkProblem(t, "a PDF deleted in the race", prepared, 422, ValidationFailed)
+		checkPreparationFields(t, "a PDF deleted in the race", prepared,
+			FieldError{Field: "document_ids", Code: Required})
+		if n := h.count(t, `SELECT count(*) FROM quiz_preparations WHERE subject_id = $1`,
+			subjectID); n != 0 {
+			t.Error("a preparation was written over a PDF that was already gone")
+		}
+	default:
+		t.Fatalf("the preparation answered %d body %s, want 202 or 422, never a constraint violation",
+			prepared.code, prepared.body)
+	}
+}

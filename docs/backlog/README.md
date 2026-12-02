@@ -28,13 +28,14 @@ O número é a ordem. Um item só começa quando os itens de "Depende de" estão
 | 0018 | [Responder questão e ver explicação](0018-responder-questao.md) | 2 | US-14, US-15 | [x] |
 | 0019 | [Retomar e encerrar sessão](0019-retomar-e-encerrar-sessao.md) | 2 | US-16, US-17 | [x] |
 | 0020 | [Reportar questão](0020-reportar-questao.md) | 2 | US-18 | [x] |
-| 0021 | [Apagar PDF com sessão em andamento](0021-apagar-pdf-com-sessao-em-andamento.md) | 2 | US-12 (resto) | [ ] |
+| 0021 | [Apagar PDF com sessão em andamento](0021-apagar-pdf-com-sessao-em-andamento.md) | 2 | US-12 (resto) | [x] |
 | 0022 | [Histórico](0022-historico.md) | 3 | US-19 | [x] |
 | 0023 | [Refazer as que errei](0023-refazer-as-que-errei.md) | 3 | US-20 | [ ] |
 | 0024 | [Teste de carga no DEV](0024-teste-de-carga.md) | 4 | — | [ ] |
 | 0025 | [Decisão: hospedagem](0025-decisao-hospedagem.md) | 4 | — | [ ] |
 | 0026 | [Deploy em produção](0026-deploy-em-producao.md) | 4 | — | [ ] |
 | 0027 | [Frames dos estados sem desenho](0027-frames-dos-estados-sem-desenho.md) | 2 | — | [ ] |
+| 0028 | [Ordem das travas do agregado Quiz](0028-ordem-das-travas-do-agregado-quiz.md) | 2 | US-12, US-13 (defeito) | [ ] |
 
 Marcos do roadmap: 0001 a 0005 são a fundação da fase 1 (o projeto sobe no DEV seguindo o README, com contrato, migrations, erros, observabilidade, testes e CI); depois de 0020, o piloto começa e o sinal precoce passa a ser medido; depois de 0023, o critério do piloto fica mensurável; 0026 é o critério de lançamento.
 

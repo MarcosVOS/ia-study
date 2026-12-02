@@ -294,6 +294,54 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: web/src/routes/(app)/disciplinas/[subject_id]/historico/page.test.ts:60 (C14) (web)
 - last seen: 2026-12-01T11:00:56Z
 
+### L-048 - Assert a screen state's regions() as well as its flat arrangement(), because lifting elements out of their layout column keeps the document order and passes every copy and order test
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `web-screens` · harmful: 0
+- features: delete-document-session
+- evidence: web/src/routes/(app)/disciplinas/[subject_id]/preparando/page.test.ts:249 (web-screens) (web-screens)
+- last seen: 2026-12-01T13:31:32Z
+
+### L-049 - Give a check whose claim names an HTTP status or response shape a proof that crosses the HTTP boundary, because a test asserting only the domain error settles the mapping nobody ran
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: delete-document-session
+- evidence: C24 api/internal/app/quiz/quiz_test.go:340 (api) (api)
+- last seen: 2026-12-01T13:31:32Z
+
+### L-050 - Prove a lock-order claim with a test that holds the lock in one transaction and asserts the second waits, because a two-goroutine race test cannot hit a microsecond window and passes without the lock
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: delete-document-session
+- evidence: C24 api/internal/app/document/document.go:181 LockSubject removed, TestDeleteDocumentRacesAPreparation and TestPrepareRacesADocumentDeletion stay green (api) (api)
+- last seen: 2026-12-01T13:31:33Z
+
+### L-051 - Pin the order of a lock sequence by probing from the holding transaction that the waiter has not yet taken the later locks (NOWAIT), because a proof that only sees the final outcome passes with the lock moved
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: delete-document-session
+- evidence: C24 api/internal/app/document/adjusts_test.go:590 LockSubject moved after Documents().Delete, TestDeleteDocumentLocksTheSubject stays green (api) (api)
+- last seen: 2026-12-01T13:31:33Z
+
+### L-052 - Pin every lock in a sequence by moving each one past its successors and requiring a proof to fail per move, because a probe on one lock leaves the order of the others free
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: delete-document-session
+- evidence: door 2 api/internal/app/document/document.go:188 LockQuizzes moved after Documents().Delete, both lock proofs stay green and a concurrent answer deadlocks 40P01 (api) (api)
+- last seen: 2026-12-01T13:31:33Z
+
+### L-053 - List every step of a locking transaction, reads included, and pin the position of each against the lock that protects it, because a read before the lock is a lock-order freedom no lock probe sees
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: delete-document-session
+- evidence: door 2 api/internal/app/document/document.go:184 QuizzesOfDocument read before LockSubject, both lock proofs stay green and a session created under the subject lock is left empty in_progress (api) (api)
+- last seen: 2026-12-01T13:31:33Z
+
+### L-054 - Check the lock order the design prescribes against every other transaction that locks the same rows, because a prescribed order that inverts the worker's order deadlocks and no sequential test sees it
+- signal: `spec_deviation` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: delete-document-session
+- evidence: G8 api/internal/app/document/document.go:262 LockPreparation after Documents().Delete deadlocks 40P01 with generation.go:261 (api) (api)
+- last seen: 2026-12-01T13:31:33Z
+
+### L-055 - Count the foreign-key key share an insert takes on its parent row as a lock when proving a transaction deadlock-free, because a FOR UPDATE held on the parent conflicts with it and one interleaving does not cover the other paths
+- signal: `ac_gap` · recurrence: 1 feature(s) · scope: `api` · harmful: 0
+- features: delete-document-session
+- evidence: G9 api/internal/app/document/document.go:181 FOR UPDATE on subjects vs generation.go:261 INSERT INTO quizzes FOR KEY SHARE, 40P01 at b45b267; C32 proves only the questions path (api) (api)
+- last seen: 2026-12-01T13:31:33Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

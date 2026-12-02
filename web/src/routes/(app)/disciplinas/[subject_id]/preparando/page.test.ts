@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, it, vi } from 'vitest';
-import { arrangement } from '#lib/testing/arrangement.js';
+import { arrangement, regions } from '#lib/testing/arrangement.js';
 import { connectChannel, stubEventSource } from '#lib/testing/events.js';
 import { json, problem, stubFetch } from '#lib/testing/http.js';
 import { goto } from '$app/navigation';
@@ -233,4 +233,58 @@ it('T-08 hears the preparation end', async () => {
 	// The event is a notice: the screen reads the subject and shows what it answers.
 	source.send('quiz_preparation.updated', { subject_id: subjectId });
 	await screen.findByRole('heading', { name: 'Não foi possível preparar a sessão' });
+});
+
+it('T-08 offers no retry when no PDF is left', async () => {
+	// Apagar PDF can take every PDF the preparation chose (US-12, item 0021), and
+	// "Tentar de novo" sends exactly those. With none left the ways out are the ones the
+	// other two states already draw: choosing other PDFs (frame 10:638) and going back
+	// (frame 10:588). The state has no frame of its own and is owed by item 0027.
+	stubFetch(json(200, subject({ quiz_preparation: { ...preparation('failed'), document_ids: [] } })));
+	render(Page);
+	const heading = await screen.findByRole('heading', { name: 'Não foi possível preparar a sessão' });
+	const state = heading.closest('section') as HTMLElement;
+
+	expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
+	expect(arrangement(state)).toEqual([
+		'h1 Não foi possível preparar a sessão',
+		'p Os PDFs escolhidos foram apagados.',
+		'button-primary Escolher outros PDFs',
+		'button-secondary Voltar à disciplina [chevron-left]'
+	]);
+	// The composition, which a flat arrangement cannot tell apart: the mark, the title
+	// and then the ways out inside their own column, as `10:638` and `10:588` draw them.
+	// Without this the same elements loose in the section pass every line above.
+	expect(regions(state)).toEqual(['mark', 'heading-h2', 'ways-out']);
+	expect(regions(state.querySelector('.ways-out') as HTMLElement)).toEqual([
+		'body-m',
+		'button',
+		'button'
+	]);
+	// The mark the other two states open with. Its size is the `.mark` class's, which is
+	// the design system's to decide and not this screen's.
+	expect(state.querySelector('.mark img')).toBeTruthy();
+	expect(screen.getByRole('link', { name: 'Escolher outros PDFs' }).getAttribute('href')).toBe(
+		`/disciplinas/${subjectId}/nova-sessao`
+	);
+	expect(screen.getByRole('link', { name: /Voltar à disciplina/ }).getAttribute('href')).toBe(
+		`/disciplinas/${subjectId}`
+	);
+});
+
+it('T-08 reads the subject again when the preparation ends with no PDF', async () => {
+	const source = connectChannel();
+	stubFetch(
+		json(200, subject({ quiz_preparation: preparation('running') })),
+		json(200, subject({ quiz_preparation: { ...preparation('failed'), document_ids: [] } }))
+	);
+	render(Page);
+	await screen.findByRole('heading', { name: 'Preparando 10 questões' });
+
+	// The deletion of the last chosen PDF publishes the event in its own transaction
+	// (AC 16), and this screen reads the subject and shows what it answers - no reload.
+	source.send('quiz_preparation.updated', { subject_id: subjectId });
+	await screen.findByRole('heading', { name: 'Não foi possível preparar a sessão' });
+	expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
+	expect(screen.getByRole('link', { name: 'Escolher outros PDFs' })).toBeTruthy();
 });

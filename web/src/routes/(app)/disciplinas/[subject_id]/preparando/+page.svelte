@@ -29,6 +29,12 @@
 	let retrying = $state(false);
 
 	const preparation = $derived(subject?.quiz_preparation ?? null);
+	/**
+	 * Whether "Tentar de novo" has anything to send. It sends the PDFs the preparation
+	 * chose, and apagar PDF can take every one of them (US-12, item 0021): with none
+	 * left the only way forward is choosing other PDFs.
+	 */
+	const retryable = $derived((preparation?.document_ids.length ?? 0) > 0);
 
 	/** Reads the subject, which is where the state of the preparation lives (ADR-0018). */
 	async function read(): Promise<void> {
@@ -160,9 +166,28 @@
 			</span>
 			<h1 class="heading-h2">Não foi possível preparar a sessão</h1>
 			<div class="ways-out">
-				<button class="button button-primary" type="button" disabled={retrying} onclick={retry}>
-					<img src={rotateCcw} data-icon="rotate-ccw" alt="" width="16" height="16" aria-hidden="true" />Tentar de novo
-				</button>
+				{#if retryable}
+					<button class="button button-primary" type="button" disabled={retrying} onclick={retry}>
+						<img src={rotateCcw} data-icon="rotate-ccw" alt="" width="16" height="16" aria-hidden="true" />Tentar de novo
+					</button>
+				{:else}
+					<!-- Every chosen PDF was deleted (US-12): there is nothing to send again, so
+					     the ways out are the ones the other two states already draw - choosing
+					     other PDFs, as frame 10:638 does, and going back, as frame 10:588 does. -->
+					<p class="body-m secondary">Os PDFs escolhidos foram apagados.</p>
+					<a
+						class="button button-primary"
+						href={resolve('/(app)/disciplinas/[subject_id]/nova-sessao', { subject_id: id })}
+						>Escolher outros PDFs</a
+					>
+					<a
+						class="button button-secondary"
+						href={resolve('/(app)/disciplinas/[subject_id]', { subject_id: id })}
+					>
+						<img src={chevronLeft} data-icon="chevron-left" alt="" width="16" height="16" aria-hidden="true" />Voltar à
+						disciplina</a
+					>
+				{/if}
 			</div>
 		</section>
 	{:else}

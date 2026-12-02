@@ -1710,4 +1710,71 @@ describe('T-06 Disciplina', () => {
 		expect(requests.some((r) => r.method === 'PATCH')).toBe(true);
 		expect(notice.text).toBe('Sessão encerrada');
 	});
+
+	// C29 of item 0021: apagar um PDF leva as questões dele da sessão, então a tela relê
+	// a disciplina e o bloco mostra o que a API passa a responder - as contagens novas,
+	// ou nenhum bloco quando a sessão foi apagada (US-12, docs/api-map.md#pdfs).
+	it('T-06 shows the session block the deletion left', async () => {
+		const gone = document_('aula-01.pdf', { status: 'ready', page_count: 24 });
+		const last = document_('aula-02-metricas.pdf', { status: 'ready', page_count: 7 });
+		const withSession = { ...subject, document_count: 2, quiz_in_progress: inProgress };
+		stubFetch(
+			...screenAnswers({ items: [gone, last], next_cursor: null }, withSession),
+			deleted(),
+			// Four questions came from the PDF that went: the session carries on with the
+			// six that are left, renumbered by the API (invariante 11).
+			json(200, {
+				...subject,
+				document_count: 1,
+				quiz_in_progress: { ...inProgress, question_count: 6, answered_count: 4, remaining_count: 2 }
+			}),
+			deleted(),
+			// The last PDF goes and nothing is left of the session, so it was deleted.
+			json(200, { ...subject, document_count: 0 }),
+			json(200, noDocuments)
+		);
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+		expect(
+			(await screen.findByRole('region', { name: 'Sessão da disciplina' })).textContent
+		).toContain('4 de 10 respondidas, faltam 6');
+
+		await chooseDelete('aula-01.pdf');
+		await fireEvent.click(screen.getByRole('button', { name: 'Apagar PDF' }));
+
+		await waitFor(() =>
+			expect(screen.getByRole('region', { name: 'Sessão da disciplina' }).textContent).toContain(
+				'4 de 6 respondidas, faltam 2'
+			)
+		);
+
+		await chooseDelete('aula-02-metricas.pdf');
+		await fireEvent.click(screen.getByRole('button', { name: 'Apagar PDF' }));
+
+		await waitFor(() =>
+			expect(screen.queryByRole('region', { name: 'Sessão da disciplina' })).toBeNull()
+		);
+	});
+
+	// C30: a deleção que falha não mexe em nada - a linha fica, o bloco da sessão fica
+	// como estava, e M-03 continua aberta com a saída que o wireframe pede.
+	it('T-06 keeps M-03 open when the delete fails', async () => {
+		const items = [document_('aula-01.pdf', { status: 'ready', page_count: 24 })];
+		const withSession = { ...subject, document_count: 1, quiz_in_progress: inProgress };
+		stubFetch(...screenAnswers({ items, next_cursor: null }, withSession), problem(500, 'internal_error'));
+		render(Page);
+		await screen.findByRole('list', { name: 'PDFs' });
+
+		await chooseDelete('aula-01.pdf');
+		await fireEvent.click(screen.getByRole('button', { name: 'Apagar PDF' }));
+
+		await screen.findByText('Não foi possível apagar');
+		expect(modals[0].open).toBe(true);
+		expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+		expect(rowNames()).toEqual(['aula-01.pdf']);
+		// The session block still says what it said: nothing was adjusted.
+		expect(screen.getByRole('region', { name: 'Sessão da disciplina' }).textContent).toContain(
+			'4 de 10 respondidas, faltam 6'
+		);
+	});
 });
